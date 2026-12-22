@@ -1,0 +1,612 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Award,
+  Backpack,
+  BookOpen,
+  Briefcase,
+  CalendarPlus,
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Crown,
+  Heart,
+  MapPin,
+  Menu,
+  Moon,
+  Music,
+  ScrollText,
+  Smile,
+  Sparkles,
+  Star,
+  Sun,
+  Swords,
+  Target,
+  Undo2,
+  Users,
+  Volume2,
+  VolumeX,
+  Brain,
+  BicepsFlexed,
+  Compass,
+} from 'lucide-react';
+import { ChinesePortrait, SceneBanner, StatBar, WarningBanner } from '../common';
+import { JournalTimeline } from '../tabs/FateTab';
+import { LifeTab } from '../tabs/LifeTab';
+import { WorkTab } from '../tabs/WorkTab';
+import { ActivitiesTab } from '../tabs/ActivitiesTab';
+import { CourtTab } from '../tabs/CourtTab';
+import { JianghuTab } from '../tabs/JianghuTab';
+import { ClanTab } from '../tabs/ClanTab';
+import { WealthTab } from '../tabs/WealthTab';
+import { QuestsModal } from '../modals/QuestsModal';
+import { ERA_MOOD_META, QI_REALM_MAP, REGIONS, SEASON_META } from '../../data';
+import {
+  checkAgeGate,
+  computeDangerWarnings,
+  getKarmaLabel,
+  getLifeStageThaiLabel,
+  getTotalNetWorth,
+  resolveExpression,
+  resolveWardrobe,
+  travelRegion,
+  type ActionResult,
+} from '../../engine';
+import { REGION_LIST } from '../../data';
+import type { GameState, ThemeMode } from '../../types/game';
+import { formatCurrency } from '../../utils/currency';
+import { getTravelCost } from '../../engine';
+
+export type GameTab = 'life' | 'work' | 'wealth' | 'relations' | 'activities';
+
+export interface GameShellProps {
+  state: GameState;
+  theme: ThemeMode;
+  soundEnabled: boolean;
+  musicEnabled: boolean;
+  reducedMotion: boolean;
+  modalOpen: boolean;
+  onAdvanceYear: () => void;
+  onUndoYear: () => void;
+  onAction: (result: ActionResult) => void;
+  onToggleTheme: () => void;
+  onToggleSound: () => void;
+  onToggleMusic: () => void;
+  onToggleReducedMotion: () => void;
+  onOpenDrawer: (section?: 'menu' | 'ancestors' | 'achievements' | 'slots' | 'appearance') => void;
+}
+
+const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'life', label: 'ชีวิต', icon: <BookOpen size={19} /> },
+  { id: 'work', label: 'การงาน', icon: <Briefcase size={19} /> },
+  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Backpack size={19} /> },
+  { id: 'relations', label: 'ความสัมพันธ์', icon: <Users size={19} /> },
+  { id: 'activities', label: 'กิจกรรม', icon: <Target size={19} /> },
+];
+
+const DESKTOP_RIGHT_TABS: { id: 'court' | 'jianghu' | 'clan' | 'wealth'; label: string; icon: React.ReactNode }[] = [
+  { id: 'court', label: 'ราชสำนัก', icon: <Crown size={16} /> },
+  { id: 'jianghu', label: 'ยุทธภพ', icon: <Swords size={16} /> },
+  { id: 'clan', label: 'ความสัมพันธ์', icon: <Users size={16} /> },
+  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Coins size={16} /> },
+];
+
+export const GameShell: React.FC<GameShellProps> = ({
+  state,
+  theme,
+  soundEnabled,
+  musicEnabled,
+  reducedMotion,
+  modalOpen,
+  onAdvanceYear,
+  onUndoYear,
+  onAction,
+  onToggleTheme,
+  onToggleSound,
+  onToggleMusic,
+  onToggleReducedMotion,
+  onOpenDrawer,
+}) => {
+  const [activeTab, setActiveTab] = useState<GameTab>('life');
+  const [desktopRightTab, setDesktopRightTab] = useState<'court' | 'jianghu' | 'clan' | 'wealth'>('court');
+  const [statsExpanded, setStatsExpanded] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const [travelSheetOpen, setTravelSheetOpen] = useState(false);
+
+  const warnings = computeDangerWarnings(state);
+  const region = REGIONS[state.character.regionId];
+  const moodMeta = ERA_MOOD_META[state.dynasty.mood];
+  const seasonMeta = SEASON_META[state.dynasty.season];
+  const qiDef = QI_REALM_MAP[state.jianghu.qiRealm];
+  const wardrobe = resolveWardrobe(state);
+  const hasSevereCondition = state.character.conditions.some((c) => c.severity >= 2);
+  const expression = resolveExpression(state.stats, hasSevereCondition);
+  const canUndo = Boolean(state.undoSnapshot);
+  const netWorth = getTotalNetWorth(state);
+  const stageLabel = getLifeStageThaiLabel(state.character.age);
+  const genderLabel = state.character.gender === 'male' ? 'ชาย' : 'หญิง';
+  const roleShort =
+    state.court.officeRank !== 0
+      ? state.court.officeTitle
+      : state.jianghu.sectId
+        ? 'ชาวยุทธ์'
+        : stageLabel;
+  const gTravel = checkAgeGate(state.character.age, 'travel_region');
+
+  // Global keyboard shortcuts (Space/Enter advance year, M mute, T theme, Ctrl+Z Undo)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isInput) {
+        if (canUndo && !modalOpen && !questsOpen && !travelSheetOpen) {
+          e.preventDefault();
+          onUndoYear();
+        }
+        return;
+      }
+
+      if (isInput || modalOpen || questsOpen || travelSheetOpen) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'm') {
+        e.preventDefault();
+        onToggleSound();
+      } else if (lower === 't') {
+        e.preventDefault();
+        onToggleTheme();
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        onAdvanceYear();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canUndo, modalOpen, questsOpen, travelSheetOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
+
+  const renderDesktopRightPanel = () => {
+    switch (desktopRightTab) {
+      case 'court':
+        return <CourtTab state={state} onAction={onAction} />;
+      case 'jianghu':
+        return <JianghuTab state={state} reducedMotion={reducedMotion} onAction={onAction} />;
+      case 'clan':
+        return <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />;
+      case 'wealth':
+        return <WealthTab state={state} onAction={onAction} />;
+    }
+  };
+
+  const miniStats = [
+    { label: 'ขวัญใจ', val: state.stats.mind, color: '#e0a92d', icon: <Smile size={14} color="#c28e15" /> },
+    { label: 'กาย', val: state.stats.health, color: '#2b9c6e', icon: <BicepsFlexed size={14} color="#2b9c6e" /> },
+    { label: 'ปัญญา', val: state.stats.intellect, color: '#4576b5', icon: <Brain size={14} color="#4576b5" /> },
+    { label: 'รูปโฉม', val: state.stats.charisma, color: '#d46a88', icon: <Sparkles size={14} color="#c95778" /> },
+    { label: 'วรยุทธ์', val: state.stats.martial, color: '#c44536', icon: <Swords size={14} color="#b53728" /> },
+  ];
+
+  return (
+    <div className="tm-shell">
+      {/* ==================== MOBILE LAYOUT (<1024px) — One More Life-Inspired ==================== */}
+      <div className="tm-topbar" style={{ padding: 0, border: 'none' }}>
+        {/* Jade-Green Top App Bar */}
+        <header className="tm-jade-bar">
+          <div className="tm-jade-left">
+            <button
+              type="button"
+              className="tm-jade-icon-btn menu-plain"
+              onClick={() => onOpenDrawer('menu')}
+              aria-label="เปิดสารบบเมนู"
+            >
+              <Menu size={21} />
+            </button>
+            <span className="tm-jade-brand">ลิขิตฟ้า</span>
+          </div>
+
+          <div className="tm-row" style={{ gap: '0.32rem' }}>
+            <button
+              type="button"
+              className="tm-jade-icon-btn"
+              onClick={onToggleMusic}
+              aria-label={musicEnabled ? 'ปิดเพลงบรรยากาศ' : 'เปิดเพลงบรรยากาศ'}
+              style={{ opacity: musicEnabled ? 1 : 0.6 }}
+            >
+              <Music size={15} />
+            </button>
+            <button
+              type="button"
+              className="tm-jade-icon-btn"
+              onClick={() => onOpenDrawer('achievements')}
+              aria-label="ตราความสำเร็จ"
+            >
+              <Star size={16} color="#f7dc6f" fill="#f7dc6f" />
+            </button>
+            <button
+              type="button"
+              className="tm-quest-pill"
+              onClick={() => setQuestsOpen(true)}
+            >
+              <Target size={14} color="#b22b22" />
+              <span>ภารกิจ</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Atmospheric Character Banner (Circular Avatar + Wealth Big Right) */}
+        <div className={`tm-char-banner era-${state.dynasty.mood}`}>
+          <div className="tm-char-avatar-ring">
+            <ChinesePortrait
+              dna={state.appearance}
+              age={state.character.age}
+              gender={state.character.gender}
+              expression={expression}
+              wardrobe={wardrobe.preset}
+              qiRealm={state.jianghu.qiRealm}
+              disguisedAsMale={state.court.disguisedAsMale}
+              size={54}
+              theme={theme}
+              showFrame={false}
+              showQiAura={false}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div className="tm-char-info">
+            <div className="tm-char-name">
+              {state.character.fullName}
+            </div>
+            <div className="tm-char-sub">
+              {state.character.age} ปี · {genderLabel} · {roleShort} · {region.shortTitle}
+            </div>
+          </div>
+
+          <div className="tm-char-wealth">
+            <div className="tm-char-wealth-val">
+              {formatCurrency(netWorth, { compact: true })}
+            </div>
+            <div className="tm-char-wealth-sub">
+              แรงกาย {state.ap}/{state.maxAp}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Mobile Content */}
+      <main className="tm-mobile-main">
+        {activeTab === 'life' && (
+          <LifeTab
+            state={state}
+            warnings={warnings}
+            wardrobe={wardrobe.preset}
+            expression={expression}
+            theme={theme}
+            reducedMotion={reducedMotion}
+            canUndo={canUndo}
+            onAdvanceYear={onAdvanceYear}
+            onUndoYear={onUndoYear}
+            onAction={onAction}
+            onOpenTab={setActiveTab}
+          />
+        )}
+        {activeTab === 'work' && (
+          <WorkTab state={state} reducedMotion={reducedMotion} onAction={onAction} />
+        )}
+        {activeTab === 'wealth' && (
+          <WealthTab state={state} onAction={onAction} />
+        )}
+        {activeTab === 'relations' && (
+          <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />
+        )}
+        {activeTab === 'activities' && (
+          <ActivitiesTab
+            state={state}
+            onAction={onAction}
+            onOpenTravel={() => setTravelSheetOpen(true)}
+            onOpenCustomize={() => onOpenDrawer('appearance')}
+          />
+        )}
+      </main>
+
+      {/* Collapsible Mini Stat Bar right above Bottom Nav */}
+      <div className="tm-mini-stats-bar">
+        {statsExpanded && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'space-between', fontSize: '0.72rem', paddingBottom: '0.2rem' }}>
+            <span>เกียรติยศ: <strong>{state.stats.reputation}</strong></span>
+            <span>กตัญญู: <strong>{state.stats.filial}</strong></span>
+            <span>กรรม: <strong>{getKarmaLabel(state.stats.karma)}</strong></span>
+            <span>{seasonMeta.label} · {moodMeta.label}</span>
+          </div>
+        )}
+        <div className="tm-mini-stats-row">
+          <div className="tm-mini-stats-grid">
+            {miniStats.map((ms) => (
+              <div key={ms.label} className="tm-mini-stat-item" title={`${ms.label}: ${ms.val}`}>
+                {ms.icon}
+                <div className="tm-mini-stat-track">
+                  <div
+                    className="tm-mini-stat-fill"
+                    style={{ width: `${Math.max(0, Math.min(100, ms.val))}%`, background: ms.color }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="tm-mini-expand-btn"
+            onClick={() => setStatsExpanded((v) => !v)}
+            aria-label={statsExpanded ? 'ย่อแถบค่าสถานะ' : 'ขยายแถบค่าสถานะ'}
+          >
+            {statsExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom 5-Tab Navigation Bar */}
+      <nav className="tm-bottom-nav" aria-label="แถบนำทางหลัก">
+        {MOBILE_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`tm-nav-btn ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {/* Travel Bottom Sheet / Modal */}
+      {travelSheetOpen && (
+        <div className="tm-modal-backdrop" onClick={() => setTravelSheetOpen(false)}>
+          <div className="tm-modal-panel anim-ink-reveal" onClick={(e) => e.stopPropagation()}>
+            <div className="tm-section-header">
+              <h2 className="tm-section-title">
+                <Compass size={17} />
+                <span>เดินทางข้ามแว่นแคว้น (อยู่: {region.shortTitle})</span>
+              </h2>
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm"
+                onClick={() => setTravelSheetOpen(false)}
+              >
+                ปิด
+              </button>
+            </div>
+            <div className="tm-stack" style={{ gap: '0.45rem' }}>
+              {REGION_LIST.filter((r) => r.id !== state.character.regionId).map((r) => {
+                const cost = getTravelCost(state, r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="tm-action-card"
+                    style={{ width: '100%' }}
+                    disabled={!gTravel.unlocked || state.ap < 1 || state.silver < cost}
+                    onClick={() => {
+                      onAction(travelRegion(state, r.id));
+                      setTravelSheetOpen(false);
+                    }}
+                  >
+                    <span className="tm-action-card-title">
+                      <MapPin size={14} />
+                      {r.name}
+                    </span>
+                    <span className="tm-action-card-meta">
+                      1 แรงกาย · {formatCurrency(cost, { compact: true })} · ภัย {r.hazardLevel}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quests Modal */}
+      <QuestsModal open={questsOpen} state={state} onClose={() => setQuestsOpen(false)} />
+
+      {/* ==================== DESKTOP 3-COLUMN 'โต๊ะหนังสือขุนนาง' (>=1024px) ==================== */}
+      <div className="tm-desktop-layout">
+        {/* LEFT COLUMN */}
+        <aside className="tm-desk-col tm-desk-left">
+          <div className="tm-card-elevated tm-stack" style={{ alignItems: 'center', textAlign: 'center' }}>
+            <ChinesePortrait
+              dna={state.appearance}
+              age={state.character.age}
+              gender={state.character.gender}
+              expression={expression}
+              wardrobe={wardrobe.preset}
+              qiRealm={state.jianghu.qiRealm}
+              disguisedAsMale={state.court.disguisedAsMale}
+              size={184}
+              theme={theme}
+              showFrame
+              showQiAura={state.jianghu.qiRealm >= 2}
+              reducedMotion={reducedMotion}
+            />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '1.18rem' }}>{state.character.fullName}</div>
+              <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
+                {stageLabel} · อายุ {state.character.age} ปี ·{' '}
+                {state.court.officeRank !== 0 ? state.court.officeTitle : qiDef.name}
+              </div>
+            </div>
+            <div className="tm-row tm-wrap" style={{ justifyContent: 'center', gap: '0.32rem' }}>
+              <span className="tm-badge tm-badge-gold">
+                {formatCurrency(netWorth, { compact: true })}
+              </span>
+              <span className="tm-badge tm-badge-jade">
+                แรงกาย {state.ap}/{state.maxAp}
+              </span>
+              <button
+                type="button"
+                className="tm-quest-pill"
+                onClick={() => setQuestsOpen(true)}
+                style={{ padding: '0.18rem 0.58rem', fontSize: '0.72rem' }}
+              >
+                <Target size={12} color="#b22b22" />
+                <span>ภารกิจ</span>
+              </button>
+            </div>
+          </div>
+
+          {warnings.length > 0 && (
+            <WarningBanner
+              warnings={warnings}
+              reducedMotion={reducedMotion}
+              compact
+              onRemedy={(w) => {
+                if (w.id.includes('disguise') || w.id.includes('investigation') || w.id.includes('execution')) {
+                  setDesktopRightTab('court');
+                } else if (w.id.includes('vendetta')) {
+                  setDesktopRightTab('jianghu');
+                } else if (w.id.includes('jealousy') || w.id.includes('heir')) {
+                  setDesktopRightTab('clan');
+                }
+              }}
+            />
+          )}
+
+          <div className="tm-card tm-stack" style={{ gap: '0.45rem' }}>
+            <div className="tm-stat-grid">
+              <StatBar label="พลานามัย" value={state.stats.health} color="var(--stat-health)" dangerBelow={30} compact reducedMotion={reducedMotion} />
+              <StatBar label="ขวัญใจ" value={state.stats.mind} color="var(--stat-mind)" dangerBelow={20} compact reducedMotion={reducedMotion} />
+              <StatBar label="ปัญญา" value={state.stats.intellect} color="var(--stat-intellect)" compact reducedMotion={reducedMotion} />
+              <StatBar label="รูปโฉม" value={state.stats.charisma} color="var(--stat-charisma)" compact reducedMotion={reducedMotion} />
+              <StatBar label="วรยุทธ์" value={state.stats.martial} color="var(--stat-martial)" compact reducedMotion={reducedMotion} />
+              <StatBar label="กตัญญู" value={state.stats.filial} color="var(--stat-filial)" compact reducedMotion={reducedMotion} />
+            </div>
+            <StatBar label="เกียรติยศ" value={state.stats.reputation} signed color="var(--stat-reputation)" compact reducedMotion={reducedMotion} />
+            <StatBar
+              label={`ธรรมะ/อธรรม (${getKarmaLabel(state.stats.karma)})`}
+              value={state.stats.karma}
+              signed
+              color="var(--accent-gold-bright)"
+              negativeColor="var(--accent-cinnabar)"
+              compact
+              reducedMotion={reducedMotion}
+            />
+          </div>
+
+          <div className="tm-card tm-stack" style={{ gap: '0.4rem' }}>
+            {canUndo && (
+              <button type="button" className="tm-btn tm-btn-gold tm-btn-block" onClick={onUndoYear}>
+                <Undo2 size={16} />
+                <span>ย้อนชะตา 1 ปี (Ctrl+Z)</span>
+              </button>
+            )}
+            <div className="tm-row" style={{ gap: '0.3rem' }}>
+              <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={onToggleMusic} title="เปิด/ปิดเพลง">
+                <Music size={14} />
+                <span>{musicEnabled ? 'เพลง' : 'เงียบ'}</span>
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={onToggleSound} title="สลับเสียงเอฟเฟกต์ (M)">
+                {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                <span>SFX</span>
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={onToggleTheme} title="สลับธีม (T)">
+                {theme === 'xuan' ? <Moon size={14} /> : <Sun size={14} />}
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={onToggleReducedMotion} title="ลดแอนิเมชัน">
+                <Heart size={14} />
+              </button>
+            </div>
+            <button type="button" className="tm-btn tm-btn-sm tm-btn-block" onClick={() => onOpenDrawer('menu')}>
+              <Award size={14} />
+              <span>สารบบ · เซฟ · บรรพชน · ตราความสำเร็จ</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER COLUMN */}
+        <section className="tm-desk-col">
+          <div className="tm-card-elevated tm-card-gold">
+            <div className="tm-row-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.12rem' }}>
+                  ลิขิตฟ้า · {state.dynasty.name} ปีที่ {state.dynasty.reignYear}
+                </div>
+                <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
+                  <MapPin size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  {region.name} · {seasonMeta.label} · ความมั่นคง {state.dynasty.stability}%
+                </div>
+              </div>
+              <span className={`tm-badge ${state.dynasty.mood === 'prosperous' ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}>
+                {moodMeta.label}
+              </span>
+            </div>
+
+            <div style={{ marginTop: '0.7rem' }}>
+              <SceneBanner
+                state={state}
+                wardrobe={wardrobe.preset}
+                expression={expression}
+                theme={theme}
+                reducedMotion={reducedMotion}
+              />
+            </div>
+
+            <div className="tm-life-age-row" style={{ marginTop: '0.7rem' }}>
+              <button
+                type="button"
+                className="tm-undo-square-btn"
+                disabled={!canUndo}
+                onClick={onUndoYear}
+                title="ย้อนชะตา 1 ปี"
+              >
+                <Undo2 size={20} />
+              </button>
+              <button type="button" className="tm-jade-age-cta" onClick={onAdvanceYear}>
+                <CalendarPlus size={19} />
+                <span>โตขึ้นอีกปี {state.character.age} → {state.character.age + 1} (Space)</span>
+              </button>
+            </div>
+          </div>
+
+          <ActivitiesTab
+            state={state}
+            onAction={onAction}
+            onOpenTravel={() => setTravelSheetOpen(true)}
+            onOpenCustomize={() => onOpenDrawer('appearance')}
+          />
+
+          <div className="tm-card-elevated">
+            <div className="tm-section-header">
+              <h2 className="tm-section-title">
+                <ScrollText size={16} />
+                <span>บันทึกชะตาชีวิต</span>
+              </h2>
+              <span className="tm-muted" style={{ fontSize: '0.78rem' }}>{state.logs.length} บันทึก</span>
+            </div>
+            <JournalTimeline logs={state.logs} />
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN */}
+        <aside className="tm-desk-col tm-desk-right">
+          <div className="tm-desk-tabs">
+            {DESKTOP_RIGHT_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`tm-desk-tab-btn ${desktopRightTab === t.id ? 'active' : ''}`}
+                onClick={() => setDesktopRightTab(t.id)}
+              >
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+          {renderDesktopRightPanel()}
+        </aside>
+      </div>
+    </div>
+  );
+};

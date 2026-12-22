@@ -1,0 +1,348 @@
+import { GOODS_DEFS } from '../data/commerce';
+import { ILLNESSES } from '../data/health';
+import { REGIONS, REGION_ERA_MODIFIERS } from '../data/regions';
+import type {
+  ConditionId,
+  CoreStats,
+  Currency,
+  GameState,
+  GoodsId,
+  IllnessCondition,
+  LogEntry,
+  LogKind,
+  NpcPerson,
+  RegionId,
+  StatKey,
+  WarningItem,
+} from '../types/game';
+import { formatCurrency } from '../utils/currency';
+import { clamp, uid, type RngFn } from '../utils/rng';
+
+export const STAT_LABELS_TH: Record<StatKey, string> = {
+  health: 'พลานามัย',
+  mind: 'ขวัญกำลังใจ',
+  intellect: 'ปัญญา',
+  charisma: 'รูปโฉม/บารมี',
+  martial: 'วรยุทธ์',
+  reputation: 'เกียรติยศ',
+  karma: 'ธรรมะ/อธรรม',
+  filial: 'ความกตัญญู',
+};
+
+export const NPC_MEMORY_LABELS_TH: Record<string, string> = {
+  saved_life: 'เคยช่วยชีวิต',
+  betrayed: 'เคยถูกหักหลัง',
+  sued_in_court: 'เคยฟ้องร้องในศาล',
+  favored_heir: 'ได้รับเลือกเป็นทายาทเอก',
+  disinherited: 'ถูกตัดสิทธิ์มรดก',
+  spared_enemy: 'เคยไว้ชีวิต',
+  humiliated: 'เคยถูกเหยียดหยาม',
+  gifted_treasure: 'เคยได้รับของกำนัลล้ำค่า',
+  protected_in_court: 'เคยได้รับการปกป้องในราชสำนัก',
+  reconciled: 'เคยคืนดีกันแล้ว',
+  arranged_marriage: 'สมรสตามคำผู้ใหญ่',
+  jealous_feud: 'บาดหมางในเรือนใน',
+  strict_discipline: 'ถูกสั่งสอนเข้มงวด',
+  nurtured_well: 'ได้รับการอบรมอย่างดียิ่ง',
+};
+
+export const RELATION_LABELS_TH: Record<NpcPerson['relation'], string> = {
+  father: 'บิดา',
+  mother: 'มารดา',
+  spouse: 'คู่ครอง',
+  concubine: 'อนุภรรยา',
+  child: 'บุตร',
+  sibling: 'พี่น้อง',
+  mentor: 'อาจารย์',
+  rival: 'คู่ปรับ',
+  friend: 'สหาย',
+  patron: 'ผู้อุปถัมภ์',
+};
+
+/** Translate any NPC memory flag key cleanly into Thai prose without raw snake_case leaks. */
+export function formatMemoryFlagTh(flag: string): string {
+  if (NPC_MEMORY_LABELS_TH[flag]) return NPC_MEMORY_LABELS_TH[flag];
+  return 'มีเรื่องราวผูกพันในอดีต';
+}
+
+export function clampStats(stats: CoreStats): CoreStats {
+  return {
+    health: Math.round(clamp(stats.health, 0, 100)),
+    mind: Math.round(clamp(stats.mind, 0, 100)),
+    intellect: Math.round(clamp(stats.intellect, 0, 100)),
+    charisma: Math.round(clamp(stats.charisma, 0, 100)),
+    martial: Math.round(clamp(stats.martial, 0, 100)),
+    reputation: Math.round(clamp(stats.reputation, -100, 100)),
+    karma: Math.round(clamp(stats.karma, -100, 100)),
+    filial: Math.round(clamp(stats.filial, 0, 100)),
+  };
+}
+
+export function applyStatDelta(base: CoreStats, delta?: Partial<CoreStats>): CoreStats {
+  if (!delta) return base;
+  return clampStats({
+    health: base.health + (delta.health ?? 0),
+    mind: base.mind + (delta.mind ?? 0),
+    intellect: base.intellect + (delta.intellect ?? 0),
+    charisma: base.charisma + (delta.charisma ?? 0),
+    martial: base.martial + (delta.martial ?? 0),
+    reputation: base.reputation + (delta.reputation ?? 0),
+    karma: base.karma + (delta.karma ?? 0),
+    filial: base.filial + (delta.filial ?? 0),
+  });
+}
+
+/** Calculate effective stats factoring in active illnesses, poisons, and heirloom bonuses. */
+export function getEffectiveStats(state: Pick<GameState, 'stats' | 'character' | 'heirlooms'>): CoreStats {
+  let effective: CoreStats = { ...state.stats };
+  for (const heirloom of state.heirlooms) {
+    effective = applyStatDelta(effective, heirloom.bonuses);
+  }
+  for (const cond of state.character.conditions) {
+    effective = applyStatDelta(effective, cond.statPenalties);
+  }
+  return clampStats(effective);
+}
+
+export function createIllnessInstance(id: ConditionId, source: string): IllnessCondition {
+  const def = ILLNESSES[id];
+  return {
+    id: def.id,
+    name: def.name,
+    hanzi: def.hanzi,
+    kind: def.kind,
+    severity: def.severity,
+    yearsActive: 0,
+    statPenalties: { ...def.statPenalties },
+    yearlyHealthLoss: def.yearlyHealthLoss,
+    fatalRiskBase: def.fatalRiskBase,
+    source,
+    cureHint: def.cureHint,
+  };
+}
+
+export function addConditionIfAbsent(
+  conditions: IllnessCondition[],
+  id: ConditionId,
+  source: string,
+): IllnessCondition[] {
+  if (conditions.some((c) => c.id === id)) return conditions;
+  return [...conditions, createIllnessInstance(id, source)];
+}
+
+export function appendLog(
+  logs: LogEntry[],
+  entry: {
+    year: number;
+    age: number;
+    kind: LogKind;
+    title?: string;
+    text: string;
+    tone?: LogEntry['tone'];
+  },
+  rng: RngFn = Math.random,
+  maxKeep = 220,
+): LogEntry[] {
+  const item: LogEntry = {
+    id: uid('log', rng),
+    year: entry.year,
+    age: entry.age,
+    kind: entry.kind,
+    title: entry.title,
+    text: entry.text,
+    tone: entry.tone ?? 'neutral',
+  };
+  const next = [...logs, item];
+  return next.length > maxKeep ? next.slice(next.length - maxKeep) : next;
+}
+
+/** Calculate market unit price for a trade good in a given region factoring rumors & era grainPriceMod. */
+export function getRegionMarketPrice(
+  state: Pick<GameState, 'dynasty' | 'marketRumors'>,
+  regionId: RegionId,
+  goodsId: GoodsId,
+): Currency {
+  const good = GOODS_DEFS[goodsId];
+  const region = REGIONS[regionId];
+  const regionMod = region.priceModifiers[goodsId] ?? 1;
+  const eraMod = 0.75 + state.dynasty.grainPriceMod * 0.25;
+  let rumorMod = 1;
+  for (const rumor of state.marketRumors) {
+    if (
+      rumor.goodsId === goodsId &&
+      rumor.expiresYear >= state.dynasty.yearNumber &&
+      (rumor.regionId === regionId)
+    ) {
+      rumorMod *= rumor.multiplier;
+    }
+  }
+  return Math.max(100, Math.round(good.basePrice * regionMod * eraMod * rumorMod));
+}
+
+export function getTravelCost(state: Pick<GameState, 'dynasty'>, toRegion: RegionId): Currency {
+  const region = REGIONS[toRegion];
+  const eraMult = REGION_ERA_MODIFIERS[state.dynasty.mood].travelCostMult;
+  return Math.round(region.travelCost * eraMult);
+}
+
+export function getMaxApForState(state: Pick<GameState, 'character' | 'stats'>): number {
+  if (state.character.age <= 5) return 2;
+  if (state.character.age <= 11) return 3;
+  if (state.character.age >= 70 || state.stats.health < 25) return 3;
+  if (state.character.age >= 58 || state.stats.health < 45) return 4;
+  return 5;
+}
+
+export function getTotalNetWorth(state: Pick<GameState, 'silver' | 'properties' | 'businesses' | 'heirlooms'>): Currency {
+  const propValue = state.properties.reduce((sum, p) => sum + p.value, 0);
+  const bizValue = state.businesses.reduce((sum, b) => sum + b.capital * b.level, 0);
+  const heirloomValue = state.heirlooms.reduce((sum, h) => sum + h.value, 0);
+  return Math.round(state.silver + propValue + bizValue + heirloomValue);
+}
+
+export function getKarmaLabel(karma: number): string {
+  if (karma >= 70) return 'มหาปราชญ์ผู้เปี่ยมคุณธรรม';
+  if (karma >= 35) return 'ฝ่ายธรรมะเที่ยงตรง';
+  if (karma > -20) return 'กลางกระแสโลก';
+  if (karma > -60) return 'จอมมารเจ้าเล่ห์';
+  return 'อธรรมสะท้านแผ่นดิน';
+}
+
+export function hasTraitEffect(
+  state: Pick<GameState, 'character'>,
+  traitDefs: { id: string; effectKey?: string }[],
+  effectKey: string,
+): boolean {
+  return state.character.traits.some((tid) => {
+    const def = traitDefs.find((t) => t.id === tid);
+    return def?.effectKey === effectKey;
+  });
+}
+
+/** Generate cinnabar-red warning banners with clear Thai remedies whenever player is at risk. */
+export function computeDangerWarnings(state: GameState): WarningItem[] {
+  const warnings: WarningItem[] = [];
+
+  if (state.stats.health <= 30 && state.character.alive) {
+    warnings.push({
+      id: 'warn_low_health',
+      severity: state.stats.health <= 15 ? 'critical' : 'warn',
+      title: 'พลานามัยวิกฤต',
+      description: `ร่างกายทรุดโทรมเหลือเพียง ${state.stats.health}/100 เสี่ยงสิ้นอายุขัยหากไม่เร่งรักษา`,
+      remedyHint: 'ไปหอโอสถ เชิญหมอหลวง หรือพักผ่อนฟื้นฟูลมปราณทันที',
+    });
+  }
+
+  for (const cond of state.character.conditions) {
+    warnings.push({
+      id: `warn_cond_${cond.id}`,
+      severity: cond.severity >= 3 || state.stats.health <= 35 ? 'critical' : 'warn',
+      title: `อาการ${cond.name}กำเริบ`,
+      description: `กำลังบั่นทอนสุขภาพปีละ ${cond.yearlyHealthLoss} หน่วย (เป็นมา ${cond.yearsActive + 1} ปี)`,
+      remedyHint: cond.cureHint,
+    });
+  }
+
+  if (state.court.executionWarning) {
+    warnings.push({
+      id: 'warn_execution',
+      severity: 'critical',
+      title: 'ราชโองการจับกุมจ่อคอ',
+      description: 'ราชสำนักเตรียมพิจารณาโทษประหารหรือริบทรัพย์ยกครัว!',
+      remedyHint: 'รีบติดสินบนขุนนางใหญ่ ถวายฎีกาขออภัยโทษ หรือหลบหนีออกจากเมืองหลวง',
+    });
+  } else if (state.court.underInvestigation || state.court.investigationRisk >= 60) {
+    warnings.push({
+      id: 'warn_investigation',
+      severity: 'warn',
+      title: 'ถูกกรมตรวจราชการจับตามอง',
+      description: `ความเสี่ยงถูกสอบสวนเรื่องสินบนสูงถึง ${state.court.investigationRisk}%`,
+      remedyHint: 'หยุดรับสินบน จ่ายเงินปิดปาก หรือหาขั้วอำนาจหนุนหลัง',
+    });
+  }
+
+  if (state.court.disguisedAsMale && state.court.disguiseRisk >= 55) {
+    warnings.push({
+      id: 'warn_disguise',
+      severity: state.court.disguiseRisk >= 80 ? 'critical' : 'warn',
+      title: 'ความลับปลอมตัวใกล้แตก!',
+      description: `มีคนเริ่มสงสัยฐานะที่แท้จริงของเจ้า (ความเสี่ยง ${state.court.disguiseRisk}%)`,
+      remedyHint: 'ถอนตัวจากตำแหน่ง ติดสินบนปิดปาก หรือย้ายไปภูมิภาคอื่นชั่วคราว',
+    });
+  }
+
+  if (state.underworld.notoriety >= 65 || state.underworld.bounty >= 20000) {
+    warnings.push({
+      id: 'warn_bounty',
+      severity: state.underworld.notoriety >= 85 ? 'critical' : 'warn',
+      title: 'หมายจับทั่วแผ่นดิน',
+      description: `ค่าหัวสูงถึง ${formatCurrency(state.underworld.bounty, { compact: true })} มือปราบและนักล่าค่าหัวกำลังไล่ล่า`,
+      remedyHint: 'หลบเข้าสู่หุบเขายุทธภพ จ่ายเงินล้างโทษ หรือเตรียมกำลังก่อกบฏ',
+    });
+  }
+
+  if (state.jianghu.vendettas.length > 0 && state.character.age >= 12) {
+    warnings.push({
+      id: 'warn_vendetta',
+      severity: 'warn',
+      title: `มีหนี้แค้นค้างคา ${state.jianghu.vendettas.length} ราย`,
+      description: 'ศัตรูอาจส่งมือสังหารมาดักซุ่มหรือสืบความแค้นไปถึงทายาท',
+      remedyHint: 'ฝึกวรยุทธ์เตรียมรับมือ หรือสะสางความแค้นในแท็บยุทธภพ',
+    });
+  }
+
+  const jealousSpouse = state.npcs.find(
+    (n) => n.alive && (n.relation === 'spouse' || n.relation === 'concubine') && (n.jealousy ?? 0) >= 75,
+  );
+  if (jealousSpouse) {
+    warnings.push({
+      id: 'warn_jealousy',
+      severity: 'warn',
+      title: 'ไฟหึงหวงลุกไหม้เรือนใน',
+      description: `${jealousSpouse.name} กำลังเคียดแค้นริษยา เสี่ยงเกิดเหตุใส่ร้ายหรือวางยาพิษเย็น!`,
+      remedyHint: 'เข้าแท็บวงศ์ตระกูลเพื่อไกล่เกลี่ยหรือมอบของกำนัลปลอบขวัญ',
+    });
+  }
+
+  const disgruntledChild = state.npcs.find(
+    (n) => n.alive && n.relation === 'child' && n.age >= 14 && (n.heirShare ?? 0) === 0 && n.affinity <= 20,
+  );
+  if (disgruntledChild) {
+    warnings.push({
+      id: 'warn_heir_feud',
+      severity: 'warn',
+      title: 'เค้าลางศึกชิงมรดก',
+      description: `${disgruntledChild.name} ไม่พอใจการจัดสรรพินัยกรรม อาจกลายเป็นคู่ปรับของทายาทเอก!`,
+      remedyHint: 'ปรับสัดส่วนมรดกในแท็บวงศ์ตระกูลให้สมดุลขึ้น',
+    });
+  }
+
+  if (state.stats.mind <= 20 && state.character.alive) {
+    warnings.push({
+      id: 'warn_mind',
+      severity: 'warn',
+      title: 'ขวัญกำลังใจดิ่งเหว',
+      description: 'ความเครียดและทุกข์ตรมอาจชักนำมารในใจหรือเจ็บป่วยเรื้อรัง',
+      remedyHint: 'ท่องเที่ยวพักใจ ไกล่เกลี่ยครอบครัว หรือซื้อจวน/สวนตากอากาศ',
+    });
+  }
+
+  return warnings;
+}
+
+export function getOfficeRankLabel(officeRank: number): string {
+  if (officeRank === -1) return 'ยอดขุนนางเหนือเก้าขั้น';
+  if (officeRank === 0) return 'ราษฎรสามัญ';
+  return `ขั้นที่ ${officeRank}`;
+}
+
+export function pickRandomRivalName(
+  names: { surnames: { th: string }[]; male: string[]; female: string[] },
+  gender: 'male' | 'female',
+  rng: RngFn = Math.random,
+): string {
+  const s = names.surnames[Math.floor(rng() * names.surnames.length) % names.surnames.length].th;
+  const gPool = gender === 'male' ? names.male : names.female;
+  const g = gPool[Math.floor(rng() * gPool.length) % gPool.length];
+  return `${s}${g}`;
+}

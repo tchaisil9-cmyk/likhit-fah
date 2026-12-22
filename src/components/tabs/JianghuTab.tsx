@@ -1,0 +1,355 @@
+import React from 'react';
+import {
+  BookOpen,
+  Flame,
+  Shield,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
+import { StatBar } from '../common';
+import {
+  DUEL_OPPONENTS,
+  MANUAL_MAP,
+  MANUALS,
+  QI_REALM_MAP,
+  SECT_LIST,
+  SECTS,
+} from '../../data';
+import {
+  challengeSectRank,
+  cultivateQi,
+  equipManual,
+  getKarmaLabel,
+  joinSect,
+  learnManual,
+  leaveOrBetraySect,
+  payGrudge,
+  practiceMartial,
+  startDuelChallenge,
+  type ActionResult,
+} from '../../engine';
+import type { GameState } from '../../types/game';
+import { formatCurrency } from '../../utils/currency';
+
+export interface JianghuTabProps {
+  state: GameState;
+  reducedMotion: boolean;
+  onAction: (result: ActionResult) => void;
+}
+
+const ALIGNMENT_LABEL: Record<string, string> = {
+  righteous: 'ฝ่ายธรรมะ',
+  unorthodox: 'ฝ่ายอธรรม',
+  wandering: 'ฝ่ายพเนจร',
+};
+
+function formatVendettaThai(key: string): string {
+  const cleaned = key.replace(/^vendetta_/, '');
+  if (cleaned in SECTS) {
+    return SECTS[cleaned as keyof typeof SECTS].name;
+  }
+  if (key === 'vendetta_inherited') return 'หนี้แค้นสืบทอดจากบรรพชน';
+  if (/^[\x00-\x7F]+$/.test(cleaned)) return 'ศัตรูนิรนามในยุทธภพ';
+  return cleaned;
+}
+
+export const JianghuTab: React.FC<JianghuTabProps> = ({
+  state,
+  reducedMotion,
+  onAction,
+}) => {
+  const { jianghu, stats } = state;
+  const activeSect = jianghu.sectId ? SECTS[jianghu.sectId] : null;
+  const qiDef = QI_REALM_MAP[jianghu.qiRealm];
+  const equippedManual = jianghu.equippedTechnique ? MANUAL_MAP[jianghu.equippedTechnique] : null;
+
+  return (
+    <div className="tm-stack" style={{ gap: '0.75rem' }}>
+      {/* Qi Realm & Karma */}
+      <div className="tm-card tm-card-gold tm-stack" style={{ gap: '0.55rem' }}>
+        <div className="tm-section-header" style={{ marginBottom: 0 }}>
+          <h3 className="tm-section-title">
+            <Sparkles size={16} />
+            <span>ขอบเขตลมปราณและธรรมะ/อธรรม</span>
+          </h3>
+          <span className="tm-badge tm-badge-jade">
+            {qiDef.name} ({qiDef.hanzi})
+          </span>
+        </div>
+
+        <StatBar
+          label="ความคืบหน้าลมปราณ"
+          value={jianghu.qiProgress}
+          color="var(--accent-jade)"
+          reducedMotion={reducedMotion}
+          sublabel={qiDef.description}
+        />
+
+        <StatBar
+          label={`กรรม (${getKarmaLabel(stats.karma)})`}
+          value={stats.karma}
+          signed
+          color="var(--accent-gold-bright)"
+          negativeColor="var(--accent-cinnabar)"
+          reducedMotion={reducedMotion}
+        />
+
+        <div className="tm-action-grid">
+          <button
+            type="button"
+            className="tm-action-card"
+            disabled={state.ap < 1}
+            onClick={() => onAction(practiceMartial(state))}
+          >
+            <span className="tm-action-card-title">
+              <Swords size={14} />
+              ฝึกเพลงกระบี่และหมัดมวย
+            </span>
+            <span className="tm-action-card-meta">1 แรงกาย · +วรยุทธ์</span>
+          </button>
+          <button
+            type="button"
+            className="tm-action-card"
+            disabled={state.ap < 1 || state.character.age < 8}
+            onClick={() => onAction(cultivateQi(state))}
+          >
+            <span className="tm-action-card-title">
+              <Sparkles size={14} />
+              เดินลมปราณทะลวงด่าน
+            </span>
+            <span className="tm-action-card-meta">1 แรงกาย · ระวังธาตุไฟเข้าแทรก</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Sect Membership */}
+      <div className="tm-card">
+        <div className="tm-section-header">
+          <h3 className="tm-section-title">
+            <Shield size={16} />
+            <span>สำนักยุทธภพทั้ง 6</span>
+          </h3>
+          <span className="tm-badge tm-badge-indigo">ชื่อเสียง {jianghu.jianghuFame}</span>
+        </div>
+
+        {activeSect ? (
+          <div className="tm-stack" style={{ gap: '0.5rem' }}>
+            <div className="tm-row-between">
+              <div>
+                <strong>
+                  {activeSect.name}{' '}
+                  <span className="tm-hanzi tm-muted">({activeSect.hanzi})</span>
+                </strong>
+                <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
+                  ตำแหน่ง: {activeSect.rankTitles[jianghu.sectRank]} · {ALIGNMENT_LABEL[activeSect.alignment]}
+                </div>
+              </div>
+              <span className="tm-badge tm-badge-gold">ขั้น {jianghu.sectRank}/5</span>
+            </div>
+            <div className="tm-muted" style={{ fontSize: '0.8rem' }}>{activeSect.philosophy}</div>
+            <div className="tm-row tm-wrap" style={{ gap: '0.4rem' }}>
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm tm-btn-primary"
+                disabled={state.ap < 1 || jianghu.sectRank >= 5}
+                onClick={() => onAction(challengeSectRank(state))}
+              >
+                <Swords size={13} />
+                ท้าประลองเลื่อนขั้น
+              </button>
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm"
+                onClick={() => onAction(leaveOrBetraySect(state, false))}
+              >
+                อำลาสำนักอย่างสันติ
+              </button>
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm tm-btn-danger"
+                onClick={() => onAction(leaveOrBetraySect(state, true))}
+              >
+                แปรพักตร์ออกจากสำนัก
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="tm-stack" style={{ gap: '0.45rem' }}>
+            {SECT_LIST.map((sect) => {
+              const betrayed = jianghu.betrayedSects.includes(sect.id);
+              return (
+                <div
+                  key={sect.id}
+                  className="tm-card"
+                  style={{ padding: '0.58rem 0.7rem', background: 'var(--bg-surface-muted)' }}
+                >
+                  <div className="tm-row-between">
+                    <strong>
+                      {sect.name} <span className="tm-hanzi tm-muted">({sect.hanzi})</span>
+                    </strong>
+                    <span
+                      className={`tm-badge ${
+                        sect.alignment === 'righteous'
+                          ? 'tm-badge-jade'
+                          : sect.alignment === 'unorthodox'
+                            ? 'tm-badge-cinnabar'
+                            : 'tm-badge-gold'
+                      }`}
+                    >
+                      {ALIGNMENT_LABEL[sect.alignment]}
+                    </span>
+                  </div>
+                  <div className="tm-muted" style={{ fontSize: '0.76rem', margin: '0.2rem 0 0.35rem' }}>
+                    {sect.philosophy}
+                  </div>
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm tm-btn-primary"
+                    disabled={betrayed || state.ap < 1}
+                    onClick={() => onAction(joinSect(state, sect.id))}
+                  >
+                    {betrayed ? 'ถูกขึ้นบัญชีศิษย์ทรยศ' : 'คำนับฝากตัวเป็นศิษย์ (1 แรงกาย)'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Manuals Library */}
+      <div className="tm-card">
+        <div className="tm-section-header">
+          <h3 className="tm-section-title">
+            <BookOpen size={16} />
+            <span>เคล็ดวิชาและคัมภีร์ ({jianghu.techniques.length}/{MANUALS.length})</span>
+          </h3>
+          {equippedManual && (
+            <span className="tm-badge tm-badge-gold">สวมใส่: {equippedManual.name}</span>
+          )}
+        </div>
+        <div className="tm-stack" style={{ gap: '0.4rem', maxHeight: 300, overflowY: 'auto' }}>
+          {MANUALS.map((m) => {
+            const learned = jianghu.techniques.includes(m.id);
+            const equipped = jianghu.equippedTechnique === m.id;
+            return (
+              <div
+                key={m.id}
+                className="tm-row-between"
+                style={{
+                  padding: '0.45rem 0.6rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  background: equipped ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
+                  gap: '0.5rem',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+                    {m.name}{' '}
+                    {m.tier === 'forbidden' && (
+                      <span className="tm-badge tm-badge-cinnabar" style={{ marginLeft: 4 }}>
+                        วิชามาร
+                      </span>
+                    )}
+                  </div>
+                  <div className="tm-muted" style={{ fontSize: '0.73rem' }}>
+                    วรยุทธ์ +{m.martialBonus} · ปราณ +{m.qiGainBonus} · โจมตี +{m.duelAttackBonus}
+                  </div>
+                </div>
+                {learned ? (
+                  <button
+                    type="button"
+                    className={`tm-btn tm-btn-sm ${equipped ? 'tm-btn-gold' : ''}`}
+                    disabled={equipped}
+                    onClick={() => onAction(equipManual(state, m.id))}
+                  >
+                    {equipped ? 'ใช้อยู่' : 'สวมใส่'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm tm-btn-primary"
+                    disabled={
+                      state.ap < 1 ||
+                      state.silver < m.price ||
+                      jianghu.qiRealm < m.minQiRealm
+                    }
+                    onClick={() => onAction(learnManual(state, m.id))}
+                  >
+                    เรียน ({formatCurrency(m.price, { compact: true })})
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Duel Arena */}
+      <div className="tm-card">
+        <div className="tm-section-header">
+          <h3 className="tm-section-title">
+            <Swords size={16} />
+            <span>ลานท้าประลองยุทธ์</span>
+          </h3>
+          <span className="tm-badge">
+            ชนะ {jianghu.duelWins} / แพ้ {jianghu.duelLosses}
+          </span>
+        </div>
+        <div className="tm-action-grid">
+          {DUEL_OPPONENTS.slice(0, 6).map((opp) => (
+            <button
+              key={opp.id}
+              type="button"
+              className="tm-action-card"
+              disabled={state.ap < 1}
+              onClick={() => onAction(startDuelChallenge(state, opp.id))}
+            >
+              <span className="tm-action-card-title">{opp.name}</span>
+              <span className="tm-action-card-meta">
+                {opp.title} · รางวัล {formatCurrency(opp.rewardSilver, { compact: true })}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Vendettas & Grudges */}
+      <div className="tm-card" style={jianghu.vendettas.length > 0 ? { borderColor: 'var(--danger-border)' } : undefined}>
+        <div className="tm-section-header">
+          <h3 className="tm-section-title">
+            <Flame size={16} />
+            <span>บัญชีหนี้แค้นยุทธภพ</span>
+          </h3>
+          <span className="tm-badge tm-badge-cinnabar">
+            ชำระแล้ว {jianghu.grudgesPaid}
+          </span>
+        </div>
+        {jianghu.vendettas.length === 0 ? (
+          <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
+            ยามนี้ยังไม่มีผู้ใดจองเวรข้ามภพกับเจ้า
+          </div>
+        ) : (
+          <div className="tm-stack" style={{ gap: '0.4rem' }}>
+            {jianghu.vendettas.map((vKey) => (
+              <div key={vKey} className="tm-row-between">
+                <strong style={{ color: 'var(--danger-text)', fontSize: '0.86rem' }}>
+                  {formatVendettaThai(vKey)}
+                </strong>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-sm tm-btn-danger"
+                  disabled={state.ap < 1}
+                  onClick={() => onAction(payGrudge(state, vKey))}
+                >
+                  สะสางหนี้แค้น (เงิน/ประลอง)
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

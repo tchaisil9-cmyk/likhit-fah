@@ -1,0 +1,158 @@
+/* =========================================================================
+   天命錄 — Dual Theme Tokens
+   Light: กระดาษซวน (Xuan Paper) | Dark: หมึกยามค่ำ (Midnight Ink)
+   Zero external font or image dependencies — crisp offline fallbacks.
+   ========================================================================= */
+
+:root {
+  --font-thai: 'Noto Sans Thai', 'Thonburi', 'Sukhumvit Set', 'Leelawadee UI',
+    'Tahoma', system-ui, -apple-system, sans-serif;
+  --font-serif-cn: 'Noto Serif TC', 'Noto Serif SC', 'Songti TC', 'STSong',
+    'PMingLiU', 'Kaiti TC', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 2px 6px rgba(42, 30, 18, 0.08);
+  --shadow-md: 0 8px 24px rgba(42, 30, 18, 0.14);
+  --shadow-lg: 0 18px 46px rgba(24, 16, 10, 0.24);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+
+  --z-particles: 1;
+  --z-app: 10;
+  --z-sticky: 30;
+  --z-drawer: 60;
+  --z-modal: 80;
+  --z-toast: 100;
+}
+
+/* Light Theme: กระดาษซวน (Xuan Paper & Cinnabar Red) */
+[data-theme='xuan'],
+:root {
+  color-scheme: light;
+  --bg-canvas: #f2ead8;
+  --bg-canvas-deep: #e4d6bb;
+  --bg-surface: #fbf6eb;
+  --bg-surface-elevated: #fffcf4;
+  --bg-surface-muted: #ece1ca;
+  --bg-overlay: rgba(28, 20, 13, 0.56);
+
+  --text-primary: #211912;
+  --text-secondary: #584737;
+  --text-muted: #7c6954;
+  --text-inverse: #fdf6e9;
+
+  --border-subtle: rgba(124, 96, 62, 0.22);
+  --border-strong: rgba(102, 74, 42, 0.44);
+  --border-gold: rgba(164, 122, 42, 0.62);
+
+  --accent-cinnabar: #b22b22;
+  --accent-cinnabar-deep: #8b1c15;
+  --accent-cinnabar-soft: rgba(178, 43, 34, 0.11);
+  --accent-gold: #9a6e1d;
+  --accent-gold-bright: #c9942a;
+  --accent-gold-soft: rgba(190, 138, 38, 0.15);
+  --accent-jade: #286b57;
+  --accent-jade-soft: rgba(40, 107, 87, 0.12);
+  --accent-indigo: #2e4b6d;
+  --accent-indigo-soft: rgba(46, 75, 109, 0.12);
+  --accent-plum: #6c3853;
+
+  --stat-health: #b63b32;
+  --stat-mind: #366982;
+  --stat-intellect: #53468a;
+  --stat-charisma: #b37322;
+  --stat-martial: #8f2d22;
+  --stat-reputation: #2a6e59;
+  --stat-karma: #6d551e;
+  --stat-filial: #8f475e;
+
+  --danger-bg: rgba(178, 43, 34, 0.1);
+  --danger-border: rgba(178, 43, 34, 0.55);
+  --danger-text: #8f1d16;
+
+  --paper-texture:
+    radial-gradient(circle at 18% 22%, rgba(255, 252, 240, 0.72), transparent 46%),
+    radial-gradient(circle at 82% 76%, rgba(198, 175, 135, 0.25), transparent 52%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(128, 100, 62, 0.025) 0px,
+      rgba(128, 100, 62, 0.025) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(128, 100, 62, 0.02) 0px,
+      rgba(128, 100, 62, 0.02) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    linear-gradient(160deg, var(--bg-canvas) 0%, var(--bg-canvas-deep) 100%);
+}
+
+/* Dark Theme: หมึกยามค่ำ (Midnight Ink & Lantern Gold) */
+[data-theme='ink'] {
+  color-scheme: dark;
+  --bg-canvas: #14110f;
+  --bg-canvas-deep: #0b0908;
+  --bg-surface: #1d1815;
+  --bg-surface-elevated: #261f1a;
+  --bg-surface-muted: #2d251e;
+  --bg-overlay: rgba(6, 5, 4, 0.76);
+
+  --text-primary: #f2e8d4;
+  --text-secondary: #c9b89c;
+  --text-muted: #98866c;
+  --text-inverse: #17120e;
+
+  --border-subtle: rgba(214, 178, 110, 0.18);
+  --border-strong: rgba(214, 178, 110, 0.36);
+  --border-gold: rgba(226, 180, 92, 0.56);
+
+  --accent-cinnabar: #d94a3f;
+  --accent-cinnabar-deep: #b33229;
+  --accent-cinnabar-soft: rgba(217, 74, 63, 0.18);
+  --accent-gold: #dfaf55;
+  --accent-gold-bright: #f2c86e;
+  --accent-gold-soft: rgba(223, 175, 85, 0.15);
+  --accent-jade: #47a386;
+  --accent-jade-soft: rgba(71, 163, 134, 0.16);
+  --accent-indigo: #638fc2;
+  --accent-indigo-soft: rgba(99, 143, 194, 0.16);
+  --accent-plum: #b56f90;
+
+  --stat-health: #e05a4f;
+  --stat-mind: #5ca4c4;
+  --stat-intellect: #9587d9;
+  --stat-charisma: #e6a94c;
+  --stat-martial: #d95d47;
+  --stat-reputation: #53b596;
+  --stat-karma: #e3c165;
+  --stat-filial: #d47b96;
+
+  --danger-bg: rgba(217, 74, 63, 0.16);
+  --danger-border: rgba(217, 74, 63, 0.62);
+  --danger-text: #ff9c94;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.62);
+  --shadow-inset: inset 0 1px 0 rgba(255, 224, 168, 0.08);
+
+  --paper-texture:
+    radial-gradient(circle at 22% 14%, rgba(217, 166, 78, 0.08), transparent 44%),
+    radial-gradient(circle at 80% 80%, rgba(185, 58, 46, 0.07), transparent 48%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 232, 190, 0.015) 0px,
+      rgba(255, 232, 190, 0.015) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    linear-gradient(165deg, var(--bg-canvas) 0%, var(--bg-canvas-deep) 100%);
+}
