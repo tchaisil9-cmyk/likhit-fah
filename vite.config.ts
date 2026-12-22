@@ -4,6 +4,27 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'icons-vendor';
+          }
+          if (id.includes('/src/data/events/')) {
+            return 'events-data';
+          }
+          if (id.includes('/src/data/')) {
+            return 'world-data';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

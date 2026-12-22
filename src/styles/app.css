@@ -735,6 +735,10 @@ button:disabled {
   margin: 0 auto;
 }
 
+.tm-mobile-main.has-floating-cta {
+  padding-bottom: 218px;
+}
+
 /* Mobile Floating Advance Bar + Bottom Nav */
 .tm-mobile-age-bar {
   position: fixed;
@@ -814,6 +818,7 @@ button:disabled {
   .tm-topbar,
   .tm-mobile-main,
   .tm-mobile-age-bar,
+  .tm-mobile-bottom-dock,
   .tm-bottom-nav {
     display: none;
   }
@@ -1337,6 +1342,30 @@ button:disabled {
   pointer-events: none;
 }
 
+.tm-hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  pointer-events: none;
+}
+
+.tm-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 24, 20, 0.32) 0%,
+    rgba(12, 24, 20, 0.12) 40%,
+    rgba(12, 22, 19, 0.82) 78%,
+    rgba(10, 18, 16, 0.94) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
 .tm-hero-floating-bar {
   position: absolute;
   top: 0.85rem;
@@ -1681,7 +1710,7 @@ button:disabled {
 .tm-scene-banner {
   position: relative;
   width: 100%;
-  height: 152px;
+  height: 168px;
   border-radius: 14px;
   overflow: hidden;
   border: 1.5px solid var(--border-gold);
@@ -1689,10 +1718,40 @@ button:disabled {
   background: var(--bg-surface-muted);
 }
 
-.tm-scene-svg {
+.tm-scene-svg,
+.tm-scene-photo {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
+  object-position: center 58%;
+}
+
+.tm-scene-photo.is-ink {
+  filter: brightness(0.68) saturate(0.86) contrast(1.06);
+}
+
+.tm-scene-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(24, 19, 14, 0.16) 0%,
+    rgba(24, 19, 14, 0.0) 42%,
+    rgba(24, 19, 14, 0.22) 100%
+  );
+  pointer-events: none;
+}
+
+.tm-scene-scrim.is-ink {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 12, 14, 0.36) 0%,
+    rgba(10, 12, 14, 0.14) 55%,
+    rgba(10, 12, 14, 0.45) 100%
+  );
 }
 
 .tm-scene-character {
@@ -1738,13 +1797,38 @@ button:disabled {
   color: #f0e4ce;
 }
 
-/* ---------- Collapsible Mini Stat Bar above Bottom Nav (Screenshots #1-#5) ---------- */
-.tm-mini-stats-bar {
+/* ---------- Floating Bottom Dock (Life Tab CTA + Collapsible Mini Stat Bar) ---------- */
+.tm-mobile-bottom-dock {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 62px;
   z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.tm-mobile-bottom-dock > * {
+  pointer-events: auto;
+}
+
+.tm-life-age-floating {
+  padding: 0.45rem 0.75rem 0.5rem;
+  background: linear-gradient(180deg, rgba(246, 239, 224, 0) 0%, rgba(246, 239, 224, 0.92) 32%, var(--bg-paper, #f6efe0) 100%);
+}
+
+.tm-life-age-floating .tm-life-age-row {
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+[data-theme="ink"] .tm-life-age-floating {
+  background: linear-gradient(180deg, rgba(20, 18, 16, 0) 0%, rgba(20, 18, 16, 0.9) 32%, var(--bg-paper, #141210) 100%);
+}
+
+.tm-mini-stats-bar {
   background: linear-gradient(90deg, #f8f3dc 0%, #eef5e9 50%, #f8f0d8 100%);
   border-top: 1px solid var(--border-subtle);
   padding: 0.34rem 0.55rem;

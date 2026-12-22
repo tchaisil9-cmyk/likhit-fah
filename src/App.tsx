@@ -4,6 +4,7 @@ import { TitleScreen } from './components/screens/TitleScreen';
 import { CreateScreen, type CreateCharacterPayload } from './components/screens/CreateScreen';
 import { GameShell } from './components/screens/GameShell';
 import { EventModal } from './components/modals/EventModal';
+import { YearlyActionModal } from './components/modals/YearlyActionModal';
 import { MinigameModal } from './components/modals/MinigameModal';
 import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
@@ -80,6 +81,7 @@ export const App: React.FC = () => {
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>('menu');
+  const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<
     (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null
@@ -222,6 +224,7 @@ export const App: React.FC = () => {
         existingAncestors: ancestors,
       });
       commitState(fresh);
+      setYearlyPromptPending(true);
       setScreen('game');
       pushToast(`ถือกำเนิดในนาม「${fresh.character.fullName}」`, 'gold');
     },
@@ -237,6 +240,7 @@ export const App: React.FC = () => {
       existingAncestors: ancestors,
     });
     commitState(fresh);
+    setYearlyPromptPending(true);
     setScreen('game');
     pushToast(`ฟ้าลิขิตให้ถือกำเนิดในนาม「${fresh.character.fullName}」`, 'gold');
   }, [ancestors, commitState, pushToast, settings, unlockedAchievements]);
@@ -272,7 +276,10 @@ export const App: React.FC = () => {
     const next = advanceYear(gameState, { eventPool: ALL_EVENTS });
     commitState(next);
     if (next.phase === 'death') {
+      setYearlyPromptPending(false);
       playSound('seal');
+    } else {
+      setYearlyPromptPending(true);
     }
   }, [commitState, gameState]);
 
@@ -281,6 +288,7 @@ export const App: React.FC = () => {
     playSound('undo');
     const restored = undoLastYear(gameState);
     commitState(restored);
+    setYearlyPromptPending(false);
     pushToast('ย้อนชะตากลับไปต้นปีก่อนหน้าแล้ว', 'gold');
   }, [commitState, gameState, pushToast]);
 
@@ -360,6 +368,7 @@ export const App: React.FC = () => {
       if (!gameState) return;
       const next = continueAsHeir(gameState, heirNpcId);
       commitState(next);
+      setYearlyPromptPending(true);
       pushToast(`สืบชะตาในรุ่นที่ ${next.generation} เรียบร้อยแล้ว`, 'gold');
     },
     [commitState, gameState, pushToast],
@@ -431,8 +440,17 @@ export const App: React.FC = () => {
 
   const activeMood = gameState?.dynasty.mood ?? 'prosperous';
   const activeSeason = gameState?.dynasty.season ?? 'spring';
+  const showYearlyModal = Boolean(
+    screen === 'game' &&
+      yearlyPromptPending &&
+      gameState?.phase === 'playing' &&
+      !drawerOpen &&
+      !gameState.activeEvent &&
+      !gameState.activeMinigame,
+  );
   const modalOpen = Boolean(
     drawerOpen ||
+      showYearlyModal ||
       gameState?.phase === 'event' ||
       gameState?.phase === 'minigame' ||
       gameState?.phase === 'death',
@@ -508,6 +526,19 @@ export const App: React.FC = () => {
           theme={settings.theme}
           reducedMotion={settings.reducedMotion}
           onChoose={handleEventChoice}
+        />
+      )}
+
+      {/* Yearly Action Pop-up (shows every year after any random EventModal) */}
+      {showYearlyModal && gameState && (
+        <YearlyActionModal
+          state={gameState}
+          reducedMotion={settings.reducedMotion}
+          onSelectAction={(result) => {
+            setYearlyPromptPending(false);
+            handleAction(result);
+          }}
+          onSkip={() => setYearlyPromptPending(false)}
         />
       )}
 

@@ -277,7 +277,7 @@ export const GameShell: React.FC<GameShellProps> = ({
       </div>
 
       {/* Main Mobile Content */}
-      <main className="tm-mobile-main">
+      <main className={`tm-mobile-main ${activeTab === 'life' ? 'has-floating-cta' : ''}`}>
         {activeTab === 'life' && (
           <LifeTab
             state={state}
@@ -286,9 +286,6 @@ export const GameShell: React.FC<GameShellProps> = ({
             expression={expression}
             theme={theme}
             reducedMotion={reducedMotion}
-            canUndo={canUndo}
-            onAdvanceYear={onAdvanceYear}
-            onUndoYear={onUndoYear}
             onAction={onAction}
             onOpenTab={setActiveTab}
           />
@@ -312,38 +309,65 @@ export const GameShell: React.FC<GameShellProps> = ({
         )}
       </main>
 
-      {/* Collapsible Mini Stat Bar right above Bottom Nav */}
-      <div className="tm-mini-stats-bar">
-        {statsExpanded && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'space-between', fontSize: '0.72rem', paddingBottom: '0.2rem' }}>
-            <span>เกียรติยศ: <strong>{state.stats.reputation}</strong></span>
-            <span>กตัญญู: <strong>{state.stats.filial}</strong></span>
-            <span>กรรม: <strong>{getKarmaLabel(state.stats.karma)}</strong></span>
-            <span>{seasonMeta.label} · {moodMeta.label}</span>
+      {/* Floating Bottom Dock: (Life tab CTA row) + Collapsible Mini Stat Bar above Bottom Nav */}
+      <div className="tm-mobile-bottom-dock">
+        {activeTab === 'life' && (
+          <div className="tm-life-age-floating">
+            <div className="tm-life-age-row" style={{ marginTop: 0 }}>
+              <button
+                type="button"
+                className="tm-undo-square-btn"
+                disabled={!canUndo}
+                onClick={onUndoYear}
+                title={canUndo ? 'ย้อนชะตา 1 ปี' : 'ยังไม่มีย้อนหลัง'}
+                aria-label="ย้อนชะตา 1 ปี"
+              >
+                <Undo2 size={20} />
+              </button>
+              <button
+                type="button"
+                className="tm-jade-age-cta"
+                onClick={onAdvanceYear}
+              >
+                <CalendarPlus size={20} />
+                <span>โตขึ้นอีกปี {state.character.age} → {state.character.age + 1}</span>
+              </button>
+            </div>
           </div>
         )}
-        <div className="tm-mini-stats-row">
-          <div className="tm-mini-stats-grid">
-            {miniStats.map((ms) => (
-              <div key={ms.label} className="tm-mini-stat-item" title={`${ms.label}: ${ms.val}`}>
-                {ms.icon}
-                <div className="tm-mini-stat-track">
-                  <div
-                    className="tm-mini-stat-fill"
-                    style={{ width: `${Math.max(0, Math.min(100, ms.val))}%`, background: ms.color }}
-                  />
+
+        <div className="tm-mini-stats-bar">
+          {statsExpanded && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'space-between', fontSize: '0.72rem', paddingBottom: '0.2rem' }}>
+              <span>เกียรติยศ: <strong>{state.stats.reputation}</strong></span>
+              <span>กตัญญู: <strong>{state.stats.filial}</strong></span>
+              <span>กรรม: <strong>{getKarmaLabel(state.stats.karma)}</strong></span>
+              <span>{seasonMeta.label} · {moodMeta.label}</span>
+            </div>
+          )}
+          <div className="tm-mini-stats-row">
+            <div className="tm-mini-stats-grid">
+              {miniStats.map((ms) => (
+                <div key={ms.label} className="tm-mini-stat-item" title={`${ms.label}: ${ms.val}`}>
+                  {ms.icon}
+                  <div className="tm-mini-stat-track">
+                    <div
+                      className="tm-mini-stat-fill"
+                      style={{ width: `${Math.max(0, Math.min(100, ms.val))}%`, background: ms.color }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <button
+              type="button"
+              className="tm-mini-expand-btn"
+              onClick={() => setStatsExpanded((v) => !v)}
+              aria-label={statsExpanded ? 'ย่อแถบค่าสถานะ' : 'ขยายแถบค่าสถานะ'}
+            >
+              {statsExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            </button>
           </div>
-          <button
-            type="button"
-            className="tm-mini-expand-btn"
-            onClick={() => setStatsExpanded((v) => !v)}
-            aria-label={statsExpanded ? 'ย่อแถบค่าสถานะ' : 'ขยายแถบค่าสถานะ'}
-          >
-            {statsExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-          </button>
         </div>
       </div>
 
