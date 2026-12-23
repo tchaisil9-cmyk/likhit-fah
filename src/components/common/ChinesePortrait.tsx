@@ -8,6 +8,7 @@ import type {
   ExpressionMode,
   EyeStyle,
   FaceShape,
+  ForeheadStyle,
   Gender,
   HairStyle,
   MarkStyle,
@@ -332,46 +333,78 @@ function getFaceContour(shape: FaceShape): {
   earX: number;
 } {
   switch (shape) {
-    case 'square':
+    case 'heart':
+      // Noticeably wide soft upper cheeks tapering to a delicate slender V-chin
       return {
-        path: 'M62 84 C61 62 76 50 100 50 C124 50 139 62 138 84 L137 112 C136 128 124 137 100 138 C76 137 64 128 63 112 Z',
+        path: 'M57 84 C55 58 74 48 100 48 C126 48 145 58 143 84 C142 105 123 128 100 142 C77 128 58 105 57 84 Z',
+        jawY: 142,
+        width: 43,
+        cheekY: 103,
+        earX: 55,
+      };
+    case 'diamond':
+      // Pronounced angled cheekbones + sculpted sleek jawline
+      return {
+        path: 'M66 76 C65 56 79 48 100 48 C121 48 135 56 134 76 L143 97 C142 110 130 124 115 135 L100 143 L85 135 C70 124 58 110 57 97 Z',
+        jawY: 143,
+        width: 43,
+        cheekY: 100,
+        earX: 57,
+      };
+    case 'gentle_jade':
+      // Soft graceful elongated oval with calm rounded jaw
+      return {
+        path: 'M64 86 C63 59 78 47 100 47 C122 47 137 59 136 86 C135 117 122 138 100 141 C78 138 65 117 64 86 Z',
+        jawY: 141,
+        width: 36,
+        cheekY: 107,
+        earX: 62,
+      };
+    case 'square':
+      // Distinct broad strong squared jawline (warrior/matron/hero)
+      return {
+        path: 'M60 84 C59 60 75 50 100 50 C125 50 141 60 140 84 L139 119 C138 133 124 138 100 138 C76 138 62 133 61 119 Z',
         jawY: 138,
-        width: 38,
-        cheekY: 108,
-        earX: 60,
+        width: 40,
+        cheekY: 107,
+        earX: 58,
       };
     case 'sharp':
+      // Narrow sleek aristocratic face with long crisp tapered chin
       return {
-        path: 'M65 82 C64 60 78 49 100 49 C122 49 136 60 135 82 C134 106 122 128 100 142 C78 128 66 106 65 82 Z',
-        jawY: 142,
-        width: 35,
+        path: 'M68 83 C67 60 80 48 100 48 C120 48 133 60 132 83 C131 111 118 134 100 146 C82 134 69 111 68 83 Z',
+        jawY: 146,
+        width: 32,
         cheekY: 104,
-        earX: 63,
+        earX: 65,
       };
     case 'round':
+      // Distinctly plump wide cheerful cheeks + shorter soft chin
       return {
-        path: 'M61 88 C60 63 77 50 100 50 C123 50 140 63 139 88 C140 116 126 137 100 138 C74 137 60 116 61 88 Z',
-        jawY: 138,
-        width: 39,
-        cheekY: 108,
-        earX: 59,
+        path: 'M55 91 C54 63 73 51 100 51 C127 51 146 63 145 91 C146 118 128 135 100 135 C72 135 54 118 55 91 Z',
+        jawY: 135,
+        width: 45,
+        cheekY: 109,
+        earX: 53,
       };
     case 'noble':
+      // Tall dignified imperial contour with structured chin
       return {
-        path: 'M64 82 C63 59 78 48 100 48 C122 48 137 59 136 82 C135 109 123 132 100 140 C77 132 65 109 64 82 Z',
-        jawY: 140,
-        width: 36,
-        cheekY: 105,
-        earX: 62,
+        path: 'M62 80 C61 55 76 45 100 45 C124 45 139 55 138 80 C137 110 124 133 108 142 L92 142 C76 133 63 110 62 80 Z',
+        jawY: 142,
+        width: 38,
+        cheekY: 104,
+        earX: 60,
       };
     case 'oval':
     default:
+      // Classic balanced smooth egg-shaped oval
       return {
-        path: 'M63 85 C63 61 78 49 100 49 C122 49 137 61 137 85 C136 112 123 136 100 139 C77 136 64 112 63 85 Z',
+        path: 'M62 86 C62 61 77 49 100 49 C123 49 138 61 138 86 C137 113 123 136 100 139 C77 136 63 113 62 86 Z',
         jawY: 139,
-        width: 37,
+        width: 38,
         cheekY: 106,
-        earX: 61,
+        earX: 60,
       };
   }
 }
@@ -435,43 +468,144 @@ function renderQiAura(qiRealm: QiRealm, idPrefix: string, reducedMotion: boolean
 }
 
 function renderBackHair(style: HairStyle, hairColor: string, outline: string): string {
-  const dark = darken(hairColor, 0.25);
+  const dark = darken(hairColor, 0.3);
+  const sheen = lighten(hairColor, 0.22);
   switch (style) {
+    case 'half_up':
+      return `<g>
+        <path d="M54 74 C44 104 38 148 34 198 L68 188 L132 188 L166 198 C162 148 156 104 146 74 C135 40 65 40 54 74 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M48 118 C42 148 42 172 44 192 M152 118 C158 148 158 172 156 192" fill="none" stroke="${dark}" stroke-width="1.3" opacity="0.58" />
+        <path d="M56 128 C54 148 54 166 56 180 M144 128 C146 148 146 166 144 180" fill="none" stroke="${sheen}" stroke-width="1.2" opacity="0.28" />
+        <ellipse cx="100" cy="36" rx="15" ry="12" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M90 32 Q100 26 110 32" fill="none" stroke="${sheen}" stroke-width="1.6" opacity="0.34" />
+        <rect x="87" y="42" width="26" height="5.5" rx="2.5" fill="#4f8072" stroke="${outline}" stroke-width="1" />
+      </g>`;
+    case 'high_hero_tail':
+      return `<g>
+        <path d="M100 38 C134 32 158 58 164 100 C170 138 162 178 142 204 C138 184 140 164 138 142 C132 162 126 176 118 188 C122 152 124 122 124 96 L70 128 L56 88 C56 54 74 42 100 38 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <ellipse cx="102" cy="36" rx="14" ry="11" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <rect x="92" y="34" width="18" height="7" rx="3" fill="#c9a14a" stroke="${outline}" stroke-width="1" />
+        <path d="M148 76 C158 112 156 150 144 184" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.28" />
+        <path d="M140 94 C146 124 144 156 134 182" fill="none" stroke="${dark}" stroke-width="1.2" opacity="0.54" />
+      </g>`;
+    case 'rogue_braid':
+      return `<g>
+        <path d="M54 76 C46 108 42 148 40 192 L72 184 L132 184 L160 192 C158 148 154 108 146 76 C135 42 65 42 54 76 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M63 82 C57 110 56 142 58 176 C63 180 67 176 68 170 C67 140 68 112 72 86 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.2" />
+        <path d="M59 114 Q64 118 68 114 M59 128 Q64 132 68 128 M59 142 Q64 146 68 142 M59 156 Q64 160 68 156" fill="none" stroke="${dark}" stroke-width="1.15" opacity="0.68" />
+        <circle cx="63" cy="172" r="3.4" fill="#5da691" stroke="${outline}" stroke-width="0.9" />
+      </g>`;
+    case 'twin_braids':
+      return `<g>
+        <path d="M56 76 C58 44 142 44 144 76 L142 138 L58 138 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.35" />
+        <path d="M60 88 C52 114 48 146 46 184 C54 190 62 186 64 178 C64 148 66 122 70 98 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <path d="M140 88 C148 114 152 146 154 184 C146 190 138 186 136 178 C136 148 134 122 130 98 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <path d="M53 122 Q59 127 65 122 M51 138 Q58 143 65 138 M49 154 Q57 159 64 154 M147 122 Q141 127 135 122 M149 138 Q142 143 135 138 M151 154 Q143 159 136 154" fill="none" stroke="${dark}" stroke-width="1.2" opacity="0.68" />
+        <rect x="48" y="172" width="14" height="4.5" rx="2" fill="#c2332a" stroke="${outline}" stroke-width="0.8" />
+        <rect x="138" y="172" width="14" height="4.5" rx="2" fill="#c2332a" stroke="${outline}" stroke-width="0.8" />
+      </g>`;
+    case 'low_ribbon_bun':
+      return `<g>
+        <path d="M56 80 C56 46 144 46 144 80 C145 112 139 138 132 150 L68 150 C61 138 55 112 56 80 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.35" />
+        <ellipse cx="100" cy="136" rx="24" ry="14" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <path d="M120 136 C134 148 140 166 138 184" fill="none" stroke="#c9808a" stroke-width="3.6" stroke-linecap="round" />
+      </g>`;
+    case 'flower_side_bun':
+      return `<g>
+        <path d="M55 78 C55 44 145 44 145 78 C148 118 144 150 134 172 L66 172 C56 150 52 118 55 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <circle cx="144" cy="70" r="16" fill="${hairColor}" stroke="${outline}" stroke-width="1.35" />
+        <circle cx="139" cy="64" r="5" fill="#7fc7b0" stroke="#2f6b58" stroke-width="1" />
+        <circle cx="147" cy="68" r="4.6" fill="#98d9c4" stroke="#2f6b58" stroke-width="1" />
+        <circle cx="141" cy="73" r="4.4" fill="#6ab59d" stroke="#2f6b58" stroke-width="1" />
+        <circle cx="143" cy="68" r="2.6" fill="#f7e39c" />
+        <line x1="145" y1="75" x2="147" y2="96" stroke="#d9bc6a" stroke-width="1.1" />
+        <circle cx="147" cy="98" r="2.5" fill="#faf3e4" stroke="#5e9684" stroke-width="0.8" />
+      </g>`;
+    case 'loop_buns':
+      return `<g>
+        <ellipse cx="62" cy="54" rx="18" ry="12" transform="rotate(-22 62 54)" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <ellipse cx="62" cy="54" rx="8" ry="5" transform="rotate(-22 62 54)" fill="${darken(hairColor, 0.3)}" opacity="0.45" />
+        <ellipse cx="138" cy="54" rx="18" ry="12" transform="rotate(22 138 54)" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <ellipse cx="138" cy="54" rx="8" ry="5" transform="rotate(22 138 54)" fill="${darken(hairColor, 0.3)}" opacity="0.45" />
+        <path d="M56 80 C56 46 144 46 144 80 L142 138 L58 138 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.35" />
+      </g>`;
+    case 'braided_crown':
+      return `<g>
+        <path d="M55 78 C55 42 145 42 145 78 C146 116 142 144 134 162 L66 162 C58 144 54 116 55 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M64 46 Q100 22 136 46" fill="none" stroke="${hairColor}" stroke-width="13" stroke-linecap="round" />
+        <path d="M64 46 Q100 22 136 46" fill="none" stroke="${outline}" stroke-width="14.5" stroke-linecap="round" opacity="0.18" />
+        <path d="M74 37 L79 44 M87 32 L92 40 M100 30 L104 38 M113 32 L117 40 M126 37 L129 44" fill="none" stroke="${dark}" stroke-width="1.2" opacity="0.65" />
+      </g>`;
+    case 'bangs_sweet_bun':
+      return `<g>
+        <ellipse cx="100" cy="36" rx="22" ry="15" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M55 78 C55 46 145 46 145 78 L142 146 L58 146 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.35" />
+        <path d="M84 32 Q100 24 116 32" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.34" />
+        <rect x="82" y="42" width="36" height="5" rx="2.5" fill="#e6be58" stroke="#8a6518" stroke-width="0.9" />
+      </g>`;
+    case 'dragon_crown_hair':
+      return `<g>
+        <path d="M54 80 C54 44 146 44 146 80 C148 118 142 152 134 174 L66 174 C58 152 52 118 54 80 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <ellipse cx="100" cy="34" rx="16" ry="14" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M80 42 C78 24 88 26 94 34 Q100 18 106 34 C112 26 122 24 120 42 Z" fill="#e0b23f" stroke="#7d5912" stroke-width="1.3" />
+        <circle cx="100" cy="37" r="3" fill="#c92e24" stroke="#f7dc84" stroke-width="0.9" />
+      </g>`;
+    case 'wavy_noble':
+      return `<g>
+        <path d="M52 72 C38 102 36 146 42 192 C54 188 64 192 72 182 L128 182 C136 192 146 188 158 192 C164 146 162 102 148 72 C136 38 64 38 52 72 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M48 104 C40 124 54 144 46 166 C42 176 46 184 50 188 M152 104 C160 124 146 144 154 166 C158 176 154 184 150 188" fill="none" stroke="${dark}" stroke-width="1.3" opacity="0.58" />
+        <path d="M54 114 C48 134 58 150 52 170 M146 114 C152 134 142 150 148 170" fill="none" stroke="${sheen}" stroke-width="1.4" opacity="0.26" />
+      </g>`;
     case 'wild_long':
       return `<g>
-        <path d="M55 76 C44 106 38 148 34 194 L68 188 L132 188 L166 194 C162 148 156 106 145 76 C135 44 65 44 55 76 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
-        <path d="M48 122 C44 148 44 170 46 188" fill="none" stroke="${dark}" stroke-width="1.4" opacity="0.6" />
-        <path d="M152 122 C156 148 156 170 154 188" fill="none" stroke="${dark}" stroke-width="1.4" opacity="0.6" />
+        <path d="M52 72 C38 106 30 150 26 202 C42 194 56 196 68 188 L132 188 C144 196 158 194 174 202 C170 150 162 106 148 72 C136 36 64 36 52 72 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <path d="M46 112 C38 142 36 168 38 194 M56 118 C52 146 50 170 52 188 M154 112 C162 142 164 168 162 194 M144 118 C148 146 150 170 148 188" fill="none" stroke="${dark}" stroke-width="1.35" opacity="0.62" />
+        <path d="M44 128 C42 148 42 166 44 178 M156 128 C158 148 158 166 156 178" fill="none" stroke="${sheen}" stroke-width="1.2" opacity="0.28" />
       </g>`;
     case 'braided':
       return `<g>
-        <path d="M59 80 C56 112 52 145 50 184 C58 190 66 186 68 176 C66 145 68 118 72 95 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <path d="M54 134 Q61 138 66 134 M53 148 Q60 152 66 148 M52 162 Q59 166 65 162" fill="none" stroke="${dark}" stroke-width="1.2" opacity="0.7" />
-        <path d="M58 76 C62 46 138 46 142 76 L142 128 C134 140 128 140 126 128 L74 128 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <path d="M54 74 C56 42 144 42 146 74 L145 140 C138 156 130 156 126 142 L74 142 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <!-- Thick side woven braid draped over shoulder -->
+        <path d="M60 88 C52 114 48 146 46 186 C54 194 65 190 67 178 C66 148 69 122 73 98 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M53 116 Q61 122 69 116 M51 130 Q60 136 68 130 M49 144 Q59 150 67 144 M48 158 Q58 164 66 158 M48 172 Q57 177 65 171" fill="none" stroke="${dark}" stroke-width="1.3" opacity="0.72" />
+        <rect x="49" y="175" width="16" height="5" rx="2" fill="#b3342c" stroke="${outline}" stroke-width="0.9" />
       </g>`;
     case 'ponytail':
       return `<g>
-        <path d="M100 50 C128 50 144 68 142 98 C154 126 156 164 146 192 C136 184 129 162 128 134 L72 134 L58 100 C56 68 72 50 100 50 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <path d="M100 44 C132 44 150 64 148 96 C164 126 168 168 152 198 C142 186 138 168 135 144 C131 158 128 166 124 172 C122 144 124 122 126 102 L72 134 L56 96 C54 64 70 44 100 44 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M142 104 C154 134 156 162 148 184" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.26" />
+        <path d="M136 112 C145 138 146 164 140 182" fill="none" stroke="${dark}" stroke-width="1.3" opacity="0.58" />
       </g>`;
     case 'cloud_bun':
     case 'court_updo':
       return `<g>
-        <ellipse cx="100" cy="40" rx="28" ry="18" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
-        <path d="M56 80 C56 46 144 46 144 80 C148 116 145 144 136 164 L64 164 C55 144 52 116 56 80 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
-        <path d="M62 136 C60 152 57 166 56 178" fill="none" stroke="${hairColor}" stroke-width="5" stroke-linecap="round" />
-        <path d="M138 136 C140 152 143 166 144 178" fill="none" stroke="${hairColor}" stroke-width="5" stroke-linecap="round" />
+        <path d="M70 48 C68 24 84 18 100 22 C116 18 132 24 130 48 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <ellipse cx="100" cy="34" rx="26" ry="15" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M80 31 Q100 23 120 31" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.32" />
+        <path d="M52 78 C52 44 148 44 148 78 C152 116 148 152 138 176 L62 176 C52 152 48 116 52 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M58 132 C54 152 50 172 48 190" fill="none" stroke="${hairColor}" stroke-width="6.5" stroke-linecap="round" />
+        <path d="M142 132 C146 152 150 172 152 190" fill="none" stroke="${hairColor}" stroke-width="6.5" stroke-linecap="round" />
+        <path d="M58 132 C54 152 50 172 48 190 M142 132 C146 152 150 172 152 190" fill="none" stroke="${dark}" stroke-width="1.2" opacity="0.45" />
       </g>`;
     case 'twin_buns':
       return `<g>
-        <circle cx="56" cy="58" r="16" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
-        <circle cx="144" cy="58" r="16" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
-        <path d="M58 80 C58 50 142 50 142 80 L140 132 L60 132 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
+        <!-- Flowing crimson silk ribbons behind twin buns -->
+        <path d="M46 66 C34 86 30 112 36 138" fill="none" stroke="#c2332a" stroke-width="4.2" stroke-linecap="round" />
+        <path d="M52 70 C44 90 42 112 46 132" fill="none" stroke="#db584d" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M154 66 C166 86 170 112 164 138" fill="none" stroke="#c2332a" stroke-width="4.2" stroke-linecap="round" />
+        <path d="M148 70 C156 90 158 112 154 132" fill="none" stroke="#db584d" stroke-width="2.6" stroke-linecap="round" />
+        <circle cx="54" cy="56" r="17" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <circle cx="146" cy="56" r="17" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <path d="M42 52 Q54 43 64 50 M136 50 Q146 43 158 52" fill="none" stroke="${sheen}" stroke-width="1.6" opacity="0.34" />
+        <path d="M55 78 C55 46 145 46 145 78 L142 136 L58 136 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
       </g>`;
     case 'scholar_bun':
     case 'topknot':
       return `<g>
-        <path d="M58 84 C58 48 142 48 142 84 C143 108 138 126 130 136 L70 136 C62 126 57 108 58 84 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <ellipse cx="100" cy="40" rx="${style === 'topknot' ? 14 : 18}" ry="13" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M55 82 C55 44 145 44 145 82 C146 112 140 134 132 146 L68 146 C60 134 54 112 55 82 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <ellipse cx="100" cy="36" rx="${style === 'topknot' ? 14 : 18}" ry="13" fill="${hairColor}" stroke="${outline}" stroke-width="1.5" />
+        <path d="M90 32 Q100 25 110 32" fill="none" stroke="${sheen}" stroke-width="1.6" opacity="0.36" />
+        <rect x="86" y="42" width="28" height="6" rx="3" fill="${style === 'topknot' ? '#5e9684' : '#3a4c5e'}" stroke="${outline}" stroke-width="1" />
       </g>`;
     case 'shaved_monk':
     default:
@@ -642,8 +776,14 @@ function renderEyePair(
   expression: ExpressionMode,
   outline: string,
   eyeWhite: string,
+  idPrefix: string,
+  customEyeColor?: string,
+  isFeminine = false,
 ): string {
-  const irisColor = '#2b2019';
+  const baseIris = safeColor(customEyeColor, '#4f3526');
+  const irisDark = darken(baseIris, 0.42);
+  const irisMid = baseIris;
+  const irisRim = lighten(baseIris, 0.28);
   const yBase = 95;
   const openMod =
     expression === 'happy'
@@ -651,93 +791,176 @@ function renderEyePair(
       : expression === 'injured'
         ? 0.45
         : expression === 'shocked'
-          ? 1.38
+          ? 1.32
           : expression === 'angry'
             ? 0.78
             : expression === 'sad'
-              ? 0.85
+              ? 0.88
               : 1;
 
   if (expression === 'happy') {
-    // Graceful smiling crescent eyes
+    // Graceful manhua smiling crescent eyes with lash taper
     return `<g stroke="${outline}" fill="none" stroke-linecap="round">
-      <path d="M76 ${yBase + 1} Q84 ${yBase - 5} 92 ${yBase + 1}" stroke-width="2.2" />
-      <path d="M108 ${yBase + 1} Q116 ${yBase - 5} 124 ${yBase + 1}" stroke-width="2.2" />
+      <path d="M74 ${yBase + 1.5} Q84 ${yBase - 6.2} 93 ${yBase + 1}" stroke-width="2.6" />
+      <path d="M107 ${yBase + 1} Q116 ${yBase - 6.2} 126 ${yBase + 1.5}" stroke-width="2.6" />
+      <path d="M77 ${yBase - 4.5} Q84 ${yBase - 7.8} 90 ${yBase - 4.5}" stroke-width="0.9" opacity="0.45" />
+      <path d="M110 ${yBase - 4.5} Q116 ${yBase - 7.8} 123 ${yBase - 4.5}" stroke-width="0.9" opacity="0.45" />
     </g>`;
   }
 
-  let rx = 7.4;
-  let ry = 4.2 * openMod;
-  let tilt = 0; // outer corner lift
-  let pupilR = expression === 'shocked' ? 2.1 : 3.1;
+  let rx = 8.4;
+  let ry = 4.6 * openMod;
+  let tilt = -0.6;
+  let irisR = expression === 'shocked' ? 3.2 : 4.2;
 
   switch (style) {
     case 'phoenix':
-      rx = 8.4;
-      ry = 3.6 * openMod;
+      rx = 9.4;
+      ry = 4.1 * openMod;
       tilt = -2.8;
+      irisR = expression === 'shocked' ? 3.1 : 3.9;
       break;
     case 'sharp':
-      rx = 8.0;
-      ry = 3.2 * openMod;
+      rx = 8.8;
+      ry = 3.6 * openMod;
       tilt = -2.1;
+      irisR = expression === 'shocked' ? 2.9 : 3.6;
       break;
     case 'gentle':
-      rx = 7.4;
-      ry = 4.6 * openMod;
-      tilt = 1.1;
+      rx = 8.4;
+      ry = 5.0 * openMod;
+      tilt = 1.0;
+      irisR = expression === 'shocked' ? 3.4 : 4.5;
       break;
     case 'narrow':
-      rx = 8.2;
-      ry = 2.6 * openMod;
-      tilt = -0.8;
+      rx = 9.0;
+      ry = 3.0 * openMod;
+      tilt = -0.9;
+      irisR = expression === 'shocked' ? 2.7 : 3.2;
       break;
     case 'wide':
-      rx = 7.8;
+      rx = 8.8;
+      ry = 5.9 * openMod;
+      tilt = -0.2;
+      irisR = expression === 'shocked' ? 3.6 : 4.9;
+      break;
+    case 'starry':
+      rx = 9.0;
       ry = 5.4 * openMod;
-      tilt = 0;
-      pupilR = expression === 'shocked' ? 2.3 : 3.6;
+      tilt = -0.8;
+      irisR = expression === 'shocked' ? 3.5 : 4.7;
+      break;
+    case 'fox':
+      rx = 9.6;
+      ry = 3.8 * openMod;
+      tilt = -3.4;
+      irisR = expression === 'shocked' ? 2.9 : 3.8;
+      break;
+    case 'heroic':
+      rx = 9.1;
+      ry = 4.2 * openMod;
+      tilt = -1.8;
+      irisR = expression === 'shocked' ? 3.1 : 4.0;
+      break;
+    case 'sleepy':
+      rx = 8.9;
+      ry = 3.2 * openMod;
+      tilt = 0.8;
+      irisR = expression === 'shocked' ? 2.8 : 3.6;
       break;
     case 'calm':
     default:
       break;
   }
 
-  if (expression === 'sad') tilt += 2.2;
-  if (expression === 'angry') tilt -= 2.4;
+  if (expression === 'sad') tilt += 2.4;
+  if (expression === 'angry') tilt -= 2.5;
 
   const drawSingle = (cx: number, side: -1 | 1) => {
     const xInner = cx - side * rx;
     const xOuter = cx + side * rx;
     const yOuter = yBase + tilt;
-    const yInner = yBase - tilt * 0.35;
-    const upperCtrlY = yBase - ry * 1.45;
-    const lowerCtrlY = yBase + ry * 1.15;
+    const yInner = yBase - tilt * 0.35 + 0.4;
+    const upperCtrlY = yBase - ry * 1.55;
+    const lowerCtrlY = yBase + ry * 1.18;
+    const clipId = `${idPrefix}-eye-${side < 0 ? 'l' : 'r'}`;
 
     const whitePath = `M${xInner.toFixed(1)} ${yInner.toFixed(1)} Q${cx} ${upperCtrlY.toFixed(1)} ${xOuter.toFixed(1)} ${yOuter.toFixed(1)} Q${cx} ${lowerCtrlY.toFixed(1)} ${xInner.toFixed(1)} ${yInner.toFixed(1)} Z`;
     const wing =
-      style === 'phoenix'
-        ? `<path d="M${xOuter.toFixed(1)} ${yOuter.toFixed(1)} Q${(xOuter + side * 3.8).toFixed(1)} ${(yOuter - 2.2).toFixed(1)} ${(xOuter + side * 5.2).toFixed(1)} ${(yOuter - 3.6).toFixed(1)}" fill="none" stroke="${outline}" stroke-width="1.5" stroke-linecap="round" />`
+      style === 'phoenix' || style === 'sharp' || style === 'fox' || style === 'heroic'
+        ? `<path d="M${(xOuter - side * 0.8).toFixed(1)} ${(yOuter + 0.2).toFixed(1)} Q${(xOuter + side * 3.4).toFixed(1)} ${(yOuter - 1.4).toFixed(1)} ${(xOuter + side * 5.2).toFixed(1)} ${(yOuter - 3.6).toFixed(1)}" fill="none" stroke="${outline}" stroke-width="1.65" stroke-linecap="round" />`
+        : '';
+
+    const lidCrease = `<path d="M${(xInner + side * 1.4).toFixed(1)} ${(yInner - ry - 2.1).toFixed(1)} Q${cx} ${(upperCtrlY - 3.0).toFixed(1)} ${(xOuter - side * 1.0).toFixed(1)} ${(yOuter - ry - 0.6).toFixed(1)}" fill="none" stroke="${darken('#d8b494', 0.25)}" stroke-width="0.95" opacity="0.58" stroke-linecap="round" />`;
+    const eyeMakeup = isFeminine
+      ? style === 'phoenix' || style === 'fox'
+        ? `<ellipse cx="${(cx + side * 2.5).toFixed(1)}" cy="${(yBase - ry * 0.4).toFixed(1)}" rx="${(rx * 1.05).toFixed(1)}" ry="${(ry * 0.95).toFixed(1)}" fill="#c85c5e" opacity="0.22" />`
+        : style === 'starry' || style === 'wide' || style === 'gentle'
+          ? `<ellipse cx="${cx}" cy="${(yBase - ry * 0.35).toFixed(1)}" rx="${(rx * 1.0).toFixed(1)}" ry="${(ry * 0.8).toFixed(1)}" fill="#e38d93" opacity="0.18" />`
+          : style === 'sleepy' || style === 'sharp'
+            ? `<ellipse cx="${(cx + side * 1.5).toFixed(1)}" cy="${(yBase - ry * 0.3).toFixed(1)}" rx="${(rx * 1.0).toFixed(1)}" ry="${(ry * 0.85).toFixed(1)}" fill="#9c6a7d" opacity="0.22" />`
+            : ''
+      : '';
+    const extraLash =
+      isFeminine && (style === 'starry' || style === 'wide' || style === 'phoenix' || style === 'fox')
+        ? `<path d="M${(xOuter - side * 0.5).toFixed(1)} ${(yOuter + 0.2).toFixed(1)} Q${(xOuter + side * 2.6).toFixed(1)} ${(yOuter - 0.6).toFixed(1)} ${(xOuter + side * 4.4).toFixed(1)} ${(yOuter - 2.6).toFixed(1)}" fill="none" stroke="${outline}" stroke-width="1.3" stroke-linecap="round" opacity="0.88" />`
         : '';
 
     return `<g>
+      <defs>
+        <clipPath id="${clipId}">
+          <path d="${whitePath}" />
+        </clipPath>
+        <linearGradient id="${clipId}-iris" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${irisDark}" />
+          <stop offset="55%" stop-color="${irisMid}" />
+          <stop offset="100%" stop-color="${irisRim}" />
+        </linearGradient>
+      </defs>
+      ${eyeMakeup}
+      ${lidCrease}
       <path d="${whitePath}" fill="${eyeWhite}" stroke="none" />
-      <circle cx="${cx}" cy="${(yBase + 0.1).toFixed(1)}" r="${pupilR}" fill="${irisColor}" />
-      <circle cx="${(cx - 0.9).toFixed(1)}" cy="${(yBase - 1.1).toFixed(1)}" r="1.05" fill="#fffaf0" opacity="0.92" />
-      <path d="M${xInner.toFixed(1)} ${yInner.toFixed(1)} Q${cx} ${upperCtrlY.toFixed(1)} ${xOuter.toFixed(1)} ${yOuter.toFixed(1)}" fill="none" stroke="${outline}" stroke-width="2.1" stroke-linecap="round" />
-      <path d="M${(cx - side * rx * 0.72).toFixed(1)} ${(yBase + ry * 0.6).toFixed(1)} Q${cx} ${(lowerCtrlY + 0.4).toFixed(1)} ${(xOuter - side * 1.2).toFixed(1)} ${(yOuter + 0.8).toFixed(1)}" fill="none" stroke="${outline}" stroke-width="0.9" opacity="0.48" stroke-linecap="round" />
+      <g clip-path="url(#${clipId})">
+        <!-- Upper sclera cast shadow -->
+        <ellipse cx="${cx}" cy="${(yBase - ry * 0.95).toFixed(1)}" rx="${(rx * 1.1).toFixed(1)}" ry="${(ry * 0.72).toFixed(1)}" fill="rgba(54, 42, 34, 0.14)" />
+        <!-- Layered manhua iris + pupil -->
+        <circle cx="${cx}" cy="${(yBase + 0.15).toFixed(1)}" r="${irisR.toFixed(1)}" fill="url(#${clipId}-iris)" stroke="${irisDark}" stroke-width="0.8" />
+        <circle cx="${cx}" cy="${(yBase + 0.25).toFixed(1)}" r="${(irisR * 0.48).toFixed(1)}" fill="#120d0a" />
+        <!-- Warm lower iris bounce glow -->
+        <ellipse cx="${cx}" cy="${(yBase + irisR * 0.56).toFixed(1)}" rx="${(irisR * 0.55).toFixed(1)}" ry="${(irisR * 0.2).toFixed(1)}" fill="#d6a87c" opacity="0.48" />
+        <!-- Twin luminous catchlights -->
+        <circle cx="${(cx - irisR * 0.34).toFixed(1)}" cy="${(yBase - irisR * 0.32).toFixed(1)}" r="${Math.max(1.15, irisR * 0.3).toFixed(2)}" fill="#fffdf6" opacity="0.96" />
+        <circle cx="${(cx + irisR * 0.36).toFixed(1)}" cy="${(yBase + irisR * 0.28).toFixed(1)}" r="${Math.max(0.65, irisR * 0.14).toFixed(2)}" fill="#fff7e6" opacity="0.82" />
+      </g>
+      <!-- Tapered calligraphic upper lash -->
+      <path d="M${xInner.toFixed(1)} ${yInner.toFixed(1)} Q${cx} ${(upperCtrlY - 0.8).toFixed(1)} ${(xOuter + side * 0.8).toFixed(1)} ${yOuter.toFixed(1)}" fill="none" stroke="${outline}" stroke-width="2.65" stroke-linecap="round" />
+      <!-- Delicate lower lash accent -->
+      <path d="M${(cx - side * rx * 0.65).toFixed(1)} ${(yBase + ry * 0.68).toFixed(1)} Q${cx} ${(lowerCtrlY + 0.45).toFixed(1)} ${(xOuter - side * 1.4).toFixed(1)} ${(yOuter + 1.0).toFixed(1)}" fill="none" stroke="${outline}" stroke-width="0.95" opacity="0.52" stroke-linecap="round" />
       ${wing}
+      ${extraLash}
     </g>`;
   };
 
-  return `<g>${drawSingle(84, -1)}${drawSingle(116, 1)}</g>`;
+  const teardrop =
+    expression === 'sad'
+      ? `<g opacity="0.9">
+          <path d="M77 ${yBase + 4} C75 ${yBase + 9} 73 ${yBase + 13} 75.5 ${yBase + 17} C78 ${yBase + 20} 81 ${yBase + 16} 79.5 ${yBase + 11} Z" fill="#9bd2eb" stroke="#5c98b5" stroke-width="0.7" />
+          <circle cx="76.2" cy="${yBase + 12}" r="1" fill="#ffffff" opacity="0.9" />
+          <circle cx="122" cy="${yBase + 6}" r="2.2" fill="#9bd2eb" opacity="0.82" />
+        </g>`
+      : '';
+
+  return `<g>${drawSingle(83.5, -1)}${drawSingle(116.5, 1)}${teardrop}</g>`;
 }
 
 function renderBrows(
   style: BrowStyle,
   expression: ExpressionMode,
   color: string,
+  isFeminine = false,
 ): string {
+  const wScale = isFeminine ? 0.68 : 1.12;
+  const sw = (n: number) => (n * wScale).toFixed(2);
   const browColor = darken(color, 0.1);
   let yOff = 0;
   let innerLift = 0;
@@ -769,16 +992,25 @@ function renderBrows(
 
     switch (style) {
       case 'sword':
-        return `<path d="M${xIn} ${yIn + 1} Q${100 + side * 18} ${yIn - 4.2} ${xOut} ${yOut - 3.6}" fill="none" stroke="${browColor}" stroke-width="3.2" stroke-linecap="round" />`;
+        return `<path d="M${xIn} ${yIn + 1} Q${100 + side * 18} ${yIn - 4.2} ${xOut} ${yOut - 3.6}" fill="none" stroke="${browColor}" stroke-width="${sw(3.2)}" stroke-linecap="round" />`;
       case 'willow':
-        return `<path d="M${xIn} ${yIn + 0.5} Q${100 + side * 17} ${base - 4.6} ${xOut} ${yOut + 1.8}" fill="none" stroke="${browColor}" stroke-width="1.9" stroke-linecap="round" />`;
+        return `<path d="M${xIn} ${yIn + 0.5} Q${100 + side * 17} ${base - 4.6} ${xOut} ${yOut + 1.8}" fill="none" stroke="${browColor}" stroke-width="${sw(1.9)}" stroke-linecap="round" />`;
       case 'thick':
-        return `<path d="M${xIn} ${yIn} Q${100 + side * 17} ${base - 2.6} ${xOut} ${yOut}" fill="none" stroke="${browColor}" stroke-width="4.2" stroke-linecap="round" />`;
+        return `<path d="M${xIn} ${yIn} Q${100 + side * 17} ${base - 2.6} ${xOut} ${yOut}" fill="none" stroke="${browColor}" stroke-width="${sw(4.2)}" stroke-linecap="round" />`;
       case 'arched':
-        return `<path d="M${xIn} ${yIn + 1} Q${100 + side * 16} ${base - 6} ${xOut} ${yOut + 1}" fill="none" stroke="${browColor}" stroke-width="2.4" stroke-linecap="round" />`;
+        return `<path d="M${xIn} ${yIn + 1} Q${100 + side * 16} ${base - 6} ${xOut} ${yOut + 1}" fill="none" stroke="${browColor}" stroke-width="${sw(2.4)}" stroke-linecap="round" />`;
+      case 'dragon_wing':
+        return `<path d="M${xIn} ${yIn + 1.4} Q${100 + side * 16} ${yIn - 3.6} ${xOut} ${yOut - 5.2} L${xOut + side * 2} ${yOut - 6.8}" fill="none" stroke="${browColor}" stroke-width="${sw(3.3)}" stroke-linecap="round" />`;
+      case 'crescent':
+        return `<path d="M${xIn} ${yIn + 1.6} Q${100 + side * 17} ${base - 5.8} ${xOut} ${yOut + 2.2}" fill="none" stroke="${browColor}" stroke-width="${sw(1.8)}" stroke-linecap="round" />`;
+      case 'feathered':
+        return `<g stroke="${browColor}" stroke-linecap="round" fill="none">
+          <path d="M${xIn} ${yIn + 0.8} Q${100 + side * 17} ${base - 4.4} ${xOut} ${yOut - 2.6}" stroke-width="${sw(2.9)}" />
+          <path d="M${xOut - side * 5} ${yOut - 1.5} L${xOut + side * 2.5} ${yOut - 4.8}" stroke-width="${sw(1.4)}" opacity="0.7" />
+        </g>`;
       case 'straight':
       default:
-        return `<path d="M${xIn} ${yIn} L${xOut} ${yOut}" fill="none" stroke="${browColor}" stroke-width="2.8" stroke-linecap="round" />`;
+        return `<path d="M${xIn} ${yIn} L${xOut} ${yOut}" fill="none" stroke="${browColor}" stroke-width="${sw(2.8)}" stroke-linecap="round" />`;
     }
   };
 
@@ -838,31 +1070,51 @@ function renderMouth(
   }
   if (expression === 'happy' || style === 'smile') {
     return `<g>
-      <path d="M91 ${y - 1} Q100 ${y + 5.5} 109 ${y - 1}" fill="${lipColor}" opacity="0.4" />
-      <path d="M90 ${y - 1} Q100 ${y + 6} 110 ${y - 1}" fill="none" stroke="${outline}" stroke-width="1.9" stroke-linecap="round" />
+      <path d="M92.5 ${y - 0.6} Q100 ${y + 5.2} 107.5 ${y - 0.6} Z" fill="${lipColor}" opacity="0.56" />
+      <path d="M92.2 ${y - 0.6} Q100 ${y + 5.4} 107.8 ${y - 0.6}" fill="none" stroke="${darken(lipColor, 0.36)}" stroke-width="1.45" stroke-linecap="round" />
+    </g>`;
+  }
+  if (style === 'cherry') {
+    return `<g>
+      <path d="M94.5 ${y} Q97.2 ${y - 2.2} 100 ${y - 0.5} Q102.8 ${y - 2.2} 105.5 ${y} Q100 ${y + 5.2} 94.5 ${y} Z" fill="#c94b4d" opacity="0.82" />
+      <path d="M94.2 ${y} Q100 ${y + 1.8} 105.8 ${y}" fill="none" stroke="#7d2528" stroke-width="1.15" stroke-linecap="round" />
+      <ellipse cx="100" cy="${y + 2.6}" rx="2.4" ry="0.9" fill="#ffe6df" opacity="0.58" />
+    </g>`;
+  }
+  if (style === 'cool_parted') {
+    return `<g>
+      <path d="M93.5 ${y + 0.2} Q100 ${y - 1.2} 106.5 ${y + 0.2}" fill="none" stroke="${darken(lipColor, 0.34)}" stroke-width="1.3" stroke-linecap="round" />
+      <ellipse cx="100" cy="${y + 1.2}" rx="3.4" ry="1.4" fill="${darken(lipColor, 0.42)}" opacity="0.45" />
+    </g>`;
+  }
+  if (style === 'warm_grin') {
+    return `<g>
+      <path d="M92 ${y - 0.8} Q100 ${y + 6.4} 108 ${y - 0.8} Z" fill="#faf5ec" stroke="${darken(lipColor, 0.36)}" stroke-width="1.2" />
+      <path d="M92.4 ${y - 0.6} Q100 ${y + 2.4} 107.6 ${y - 0.6}" fill="none" stroke="${lipColor}" stroke-width="1.2" opacity="0.7" />
     </g>`;
   }
   if (style === 'smirk') {
     return `<g>
-      <path d="M92 ${y + 1} Q100 ${y + 2} 110 ${y - 3}" fill="none" stroke="${outline}" stroke-width="1.9" stroke-linecap="round" />
+      <path d="M93 ${y + 0.5} Q100 ${y + 1.8} 107 ${y - 1.8}" fill="none" stroke="${darken(lipColor, 0.25)}" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M95 ${y + 1.8} Q100 ${y + 3.2} 105 ${y + 1.2}" fill="none" stroke="${lipColor}" stroke-width="1.2" opacity="0.55" stroke-linecap="round" />
     </g>`;
   }
   if (style === 'firm') {
     return `<g>
-      <path d="M91 ${y} L109 ${y}" fill="none" stroke="${outline}" stroke-width="2.1" stroke-linecap="round" />
-      <path d="M94 ${y + 2.5} Q100 ${y + 4} 106 ${y + 2.5}" fill="none" stroke="${lipColor}" stroke-width="1.1" opacity="0.55" />
+      <path d="M93.5 ${y} L106.5 ${y}" fill="none" stroke="${darken(lipColor, 0.28)}" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M95 ${y + 2} Q100 ${y + 3.4} 105 ${y + 2}" fill="none" stroke="${lipColor}" stroke-width="1.2" opacity="0.55" stroke-linecap="round" />
     </g>`;
   }
   if (style === 'serene') {
     return `<g>
-      <path d="M92 ${y} Q96 ${y - 2} 100 ${y - 0.5} Q104 ${y - 2} 108 ${y} Q100 ${y + 5} 92 ${y} Z" fill="${lipColor}" opacity="0.68" />
-      <path d="M91.5 ${y} Q100 ${y + 2.4} 108.5 ${y}" fill="none" stroke="${outline}" stroke-width="1.4" stroke-linecap="round" />
+      <path d="M93 ${y} Q96.5 ${y - 1.8} 100 ${y - 0.4} Q103.5 ${y - 1.8} 107 ${y} Q100 ${y + 4.4} 93 ${y} Z" fill="${lipColor}" opacity="0.72" />
+      <path d="M93 ${y} Q100 ${y + 1.8} 107 ${y}" fill="none" stroke="${darken(lipColor, 0.35)}" stroke-width="1.15" stroke-linecap="round" />
     </g>`;
   }
-  // neutral
+  // neutral (soft painted Cupid's bow)
   return `<g>
-    <path d="M92 ${y} Q96 ${y - 1.5} 100 ${y} Q104 ${y - 1.5} 108 ${y} Q100 ${y + 3.5} 92 ${y} Z" fill="${lipColor}" opacity="0.55" />
-    <path d="M91.5 ${y} Q100 ${y + 1.4} 108.5 ${y}" fill="none" stroke="${outline}" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M93.5 ${y} Q96.8 ${y - 1.4} 100 ${y - 0.3} Q103.2 ${y - 1.4} 106.5 ${y} Q100 ${y + 3.2} 93.5 ${y} Z" fill="${lipColor}" opacity="0.62" />
+    <path d="M93.5 ${y} Q100 ${y + 1.2} 106.5 ${y}" fill="none" stroke="${darken(lipColor, 0.34)}" stroke-width="1.2" stroke-linecap="round" />
   </g>`;
 }
 
@@ -900,59 +1152,94 @@ function renderBeard(style: BeardStyle, color: string, outline: string, age: num
   }
 }
 
-function renderFrontHair(style: HairStyle, hairColor: string, outline: string): string {
-  const sheen = lighten(hairColor, 0.16);
-  switch (style) {
-    case 'shaved_monk':
-      return `<g>
-        <!-- Classic monk incense dots (戒疤) -->
-        <circle cx="94" cy="61" r="1.2" fill="#8f6b56" opacity="0.7" />
-        <circle cx="100" cy="60" r="1.2" fill="#8f6b56" opacity="0.7" />
-        <circle cx="106" cy="61" r="1.2" fill="#8f6b56" opacity="0.7" />
-        <circle cx="97" cy="65" r="1.1" fill="#8f6b56" opacity="0.55" />
-        <circle cx="103" cy="65" r="1.1" fill="#8f6b56" opacity="0.55" />
-      </g>`;
-    case 'wild_long':
-      return `<g>
-        <path d="M58 84 C58 50 78 40 100 40 C122 40 142 50 142 84 C135 67 122 60 104 64 L96 72 L91 63 C78 60 66 67 58 84 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <path d="M62 76 C59 102 60 124 64 142" fill="none" stroke="${hairColor}" stroke-width="6.5" stroke-linecap="round" />
-        <path d="M138 76 C141 102 140 124 136 142" fill="none" stroke="${hairColor}" stroke-width="6.5" stroke-linecap="round" />
-        <path d="M74 52 Q100 45 124 52" fill="none" stroke="${sheen}" stroke-width="1.4" opacity="0.4" />
-      </g>`;
-    case 'cloud_bun':
-    case 'court_updo':
-      return `<g>
-        <path d="M59 84 C59 50 77 41 100 41 C123 41 141 50 141 84 C134 64 118 57 100 62 C82 57 66 64 59 84 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <path d="M62 74 C60 96 63 114 68 124" fill="none" stroke="${hairColor}" stroke-width="4.2" stroke-linecap="round" />
-        <path d="M138 74 C140 96 137 114 132 124" fill="none" stroke="${hairColor}" stroke-width="4.2" stroke-linecap="round" />
-        <path d="M76 50 Q100 44 124 50" fill="none" stroke="${sheen}" stroke-width="1.6" opacity="0.4" />
-      </g>`;
-    case 'twin_buns':
-      return `<g>
-        <path d="M60 85 C60 52 78 44 100 44 C122 44 140 52 140 85 C132 69 122 65 110 68 Q100 72 90 68 C78 65 68 69 60 85 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <circle cx="56" cy="58" r="14" fill="none" stroke="${darken(hairColor, 0.25)}" stroke-width="1.2" opacity="0.6" />
-        <circle cx="144" cy="58" r="14" fill="none" stroke="${darken(hairColor, 0.25)}" stroke-width="1.2" opacity="0.6" />
-      </g>`;
-    case 'braided':
-    case 'ponytail':
-      return `<g>
-        <path d="M60 84 C60 50 78 42 100 42 C122 42 140 50 140 84 C133 65 118 59 100 61 C82 59 67 65 60 84 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <path d="M78 51 Q100 46 122 51" fill="none" stroke="${sheen}" stroke-width="1.4" opacity="0.38" />
-      </g>`;
-    case 'scholar_bun':
-    case 'topknot':
-    default:
-      return `<g>
-        <path d="M60 84 C60 51 78 43 100 43 C122 43 140 51 140 84 C133 65 120 60 100 60 C80 60 67 65 60 84 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
-        <path d="M78 51 Q100 47 122 51" fill="none" stroke="${sheen}" stroke-width="1.4" opacity="0.38" />
-      </g>`;
+function renderFrontHair(
+  style: HairStyle,
+  hairColor: string,
+  outline: string,
+  foreheadStyle?: ForeheadStyle,
+): string {
+  if (style === 'shaved_monk') {
+    return `<g>
+      <!-- Classic monk incense dots (戒疤) -->
+      <circle cx="94" cy="61" r="1.25" fill="#8f6b56" opacity="0.72" />
+      <circle cx="100" cy="60" r="1.25" fill="#8f6b56" opacity="0.72" />
+      <circle cx="106" cy="61" r="1.25" fill="#8f6b56" opacity="0.72" />
+      <circle cx="97" cy="65" r="1.15" fill="#8f6b56" opacity="0.58" />
+      <circle cx="103" cy="65" r="1.15" fill="#8f6b56" opacity="0.58" />
+    </g>`;
   }
+
+  const sheen = lighten(hairColor, 0.24);
+  const dark = darken(hairColor, 0.28);
+  const effectiveForehead: ForeheadStyle =
+    foreheadStyle ??
+    (style === 'bangs_sweet_bun'
+      ? 'full_wispy'
+      : style === 'half_up' || style === 'wavy_noble' || style === 'flower_side_bun'
+        ? 'parted_curtain'
+        : 'soft_rounded');
+
+  // Natural cheek-framing temple strands (soft curved ends, never sharp needles)
+  const templeStrands =
+    style === 'wild_long' || style === 'half_up' || style === 'wavy_noble' || style === 'flower_side_bun'
+      ? `<path d="M62 72 C57 94 58 118 65 138 C64 118 65 98 69 80 Z" fill="${hairColor}" stroke="${outline}" stroke-width="0.9" />
+         <path d="M138 72 C143 94 142 118 135 138 C136 118 135 98 131 80 Z" fill="${hairColor}" stroke="${outline}" stroke-width="0.9" />`
+      : `<path d="M62 74 C59 92 61 108 66 120 C64 104 65 90 69 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="0.85" />
+         <path d="M138 74 C141 92 139 108 134 120 C136 104 135 90 131 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="0.85" />`;
+
+  let hairlineMarkup = '';
+  switch (effectiveForehead) {
+    case 'parted_curtain':
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 75 39 100 39 C125 39 145 48 144 88 C136 74 125 69 114 75 C106 79 102 74 100 66 C98 74 94 79 86 75 C75 69 64 74 56 88 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M100 41 L100 66" fill="none" stroke="${dark}" stroke-width="1" opacity="0.48" />
+        <path d="M74 54 Q88 50 96 63 M126 54 Q112 50 104 63" fill="none" stroke="${sheen}" stroke-width="1.9" stroke-linecap="round" opacity="0.32" />`;
+      break;
+    case 'side_sweep':
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 75 39 100 39 C125 39 145 48 144 88 C134 75 118 72 102 77 C86 82 72 80 56 88 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M72 52 Q96 48 122 65" fill="none" stroke="${dark}" stroke-width="1" opacity="0.42" />
+        <path d="M74 50 Q100 45 128 56" fill="none" stroke="${sheen}" stroke-width="2" stroke-linecap="round" opacity="0.34" />`;
+      break;
+    case 'full_wispy':
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 75 39 100 39 C125 39 145 48 144 88 L134 78 L125 83 L115 76 L105 83 L100 77 L95 83 L85 76 L75 83 L66 78 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M74 53 Q100 46 126 53" fill="none" stroke="${sheen}" stroke-width="2.1" stroke-linecap="round" opacity="0.34" />`;
+      break;
+    case 'noble_high':
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 76 39 100 39 C124 39 145 48 144 88 C136 67 120 61 100 61 C80 61 64 67 56 88 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.25" />
+        <path d="M75 51 Q100 44 125 51" fill="none" stroke="${sheen}" stroke-width="2" stroke-linecap="round" opacity="0.34" />`;
+      break;
+    case 'widow_peak':
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 76 39 100 39 C124 39 145 48 144 88 C136 68 122 62 108 66 Q100 71 100 73 Q100 71 92 66 C78 62 64 68 56 88 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.25" stroke-linejoin="round" />
+        <path d="M75 51 Q100 45 125 51" fill="none" stroke="${sheen}" stroke-width="2" stroke-linecap="round" opacity="0.34" />`;
+      break;
+    case 'soft_rounded':
+    default:
+      hairlineMarkup = `
+        <path d="M56 88 C55 48 75 39 100 39 C125 39 145 48 144 88 C136 74 122 69 100 69 C78 69 64 74 56 88 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.2" />
+        <path d="M74 52 Q100 45 126 52" fill="none" stroke="${sheen}" stroke-width="2.1" stroke-linecap="round" opacity="0.34" />
+        <path d="M84 56 Q80 65 78 72 M100 54 L100 69 M116 56 Q120 65 122 72" fill="none" stroke="${dark}" stroke-width="0.9" opacity="0.32" />`;
+      break;
+  }
+
+  return `<g>${hairlineMarkup}${templeStrands}</g>`;
 }
 
 function renderFaceMarks(style: MarkStyle, expression: ExpressionMode): string {
   const parts: string[] = [];
   if (style === 'beauty_mole') {
     parts.push(`<circle cx="77" cy="105" r="1.45" fill="#2e211b" />`);
+  } else if (style === 'tear_mole') {
+    parts.push(`<circle cx="122.5" cy="102" r="1.55" fill="#32231c" />`);
+  } else if (style === 'gold_leaf_mark') {
+    parts.push(`<path d="M100 70 C103.5 74 103.5 79 100 83 C96.5 79 96.5 74 100 70 Z" fill="#e6b842" stroke="#9e6d14" stroke-width="0.7" />`);
+    parts.push(`<path d="M93 77 Q97 76 99 79 M107 77 Q103 76 101 79" fill="none" stroke="#c9352b" stroke-width="1.3" stroke-linecap="round" />`);
+  } else if (style === 'demon_mark') {
+    parts.push(`<path d="M100 66 L104 75 L100 84 L96 75 Z" fill="#b81f24" stroke="#f0b64a" stroke-width="0.9" />`);
+    parts.push(`<path d="M89 72 Q94 74 96 76 M111 72 Q106 74 104 76" fill="none" stroke="#b81f24" stroke-width="1.3" stroke-linecap="round" />`);
   } else if (style === 'forehead_vermilion') {
     // Classic Chinese 花鈿 (huādiàn) lotus vermilion mark
     parts.push(`<path d="M100 71 C102.6 74.2 102.6 78 100 81 C97.4 78 97.4 74.2 100 71 Z" fill="#c22922" />`);
@@ -1053,21 +1340,78 @@ function renderAutoHeadgear(autoHat: WardrobeColors['autoHat'], outline: string)
 
 function renderAccessory(style: AccessoryStyle, outline: string): string {
   switch (style) {
+    case 'phoenix_hairpin':
+      return `<g>
+        <path d="M68 42 Q100 26 132 42" fill="none" stroke="#d9ab3a" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M92 33 Q100 18 108 33 L100 39 Z" fill="#e6bc4a" stroke="#7d5912" stroke-width="1" />
+        <circle cx="100" cy="32" r="3.4" fill="#c92e24" stroke="#f7dc84" stroke-width="0.9" />
+        <line x1="69" y1="42" x2="66" y2="70" stroke="#e8c35a" stroke-width="1.2" />
+        <circle cx="66" cy="72" r="2.7" fill="#fcf5e6" stroke="#b89232" stroke-width="0.8" />
+        <line x1="131" y1="42" x2="134" y2="70" stroke="#e8c35a" stroke-width="1.2" />
+        <circle cx="134" cy="72" r="2.7" fill="#fcf5e6" stroke="#b89232" stroke-width="0.8" />
+      </g>`;
+    case 'jade_crown':
+      return `<g>
+        <path d="M84 44 L86 28 Q100 22 114 28 L116 44 Z" fill="#5da691" stroke="#285949" stroke-width="1.2" />
+        <line x1="70" y1="36" x2="130" y2="36" stroke="#7ed1b6" stroke-width="2.8" stroke-linecap="round" />
+        <circle cx="100" cy="35" r="3.2" fill="#e8faf4" stroke="#285949" stroke-width="0.9" />
+      </g>`;
+    case 'gold_dragon_crown':
+      return `<g>
+        <path d="M82 44 C80 24 90 26 95 34 Q100 16 105 34 C110 26 120 24 118 44 Z" fill="#e0b23f" stroke="#7d5912" stroke-width="1.3" />
+        <line x1="68" y1="37" x2="132" y2="37" stroke="#e8c156" stroke-width="2.8" stroke-linecap="round" />
+        <circle cx="100" cy="37" r="3.3" fill="#c92e24" stroke="#f7dc84" stroke-width="0.9" />
+      </g>`;
+    case 'flower_comb':
+      return `<g>
+        <path d="M80 42 Q100 32 120 42 L116 49 Q100 42 84 49 Z" fill="#e6be58" stroke="#856214" stroke-width="1.1" />
+        <circle cx="94" cy="40" r="3.6" fill="#f09aa3" stroke="#a64b56" stroke-width="0.8" />
+        <circle cx="106" cy="40" r="3.6" fill="#f09aa3" stroke="#a64b56" stroke-width="0.8" />
+        <circle cx="100" cy="36" r="4" fill="#f5bcc2" stroke="#a64b56" stroke-width="0.8" />
+        <circle cx="100" cy="38" r="1.7" fill="#fce488" />
+      </g>`;
+    case 'sheer_veil':
+      return `<g>
+        <path d="M54 68 Q100 28 146 68 L164 186 Q130 198 100 186 Q70 198 36 186 Z" fill="#faf6ee" opacity="0.34" stroke="#dfd5c2" stroke-width="1.2" />
+        <path d="M62 60 Q100 34 138 60" fill="none" stroke="#f5eedf" stroke-width="2.2" opacity="0.72" />
+      </g>`;
+    case 'cloth_headband':
+      return `<g>
+        <path d="M59 68 Q100 57 141 68 L142 75 Q100 64 58 75 Z" fill="#7d6b52" stroke="#3c2f20" stroke-width="1.1" />
+        <path d="M138 72 C148 80 152 94 148 108" fill="none" stroke="#7d6b52" stroke-width="3.6" stroke-linecap="round" />
+      </g>`;
+    case 'assassin_mask':
+      return `<g>
+        <path d="M65 104 Q100 112 135 104 L132 136 Q100 150 68 136 Z" fill="#1e2026" stroke="#454a54" stroke-width="1.2" />
+        <path d="M72 114 Q100 120 128 114 M76 124 Q100 130 124 124" fill="none" stroke="#333842" stroke-width="1" opacity="0.8" />
+      </g>`;
+    case 'pearl_earrings':
+      return `<g>
+        <line x1="61" y1="112" x2="61" y2="122" stroke="#d9b14e" stroke-width="1.1" />
+        <circle cx="61" cy="125" r="3" fill="#fcf8ef" stroke="#b89232" stroke-width="0.9" />
+        <line x1="139" y1="112" x2="139" y2="122" stroke="#d9b14e" stroke-width="1.1" />
+        <circle cx="139" cy="125" r="3" fill="#fcf8ef" stroke="#b89232" stroke-width="0.9" />
+      </g>`;
     case 'jade_pin':
       return `<g>
-        <line x1="72" y1="32" x2="132" y2="48" stroke="#4fa187" stroke-width="3" stroke-linecap="round" />
-        <circle cx="72" cy="32" r="4.2" fill="#7ed1b6" stroke="#285949" stroke-width="1.1" />
+        <line x1="64" y1="34" x2="138" y2="48" stroke="#4fa187" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M64 34 Q58 26 68 25 Q75 30 68 37 Z" fill="#84d9be" stroke="#285949" stroke-width="1.1" />
+        <line x1="64" y1="37" x2="62" y2="56" stroke="#c9b16a" stroke-width="1.1" />
+        <circle cx="62" cy="58" r="2.6" fill="#f7f2e3" stroke="#5e9684" stroke-width="0.9" />
       </g>`;
     case 'gold_pin':
       return `<g>
-        <line x1="70" y1="34" x2="134" y2="47" stroke="#d9aa38" stroke-width="3" stroke-linecap="round" />
-        <circle cx="70" cy="34" r="4.4" fill="#f7d979" stroke="#856214" stroke-width="1.1" />
+        <line x1="64" y1="34" x2="138" y2="48" stroke="#d9aa38" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M64 34 Q57 25 69 24 Q76 30 68 38 Z" fill="#f7d979" stroke="#856214" stroke-width="1.1" />
+        <line x1="64" y1="38" x2="62" y2="58" stroke="#e8c35a" stroke-width="1.1" />
+        <circle cx="62" cy="60" r="2.8" fill="#c92e24" stroke="#f5d576" stroke-width="0.9" />
       </g>`;
     case 'silk_ribbon':
       return `<g>
-        <rect x="82" y="42" width="36" height="6" rx="2" fill="#b32c24" stroke="#6e1612" stroke-width="1" />
-        <path d="M114 48 C128 60 132 76 128 96" fill="none" stroke="#b32c24" stroke-width="4.2" stroke-linecap="round" />
-        <path d="M110 48 C122 64 123 78 118 92" fill="none" stroke="#cf3a32" stroke-width="3.2" stroke-linecap="round" />
+        <!-- Neat crimson ribbon wrapped at the topknot base & fluttering gently off the right side -->
+        <rect x="85" y="40" width="30" height="5.5" rx="2.5" fill="#b32c24" stroke="#6e1612" stroke-width="1" />
+        <path d="M113 43 C130 48 140 60 143 78" fill="none" stroke="#b32c24" stroke-width="3.6" stroke-linecap="round" />
+        <path d="M112 45 C126 54 134 68 135 84" fill="none" stroke="#d4473e" stroke-width="2.4" stroke-linecap="round" />
       </g>`;
     case 'iron_band':
       return `<g>
@@ -1084,9 +1428,12 @@ function renderAccessory(style: AccessoryStyle, outline: string): string {
       </g>`;
     case 'bamboo_hat':
       return `<g>
-        <path d="M16 58 Q100 8 184 58 Q100 44 16 58 Z" fill="#b8985c" stroke="#594624" stroke-width="1.7" />
-        <path d="M36 53 L100 22 L164 53 M62 50 L100 22 L138 50" fill="none" stroke="#7d6336" stroke-width="1.1" opacity="0.65" />
-        <path d="M84 50 Q100 44 116 50" fill="none" stroke="#3c2f1c" stroke-width="1.8" />
+        <!-- Wide conical bamboo douli hat with radial weave & chin cord -->
+        <path d="M62 66 L74 114 Q100 132 126 114 L138 66" fill="none" stroke="#3c2f1c" stroke-width="1.3" opacity="0.65" />
+        <path d="M12 60 Q100 4 188 60 Q100 46 12 60 Z" fill="#b89758" stroke="#4a391d" stroke-width="1.7" />
+        <path d="M26 57 Q100 18 174 57" fill="none" stroke="#dec083" stroke-width="1.2" opacity="0.55" />
+        <path d="M36 55 L100 16 L164 55 M62 52 L100 16 L138 52 M84 50 L100 16 L116 50" fill="none" stroke="#6e562c" stroke-width="1" opacity="0.62" />
+        <path d="M20 60 Q100 49 180 60" fill="none" stroke="rgba(42,28,16,0.28)" stroke-width="4" />
       </g>`;
     case 'none':
     default:
@@ -1118,13 +1465,12 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
   const isInk = theme === 'ink';
   const effectiveRobeMode = robeMode ?? dna.overrideRobe ?? 'auto';
   const aging = computePortraitAging(age, dna.hairColor);
-  const outline = isInk ? '#181412' : '#261e18';
+  const outline = isInk ? '#2a1f18' : '#4a3528';
   const eyeWhite = '#faf6ee';
   const skinTone = safeColor(dna.skinTone, '#ebd2b4');
   const skinShadow = darken(skinTone, 0.14);
   const skinHighlight = lighten(skinTone, 0.16);
   const blushColor = expression === 'injured' ? '#8c9c8e' : '#d47c70';
-  const blushOpacity = expression === 'happy' ? '0.26' : expression === 'sad' ? '0.1' : gender === 'female' && !disguisedAsMale ? '0.22' : '0.12';
   const isFeminineLip = gender === 'female' && !disguisedAsMale;
 
   const wardrobeColors = resolveWardrobeColors(dna, wardrobe, effectiveRobeMode, disguisedAsMale);
@@ -1167,32 +1513,178 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
   const qiMarkup = showQiAura ? renderQiAura(qiRealm, idPrefix, reducedMotion, isInk) : '';
   const clipRect = showFrame ? `clip-path="url(#${idPrefix}-frame-clip)"` : '';
 
-  // TRUE BABY STAGE (age 0–3): swaddled infant, chubby cheeks, bright eyes, wispy tuft hair!
+  // TRUE BABY STAGE (age 0–3): richly varied swaddled infants honoring DNA traits!
   if (age <= 3) {
-    const swaddleMain = isInk ? '#8c3b36' : gender === 'female' ? '#d98a96' : '#588276';
-    const swaddleTrim = isInk ? '#c9a14a' : '#e6c57a';
+    const babyKey = `${dna.faceShape}|${dna.eyeStyle}|${dna.hairStyle}|${dna.mouthStyle}|${dna.eyeColor ?? ''}|${dna.skinTone}|${gender}`;
+    let bh = 2166136261;
+    for (let i = 0; i < babyKey.length; i += 1) {
+      bh ^= babyKey.charCodeAt(i);
+      bh = Math.imul(bh, 16777619);
+    }
+    const seed = Math.abs(bh);
+    const variant = seed % 6; // 0..5 unique hair/cap style per gender
+    const charmChar = ['福', '壽', '平'][seed % 3];
+
+    const boyPalettes: Array<[string, string]> = [
+      ['#588276', '#e6c57a'], // jade & gold
+      ['#557294', '#e3d6b8'], // sky indigo & cream
+      ['#9c3f36', '#f0cf78'], // lucky crimson & gold
+      ['#6f8a6e', '#ecdca8'], // bamboo sage
+      ['#8a6a4d', '#f2e4c9'], // warm honey
+    ];
+    const girlPalettes: Array<[string, string]> = [
+      ['#d98a96', '#f3d485'], // lotus pink & gold
+      ['#c96f7b', '#f8ebd4'], // rose silk & ivory
+      ['#b08db8', '#f0d890'], // wisteria & gold
+      ['#e09a78', '#faf0db'], // apricot peach & cream
+      ['#93b8af', '#f2c9cc'], // celadon jade & blossom
+    ];
+    const palettePool = gender === 'female' ? girlPalettes : boyPalettes;
+    const [swaddleBase, swaddleTrimBase] = palettePool[(seed >> 3) % palettePool.length];
+    const swaddleMain = isInk ? darken(swaddleBase, 0.25) : swaddleBase;
+    const swaddleTrim = isInk ? '#c9a14a' : swaddleTrimBase;
     const tuftColor = safeColor(dna.hairColor, '#261f1b');
+    const irisHex = safeColor(dna.eyeColor, '#2d2018');
+    const headRx = dna.faceShape === 'round' ? 45 : dna.faceShape === 'sharp' || dna.faceShape === 'diamond' ? 40 : 42;
+    const cheekY = 107;
+    const cheekTint = gender === 'female' ? '#e87f86' : '#e58f7d';
+
     const babyMouth =
       expression === 'sad' || expression === 'injured'
-        ? `<path d="M93 116 Q100 110 107 116" fill="none" stroke="${outline}" stroke-width="2" stroke-linecap="round" />`
-        : expression === 'shocked'
-          ? `<ellipse cx="100" cy="115" rx="4.5" ry="5.5" fill="#9c4b47" stroke="${outline}" stroke-width="1.3" />`
-          : expression === 'happy'
-            ? `<path d="M91 111 Q100 122 109 111 Z" fill="#c96b68" stroke="${outline}" stroke-width="1.4" />`
-            : `<path d="M94 113 Q100 117 106 113" fill="none" stroke="${outline}" stroke-width="1.8" stroke-linecap="round" />`;
+        ? `<path d="M93 116 Q100 110 107 116" fill="none" stroke="${outline}" stroke-width="1.9" stroke-linecap="round" />`
+        : expression === 'angry'
+          ? `<path d="M93 115 L107 115" fill="none" stroke="${outline}" stroke-width="2.1" stroke-linecap="round" />
+             <circle cx="96" cy="117" r="1.4" fill="#d9706a" opacity="0.4" />`
+          : expression === 'shocked'
+            ? `<ellipse cx="100" cy="115" rx="4.4" ry="5.4" fill="#a8504b" stroke="${outline}" stroke-width="1.2" />`
+            : expression === 'happy'
+              ? `<path d="M91 111 Q100 122 109 111 Z" fill="#cf6c6b" stroke="${outline}" stroke-width="1.3" />`
+              : `<path d="M94 113 Q100 117.5 106 113" fill="none" stroke="${outline}" stroke-width="1.7" stroke-linecap="round" />`;
+
     const babyEyes =
       expression === 'happy'
-        ? `<path d="M77 95 Q84 87 91 95" fill="none" stroke="${outline}" stroke-width="2.6" stroke-linecap="round" />
-           <path d="M109 95 Q116 87 123 95" fill="none" stroke="${outline}" stroke-width="2.6" stroke-linecap="round" />`
+        ? `<path d="M77 95 Q84 87 91 95" fill="none" stroke="${outline}" stroke-width="2.5" stroke-linecap="round" />
+           <path d="M109 95 Q116 87 123 95" fill="none" stroke="${outline}" stroke-width="2.5" stroke-linecap="round" />`
         : expression === 'sad' || expression === 'injured'
-          ? `<path d="M77 96 Q84 91 91 96" fill="none" stroke="${outline}" stroke-width="2.4" stroke-linecap="round" />
-             <path d="M109 96 Q116 91 123 96" fill="none" stroke="${outline}" stroke-width="2.4" stroke-linecap="round" />
-             <ellipse cx="79" cy="103" rx="2.5" ry="4" fill="#89c4e1" opacity="0.85" />
-             <ellipse cx="121" cy="103" rx="2.5" ry="4" fill="#89c4e1" opacity="0.85" />`
-          : `<circle cx="84" cy="95" r="7" fill="#1d1815" />
-             <circle cx="86.5" cy="92.5" r="2.3" fill="#fffaf0" />
-             <circle cx="116" cy="95" r="7" fill="#1d1815" />
-             <circle cx="118.5" cy="92.5" r="2.3" fill="#fffaf0" />`;
+          ? `<path d="M77 96 Q84 91 91 96" fill="none" stroke="${outline}" stroke-width="2.3" stroke-linecap="round" />
+             <path d="M109 96 Q116 91 123 96" fill="none" stroke="${outline}" stroke-width="2.3" stroke-linecap="round" />
+             <ellipse cx="79" cy="103" rx="2.4" ry="4" fill="#89c4e1" opacity="0.88" />
+             <ellipse cx="121" cy="103" rx="2.4" ry="4" fill="#89c4e1" opacity="0.88" />`
+          : `<g>
+               <circle cx="84" cy="95" r="${expression === 'shocked' ? 7.6 : 6.9}" fill="${irisHex}" stroke="${outline}" stroke-width="1" />
+               <circle cx="84" cy="95.4" r="3.8" fill="#181210" />
+               <circle cx="86.4" cy="92.3" r="2.2" fill="#fffdf6" />
+               <circle cx="81.8" cy="97.4" r="1" fill="#fff4e0" opacity="0.85" />
+               <circle cx="116" cy="95" r="${expression === 'shocked' ? 7.6 : 6.9}" fill="${irisHex}" stroke="${outline}" stroke-width="1" />
+               <circle cx="116" cy="95.4" r="3.8" fill="#181210" />
+               <circle cx="118.4" cy="92.3" r="2.2" fill="#fffdf6" />
+               <circle cx="113.8" cy="97.4" r="1" fill="#fff4e0" opacity="0.85" />
+               ${gender === 'female' ? `<path d="M76 92 Q78 88 81 89 M124 92 Q122 88 119 89" fill="none" stroke="${outline}" stroke-width="1.3" stroke-linecap="round" />` : ''}
+             </g>`;
+
+    // 6 distinct baby hairstyles / traditional lucky Tiger Cap per gender!
+    let babyCrown = '';
+    if (variant === 4) {
+      // Iconic Ancient Chinese Lucky Tiger Cap (虎頭帽)
+      const capMain = gender === 'female' ? '#c94c5b' : '#c9882a';
+      const capTrim = gender === 'female' ? '#f7d88b' : '#f2dfba';
+      babyCrown = `<g>
+        <circle cx="67" cy="54" r="10" fill="${capMain}" stroke="${outline}" stroke-width="1.4" />
+        <circle cx="67" cy="54" r="5" fill="${capTrim}" />
+        <circle cx="133" cy="54" r="10" fill="${capMain}" stroke="${outline}" stroke-width="1.4" />
+        <circle cx="133" cy="54" r="5" fill="${capTrim}" />
+        <path d="M58 76 Q64 40 100 38 Q136 40 142 76 Q100 66 58 76 Z" fill="${capMain}" stroke="${outline}" stroke-width="1.5" />
+        <path d="M59 75 Q100 65 141 75" fill="none" stroke="${capTrim}" stroke-width="4.5" stroke-linecap="round" />
+        <text x="100" y="61" font-size="13" font-family="serif" font-weight="800" fill="${capTrim}" text-anchor="middle">王</text>
+      </g>`;
+    } else if (gender === 'female') {
+      if (variant === 0) {
+        // Mini twin buns with pink silk ribbons
+        babyCrown = `<g>
+          <circle cx="64" cy="56" r="11" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <circle cx="136" cy="56" r="11" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <path d="M56 64 C52 72 52 78 55 84 M144 64 C148 72 148 78 145 84" fill="none" stroke="#d95c6a" stroke-width="2.6" stroke-linecap="round" />
+          <circle cx="64" cy="64" r="3" fill="#e87b88" />
+          <circle cx="136" cy="64" r="3" fill="#e87b88" />
+          <path d="M62 72 Q80 54 100 58 Q120 54 138 72 Q100 64 62 72 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.1" />
+        </g>`;
+      } else if (variant === 1) {
+        // Satin ribbon headband with tiny lotus blossom
+        babyCrown = `<g>
+          <path d="M60 72 Q100 56 140 72 L139 78 Q100 63 61 78 Z" fill="#e07b88" stroke="#8f3642" stroke-width="1" />
+          <circle cx="122" cy="64" r="5" fill="#f5b3be" stroke="#8f3642" stroke-width="0.9" />
+          <circle cx="129" cy="67" r="4.2" fill="#f8ccd4" stroke="#8f3642" stroke-width="0.8" />
+          <circle cx="124" cy="67" r="2" fill="#fce488" />
+          <path d="M90 50 Q100 38 110 50" fill="${tuftColor}" stroke="${outline}" stroke-width="1.1" />
+        </g>`;
+      } else if (variant === 2) {
+        // Peach tuft with gold bead & blossom clip
+        babyCrown = `<g>
+          <path d="M88 52 Q100 30 112 52 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <circle cx="100" cy="49" r="4.2" fill="#e6b842" stroke="#856214" stroke-width="1" />
+          <circle cx="92" cy="51" r="3.4" fill="#d95c6a" />
+          <circle cx="108" cy="51" r="3.4" fill="#d95c6a" />
+        </g>`;
+      } else if (variant === 3) {
+        // Soft wispy baby bangs + tiny plum hairpin
+        babyCrown = `<g>
+          <path d="M60 74 Q74 48 100 48 Q126 48 140 74 L132 69 L123 74 L112 67 L100 74 L88 67 L77 74 L68 69 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.2" stroke-linejoin="round" />
+          <circle cx="126" cy="56" r="4.2" fill="#f29aa5" stroke="#8f3642" stroke-width="0.8" />
+          <circle cx="126" cy="56" r="1.6" fill="#fce488" />
+        </g>`;
+      } else {
+        // Side knot bun with tiny golden bell charm
+        babyCrown = `<g>
+          <circle cx="132" cy="54" r="10.5" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <circle cx="128" cy="63" r="3.6" fill="#e6b842" stroke="#7d5918" stroke-width="0.9" />
+          <path d="M66 66 Q88 50 118 56 Q96 58 66 66 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.1" />
+        </g>`;
+      }
+    } else {
+      if (variant === 0) {
+        // Classic lucky peach tuft with red cord
+        babyCrown = `<g>
+          <path d="M89 51 Q100 28 111 51 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <rect x="92" y="47" width="16" height="4.5" rx="2" fill="#c7352b" stroke="${outline}" stroke-width="0.9" />
+        </g>`;
+      } else if (variant === 1) {
+        // Fluffy baby bangs
+        babyCrown = `<g>
+          <path d="M61 73 Q76 48 100 48 Q124 48 139 73 L128 67 L116 74 L100 66 L84 74 L72 67 Z" fill="${tuftColor}" stroke="${outline}" stroke-width="1.2" stroke-linejoin="round" />
+        </g>`;
+      } else if (variant === 2) {
+        // Tiny topknot bun with jade bead tie
+        babyCrown = `<g>
+          <circle cx="100" cy="40" r="10" fill="${tuftColor}" stroke="${outline}" stroke-width="1.3" />
+          <rect x="89" y="46" width="22" height="4.8" rx="2" fill="#5da691" stroke="#285949" stroke-width="0.9" />
+          <path d="M72 60 Q100 50 128 60" fill="none" stroke="${tuftColor}" stroke-width="4" stroke-linecap="round" />
+        </g>`;
+      } else if (variant === 3) {
+        // Playful cowlick curl swirl
+        babyCrown = `<g>
+          <path d="M96 50 C92 34 114 30 109 42 C106 47 98 44 102 38" fill="none" stroke="${tuftColor}" stroke-width="4.5" stroke-linecap="round" />
+          <path d="M78 58 Q96 48 118 54" fill="none" stroke="${tuftColor}" stroke-width="2.5" stroke-linecap="round" opacity="0.65" />
+        </g>`;
+      } else {
+        // Adorable nearly-bald newborn wisps
+        babyCrown = `<g stroke="${tuftColor}" stroke-linecap="round" fill="none">
+          <path d="M94 50 Q92 40 96 36" stroke-width="2.2" />
+          <path d="M100 49 Q101 36 107 35" stroke-width="2.4" />
+          <path d="M106 50 Q112 42 115 41" stroke-width="2.1" />
+        </g>`;
+      }
+    }
+
+    const babyMole =
+      dna.markStyle === 'beauty_mole'
+        ? `<circle cx="77" cy="105" r="1.4" fill="#2e211b" />`
+        : dna.markStyle === 'tear_mole'
+          ? `<circle cx="122" cy="102" r="1.4" fill="#2e211b" />`
+          : '';
+    const babyBandage =
+      expression === 'injured'
+        ? `<path d="M72 72 L94 67 L96 73 L74 78 Z" fill="#efe6d6" stroke="#8c7a66" stroke-width="0.9" />`
+        : '';
 
     return `<defs>
       <linearGradient id="${idPrefix}-bg" x1="0" y1="0" x2="0" y2="1">
@@ -1216,34 +1708,34 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       ${transparentBg ? '' : `<rect x="0" y="0" width="200" height="220" fill="url(#${idPrefix}-bg)" />
       <circle cx="100" cy="106" r="82" fill="url(#${idPrefix}-halo)" />
       <path d="M0 166 Q50 144 100 162 Q150 142 200 168 L200 220 L0 220 Z" fill="${mtnFar}" opacity="0.4" />`}
-      <!-- Swaddled Infant Body (ผ้าอ้อมจีนโบราณ) -->
-      <path d="M40 220 Q42 152 68 136 Q100 124 132 136 Q158 152 160 220 Z" fill="${swaddleMain}" stroke="${outline}" stroke-width="2" />
+      <!-- Swaddled Infant Body (ผ้าอ้อมจีนโบราณหลากสี) -->
+      <path d="M40 220 Q42 152 68 136 Q100 124 132 136 Q158 152 160 220 Z" fill="${swaddleMain}" stroke="${outline}" stroke-width="1.7" />
       <path d="M56 146 Q100 184 148 152" fill="none" stroke="${swaddleTrim}" stroke-width="5" stroke-linecap="round" opacity="0.92" />
       <path d="M48 176 Q100 202 154 178" fill="none" stroke="${swaddleTrim}" stroke-width="3.5" opacity="0.72" />
-      <!-- Auspicious longevity lock charm (長命鎖) -->
-      <ellipse cx="100" cy="158" rx="14" ry="9" fill="#e6be58" stroke="#7d5918" stroke-width="1.5" />
-      <text x="100" y="161" font-size="9" font-family="serif" font-weight="700" fill="#7d1e18" text-anchor="middle">福</text>
+      <!-- Auspicious longevity lock charm (福 / 壽 / 平) -->
+      <ellipse cx="100" cy="158" rx="14" ry="9" fill="#e6be58" stroke="#7d5918" stroke-width="1.4" />
+      <text x="100" y="161.5" font-size="9.5" font-family="serif" font-weight="700" fill="#7d1e18" text-anchor="middle">${charmChar}</text>
       <!-- Tiny ears -->
-      <ellipse cx="56" cy="96" rx="8" ry="11" fill="${skinTone}" stroke="${outline}" stroke-width="1.6" />
-      <ellipse cx="144" cy="96" rx="8" ry="11" fill="${skinTone}" stroke="${outline}" stroke-width="1.6" />
-      <!-- Chubby round baby head -->
-      <path d="M58 96 C58 58 76 48 100 48 C124 48 142 58 142 96 C142 126 125 138 100 138 C75 138 58 126 58 96 Z" fill="url(#${idPrefix}-skin)" stroke="${outline}" stroke-width="1.8" />
+      <ellipse cx="${100 - headRx - 2}" cy="96" rx="7.5" ry="10.5" fill="${skinTone}" stroke="${outline}" stroke-width="1.4" />
+      <ellipse cx="${100 + headRx + 2}" cy="96" rx="7.5" ry="10.5" fill="${skinTone}" stroke="${outline}" stroke-width="1.4" />
+      <!-- Chubby baby head honoring faceShape -->
+      <path d="M${100 - headRx} 96 C${100 - headRx} 58 ${100 - headRx * 0.57} 48 100 48 C${100 + headRx * 0.57} 48 ${100 + headRx} 58 ${100 + headRx} 96 C${100 + headRx} 126 ${100 + headRx * 0.6} 138 100 138 C${100 - headRx * 0.6} 138 ${100 - headRx} 126 ${100 - headRx} 96 Z" fill="url(#${idPrefix}-skin)" stroke="${outline}" stroke-width="1.5" />
       <!-- Rosy baby cheeks -->
-      <ellipse cx="73" cy="107" rx="10" ry="6.5" fill="#e5867d" opacity="0.34" />
-      <ellipse cx="127" cy="107" rx="10" ry="6.5" fill="#e5867d" opacity="0.34" />
-      <!-- Wispy baby hair tuft / lucky red knot -->
-      <path d="M90 50 Q100 32 108 49 Q114 40 118 52" fill="${tuftColor}" stroke="${outline}" stroke-width="1.4" stroke-linejoin="round" />
-      <circle cx="96" cy="48" r="4" fill="#c7352b" stroke="${outline}" stroke-width="1" />
-      ${gender === 'female' ? '<circle cx="104" cy="49" r="3.5" fill="#e3a947" stroke="' + outline + '" stroke-width="0.9" />' : ''}
-      <!-- Little vermilion dot for traditional baby blessing -->
-      ${age <= 1 || dna.markStyle === 'forehead_vermilion' ? '<circle cx="100" cy="76" r="3.2" fill="#c73228" opacity="0.88" />' : ''}
+      <ellipse cx="73" cy="${cheekY}" rx="10" ry="6.2" fill="${cheekTint}" opacity="0.34" />
+      <ellipse cx="127" cy="${cheekY}" rx="10" ry="6.2" fill="${cheekTint}" opacity="0.34" />
+      <!-- Varied baby hair / lucky Tiger Cap -->
+      ${babyCrown}
+      <!-- Little blessing vermilion dot (for newborn or selected mark) -->
+      ${variant !== 4 && (age <= 1 || dna.markStyle === 'forehead_vermilion') ? '<circle cx="100" cy="76" r="3.1" fill="#c73228" opacity="0.88" />' : ''}
+      ${babyMole}
+      ${babyBandage}
       <!-- Cute brows -->
-      <path d="M77 83 Q84 79 90 83" fill="none" stroke="${tuftColor}" stroke-width="2" stroke-linecap="round" />
-      <path d="M110 83 Q116 79 123 83" fill="none" stroke="${tuftColor}" stroke-width="2" stroke-linecap="round" />
+      <path d="M77 ${expression === 'angry' ? 84 : 83} Q84 ${expression === 'sad' ? 80 : 79} 90 ${expression === 'angry' ? 86 : 83}" fill="none" stroke="${tuftColor}" stroke-width="${gender === 'female' ? 1.6 : 2}" stroke-linecap="round" />
+      <path d="M110 ${expression === 'angry' ? 86 : 83} Q116 ${expression === 'sad' ? 80 : 79} 123 ${expression === 'angry' ? 84 : 83}" fill="none" stroke="${tuftColor}" stroke-width="${gender === 'female' ? 1.6 : 2}" stroke-linecap="round" />
       <!-- Eyes -->
       ${babyEyes}
       <!-- Tiny button nose -->
-      <path d="M98 103 Q100 107 102 103" fill="none" stroke="${darken(skinTone, 0.25)}" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M98 103 Q100 107 102 103" fill="none" stroke="${darken(skinTone, 0.25)}" stroke-width="1.5" stroke-linecap="round" />
       <!-- Mouth -->
       ${babyMouth}
     </g>
@@ -1269,12 +1761,26 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
 
   // Override beard off for kids & youth automatically
   const safeBeardStyle: BeardStyle = age < 18 ? 'none' : dna.beardStyle;
-  // Auto cute kid hair & hats for age 4–11
+  // Auto cute kid hair & hats for age 4–11; mature adult women out of kid twin_buns!
+  const isFeminineAdult = isFeminineLip && age >= 16;
   const safeHeadgearMarkup = isChild && effectiveRobeMode === 'auto' ? '' : headgearMarkup;
   if (isChild && effectiveRobeMode === 'auto') {
     effectiveHairStyle = gender === 'female' ? 'twin_buns' : 'topknot';
+  } else if (isFeminineAdult && effectiveHairStyle === 'twin_buns' && age >= 20) {
+    effectiveHairStyle = 'cloud_bun';
   }
-  const safeBlushOpacity = isChild ? '0.28' : blushOpacity;
+  const safeBlushOpacity = isChild ? '0.32' : isFeminineLip ? '0.30' : '0.10';
+  const neckLeft = isFeminineLip ? 90 : isChild ? 88 : 82;
+  const neckRight = isFeminineLip ? 110 : isChild ? 112 : 118;
+  const shoulderTransform = isElder
+    ? isFeminineLip
+      ? 'transform="translate(100 188) scale(0.86 1) translate(-100 -184)"'
+      : 'transform="translate(0 4)"'
+    : isChild
+      ? 'transform="translate(100 190) scale(0.86 0.90) translate(-100 -186)"'
+      : isFeminineLip
+        ? 'transform="translate(100 188) scale(0.85 1) translate(-100 -188)"'
+        : 'transform="translate(100 188) scale(1.04 1) translate(-100 -188)"';
 
   return `<defs>
     <linearGradient id="${idPrefix}-bg" x1="0" y1="0" x2="0" y2="1">
@@ -1314,15 +1820,22 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
     <!-- Layer 3: Back Hair -->
     ${renderBackHair(effectiveHairStyle, aging.effectiveHairColor, outline)}
 
-    <!-- Layer 4: Robes, Collar & Rank Embroidery -->
-    <g ${isElder ? 'transform="translate(0 4)"' : isChild ? 'transform="translate(100 190) scale(0.9 0.92) translate(-100 -186)"' : ''}>
+    <!-- Layer 4: Robes, Collar & Rank Embroidery (gender-tailored shoulders!) -->
+    <g ${shoulderTransform}>
       ${renderRobes(wardrobeColors, idPrefix, outline)}
     </g>
 
     <g ${headTransform}>
-      <!-- Layer 5: Neck & Ears -->
-      <path d="M85 131 L84 156 Q100 165 116 156 L115 131 Z" fill="${skinShadow}" stroke="${outline}" stroke-width="1.2" />
-      <path d="M86 132 Q100 143 114 132 L114 138 Q100 148 86 138 Z" fill="${darken(skinTone, 0.24)}" opacity="0.45" />
+      <!-- Layer 5: Neck & Ears (slender swan neck for women, broader sturdy neck for men!) -->
+      <path d="M${neckLeft} 131 L${neckLeft - 1} 156 Q100 165 ${neckRight + 1} 156 L${neckRight} 131 Z" fill="${skinShadow}" stroke="${outline}" stroke-width="1.2" />
+      <path d="M${neckLeft + 1} 132 Q100 144 ${neckRight - 1} 132 L${neckRight - 1} 139 Q100 149 ${neckLeft + 1} 139 Z" fill="${darken(skinTone, 0.24)}" opacity="0.45" />
+      <!-- Subtle pearl/jade ear studs on adult women when not wearing another earring -->
+      ${
+        isFeminineAdult && dna.accessoryStyle !== 'pearl_earrings'
+          ? `<circle cx="${face.earX - 1}" cy="113" r="2.2" fill="#fcf5e3" stroke="#b89232" stroke-width="0.7" />
+             <circle cx="${201 - face.earX}" cy="113" r="2.2" fill="#fcf5e3" stroke="#b89232" stroke-width="0.7" />`
+          : ''
+      }
       <!-- Ears -->
       <ellipse cx="${face.earX}" cy="101" rx="6.5" ry="12" fill="${skinTone}" stroke="${outline}" stroke-width="1.3" />
       <path d="M${face.earX - 1.2} 96 Q${face.earX + 2.5} 101 ${face.earX - 1} 106" fill="none" stroke="${skinShadow}" stroke-width="1.1" />
@@ -1342,10 +1855,10 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       ${renderFaceMarks(dna.markStyle, expression)}
 
       <!-- Layer 9: Eyes (+ expression shifts) -->
-      ${renderEyePair(dna.eyeStyle, expression, outline, eyeWhite)}
+      ${renderEyePair(dna.eyeStyle, expression, outline, eyeWhite, idPrefix, dna.eyeColor, isFeminineLip)}
 
-      <!-- Layer 10: Eyebrows (+ expression shifts) -->
-      ${renderBrows(dna.browStyle, expression, aging.effectiveHairColor)}
+      <!-- Layer 10: Eyebrows (+ expression shifts, thinner for women / bolder for men!) -->
+      ${renderBrows(dna.browStyle, expression, aging.effectiveHairColor, isFeminineLip)}
 
       <!-- Layer 11: Nose -->
       ${renderNose(dna.noseStyle, skinTone, outline)}
@@ -1356,8 +1869,8 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       <!-- Layer 13: Beard -->
       ${renderBeard(safeBeardStyle, aging.effectiveBeardColor, outline, age)}
 
-      <!-- Layer 14: Front Hair -->
-      ${renderFrontHair(effectiveHairStyle, aging.effectiveHairColor, outline)}
+      <!-- Layer 14: Front Hair & Selectable Forehead / Bangs -->
+      ${renderFrontHair(effectiveHairStyle, aging.effectiveHairColor, outline, dna.foreheadStyle)}
 
       <!-- Layer 15: Eyepatch (above eye & front hairline) -->
       ${renderEyePatch(dna.markStyle)}

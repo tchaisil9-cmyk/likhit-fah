@@ -7,6 +7,7 @@ import {
   Eye,
   Handshake,
   Shield,
+  ShieldAlert,
   Sparkles,
   Swords,
   Wind,
@@ -16,17 +17,27 @@ import {
   acceptMerchantPrice,
   accuseDiceDealer,
   cashOutDiceSession,
+  cashOutFanTanSession,
+  cashOutPaiGowSession,
+  playFanTanRound,
+  playPaiGowRound,
   resolveDuelTurn,
   rollDiceRound,
   setDiceBet,
+  setFanTanBet,
+  setPaiGowBet,
   submitExamAnswer,
   submitHaggleOffer,
+  toggleDiceQiCheat,
+  toggleFanTanQiCheat,
+  togglePaiGowQiCheat,
   useExamHint,
   type HaggleTactic,
 } from '../../engine';
 import type {
   DiceBetType,
   DuelMove,
+  FanTanBetType,
   GameState,
   MinigameSession,
   ThemeMode,
@@ -52,7 +63,7 @@ const TOPIC_LABELS: Record<string, string> = {
   strategy: 'พิชัยสงคราม',
 };
 
-const BET_OPTIONS: { id: DiceBetType; label: string; desc: string }[] = [
+const DICE_BET_OPTIONS: { id: DiceBetType; label: string; desc: string }[] = [
   { id: 'big', label: 'สูง (11–17)', desc: 'จ่าย 1 เท่า' },
   { id: 'small', label: 'ต่ำ (4–10)', desc: 'จ่าย 1 เท่า' },
   { id: 'odd', label: 'คี่', desc: 'จ่าย 1 เท่า' },
@@ -60,12 +71,325 @@ const BET_OPTIONS: { id: DiceBetType; label: string; desc: string }[] = [
   { id: 'triple', label: 'ตอง', desc: 'จ่าย 8 เท่า' },
 ];
 
+const FANTAN_BET_OPTIONS: { id: FanTanBetType; label: string; desc: string }[] = [
+  { id: 'rem1', label: 'เศษ 1', desc: 'จ่าย 3 เท่า' },
+  { id: 'rem2', label: 'เศษ 2', desc: 'จ่าย 3 เท่า' },
+  { id: 'rem3', label: 'เศษ 3', desc: 'จ่าย 3 เท่า' },
+  { id: 'rem4', label: 'เศษ 4', desc: 'จ่าย 3 เท่า' },
+  { id: 'odd', label: 'คี่ (1,3)', desc: 'จ่าย 1 เท่า' },
+  { id: 'even', label: 'คู่ (2,4)', desc: 'จ่าย 1 เท่า' },
+];
+
+const BET_PRESETS = [500, 1000, 2500, 5000];
+
 const HAGGLE_TACTICS: { id: HaggleTactic; label: string; desc: string }[] = [
   { id: 'firm', label: 'ยืนกรานหนักแน่น', desc: 'สมดุล' },
   { id: 'flatter', label: 'ชมเชยผูกไมตรี', desc: 'ถนอมความอดทน' },
   { id: 'rumor', label: 'อ้างข่าวลือตลาด', desc: 'ใช้ปัญญา' },
   { id: 'walk_threat', label: 'ขู่เดินหนี', desc: 'ได้ผลแรง แต่เสียความอดทนมาก' },
 ];
+
+/** 3x3 pip positions for values 1..6 */
+const PIP_GRID: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+const PipFace: React.FC<{ value: number; redClassic?: boolean; size?: number }> = ({
+  value,
+  redClassic = false,
+  size = 44,
+}) => {
+  const safeVal = Math.max(1, Math.min(6, Math.round(value)));
+  const active = PIP_GRID[safeVal] ?? [4];
+  const isRed = redClassic && (safeVal === 1 || safeVal === 4);
+  const dotSize = Math.max(6, Math.round(size * (safeVal === 1 && redClassic ? 0.28 : 0.2)));
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gridTemplateRows: 'repeat(3, 1fr)',
+        width: size,
+        height: size,
+        padding: Math.max(3, Math.round(size * 0.08)),
+        alignItems: 'center',
+        justifyItems: 'center',
+      }}
+      aria-hidden="true"
+    >
+      {Array.from({ length: 9 }).map((_, idx) => (
+        <span
+          key={idx}
+          style={{
+            width: dotSize,
+            height: dotSize,
+            borderRadius: '999px',
+            background: active.includes(idx)
+              ? isRed
+                ? '#b22b22'
+                : '#231911'
+              : 'transparent',
+            boxShadow: active.includes(idx)
+              ? 'inset 0 1px 1px rgba(255,255,255,0.22)'
+              : 'none',
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+const DominoTile: React.FC<{
+  top?: number;
+  bottom?: number;
+  revealed: boolean;
+  isDealer?: boolean;
+  isPairHighlight?: boolean;
+  animClass?: string;
+}> = ({ top = 0, bottom = 0, revealed, isDealer = false, isPairHighlight = false, animClass = '' }) => (
+  <div
+    className={`tm-domino-tile ${isDealer ? 'is-dealer' : ''} ${revealed ? 'is-revealed' : ''} ${animClass}`}
+    style={{
+      width: 58,
+      height: 112,
+      borderRadius: 10,
+      border: isPairHighlight
+        ? '2.5px solid var(--accent-gold-bright)'
+        : isDealer
+          ? '2px solid #4a3522'
+          : '2px solid #2e5f50',
+      background: revealed
+        ? 'linear-gradient(180deg, #fcf6e6 0%, #efe2c4 100%)'
+        : isDealer
+          ? 'linear-gradient(145deg, #3c2a1e 0%, #241811 100%)'
+          : 'linear-gradient(145deg, #1f4d3f 0%, #143229 100%)',
+      boxShadow: isPairHighlight
+        ? '0 0 14px rgba(201, 148, 42, 0.5), var(--shadow-md)'
+        : 'var(--shadow-md)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: '5px 4px',
+      transition: 'transform 0.36s ease, box-shadow 0.36s ease',
+      position: 'relative',
+    }}
+  >
+    {revealed ? (
+      <>
+        <PipFace value={top} redClassic size={42} />
+        <div
+          style={{
+            width: '78%',
+            height: 2,
+            borderRadius: 2,
+            background: 'rgba(74, 53, 34, 0.4)',
+          }}
+        />
+        <PipFace value={bottom} redClassic size={42} />
+      </>
+    ) : (
+      <div
+        style={{
+          flex: 1,
+          width: '100%',
+          borderRadius: 6,
+          border: '1px dashed rgba(226, 180, 92, 0.45)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--accent-gold-bright)',
+          fontFamily: 'var(--font-serif-cn)',
+          fontSize: '1.25rem',
+          fontWeight: 700,
+        }}
+      >
+        牌
+      </div>
+    )}
+  </div>
+);
+
+const QiCheatControls: React.FC<{
+  active: boolean;
+  suspicion: number;
+  usedCount: number;
+  martial: number;
+  qiRealm: number;
+  caughtCheating: boolean;
+  fendedOffThugs: boolean;
+  arrestedBySoldiers: boolean;
+  finished: boolean;
+  reducedMotion: boolean;
+  onToggle: () => void;
+  hintText: string;
+}> = ({
+  active,
+  suspicion,
+  usedCount,
+  martial,
+  qiRealm,
+  caughtCheating,
+  fendedOffThugs,
+  arrestedBySoldiers,
+  finished,
+  reducedMotion,
+  onToggle,
+  hintText,
+}) => {
+  const canFendThugs = martial >= 55 || qiRealm >= 3;
+  const suspicionColor =
+    suspicion >= 70
+      ? 'var(--accent-cinnabar)'
+      : suspicion >= 35
+        ? 'var(--accent-gold-bright)'
+        : 'var(--accent-jade)';
+  const suspicionTone =
+    suspicion >= 70 ? 'อันตรายสูงมาก!' : suspicion >= 35 ? 'เจ้ามือเริ่มจับตา' : 'ยังแนบเนียน';
+
+  return (
+    <div
+      className="tm-cheat-panel"
+      style={{
+        borderRadius: 12,
+        padding: '0.6rem 0.72rem',
+        background: active ? 'var(--accent-jade-soft)' : 'var(--bg-surface)',
+        border: active
+          ? '1.5px solid var(--accent-jade)'
+          : caughtCheating
+            ? '1.5px solid var(--danger-border)'
+            : '1px solid var(--border-subtle)',
+        boxShadow: active && !reducedMotion ? '0 0 14px rgba(40, 107, 87, 0.24)' : 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.45rem',
+      }}
+    >
+      <div className="tm-row-between" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', fontWeight: 700 }}>
+          <Sparkles size={14} color={suspicion >= 70 ? 'var(--accent-cinnabar)' : 'var(--accent-jade)'} />
+          <span>ระดับความสงสัยในบ่อน</span>
+          <span
+            style={{
+              color: suspicionColor,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {suspicion}%
+          </span>
+        </div>
+        <span
+          className={`tm-badge ${
+            suspicion >= 70 ? 'tm-badge-cinnabar' : suspicion >= 35 ? 'tm-badge-gold' : 'tm-badge-jade'
+          }`}
+          style={{ fontSize: '0.68rem' }}
+        >
+          {suspicionTone}
+        </span>
+      </div>
+
+      <div
+        className="tm-suspicion-track"
+        style={{
+          height: 7,
+          borderRadius: 999,
+          background: 'var(--bg-surface-muted)',
+          overflow: 'hidden',
+          border: '1px solid var(--border-subtle)',
+        }}
+      >
+        <div
+          className="tm-suspicion-fill"
+          style={{
+            width: `${Math.max(0, Math.min(100, suspicion))}%`,
+            height: '100%',
+            background: suspicionColor,
+            transition: reducedMotion ? 'none' : 'width 0.3s ease, background 0.3s ease',
+          }}
+        />
+      </div>
+
+      {!finished && (
+        <div className="tm-row-between" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`tm-btn tm-btn-sm tm-cheat-btn ${active ? 'tm-btn-jade is-armed' : ''}`}
+            onClick={onToggle}
+            style={{
+              fontWeight: 700,
+              borderColor: active ? 'var(--accent-jade)' : 'var(--border-gold)',
+            }}
+          >
+            <Wind size={14} />
+            <span>{active ? 'ยกเลิกแผ่ปราณโกง' : 'แผ่ปราณโกง'}</span>
+            {usedCount > 0 && (
+              <span style={{ opacity: 0.78, fontSize: '0.7rem' }}>(ใช้แล้ว {usedCount})</span>
+            )}
+          </button>
+
+          <span
+            className={`tm-badge ${canFendThugs ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}
+            style={{ fontSize: '0.68rem' }}
+          >
+            <Shield size={11} />
+            {canFendThugs
+              ? `วรยุทธ์ ${martial}/ปราณขั้น ${qiRealm}: รับมือนักเลงได้`
+              : `วรยุทธ์ ${martial}/ปราณขั้น ${qiRealm}: เสี่ยงโดนนักเลงรุม`}
+          </span>
+        </div>
+      )}
+
+      <div
+        className="tm-muted"
+        style={{
+          fontSize: '0.71rem',
+          lineHeight: 1.45,
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '0.32rem',
+        }}
+      >
+        <ShieldAlert size={13} style={{ flexShrink: 0, marginTop: 2, color: 'var(--accent-cinnabar)' }} />
+        <span>
+          {hintText} · <strong>ระวัง:</strong> แม้วรยุทธ์สูงจะต้านนักเลงประจำบ่อนได้
+          แต่<strong>ทหารหลวง</strong>ยังจับกุมส่งเข้า<strong>คุกหลวง</strong>ได้ (35%–56%)
+        </span>
+      </div>
+
+      {caughtCheating && (
+        <div
+          style={{
+            marginTop: '0.15rem',
+            padding: '0.5rem 0.65rem',
+            borderRadius: 9,
+            background: 'var(--danger-bg)',
+            border: '1px solid var(--danger-border)',
+            color: 'var(--danger-text)',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            lineHeight: 1.45,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.15rem' }}>
+            <AlertTriangle size={14} />
+            <span>
+              {arrestedBySoldiers
+                ? 'ถูกทหารหลวงจับกุม! เมื่อออกจากโรงบ่อนจะถูกคุมตัวเข้าคุกหลวง'
+                : fendedOffThugs
+                  ? 'ฝ่าวงล้อมนักเลงและหลบหนีทหารหลวงมาได้หวุดหวิด!'
+                  : 'ถูกจับได้และนักเลงยึดเงินเดิมพันปรับเพิ่ม!'}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const MinigameModal: React.FC<MinigameModalProps> = ({
   session,
@@ -78,6 +402,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   const [slashTick, setSlashTick] = useState(0);
   const [shakeTick, setShakeTick] = useState(0);
   const [diceRolling, setDiceRolling] = useState(false);
+  const [bowlLifted, setBowlLifted] = useState(false);
+  const [bowlShaking, setBowlShaking] = useState(false);
+  const [tilesFlipping, setTilesFlipping] = useState(false);
   const [offerPrice, setOfferPrice] = useState<number>(
     session.kind === 'haggle' ? session.currentOffer : 1000,
   );
@@ -87,6 +414,12 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       setOfferPrice(session.currentOffer);
     }
   }, [session.kind, session.kind === 'haggle' ? session.currentOffer : 0]);
+
+  useEffect(() => {
+    if (session.kind === 'fantan') {
+      setBowlLifted(session.beadCount !== null);
+    }
+  }, [session.kind, session.kind === 'fantan' ? session.roundsPlayed : -1]);
 
   const handleDuelMove = (move: DuelMove) => {
     if (session.kind !== 'duel' || session.finished) return;
@@ -102,13 +435,67 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   };
 
   const handleRollDice = () => {
-    if (session.kind !== 'dice' || session.finished) return;
+    if (session.kind !== 'dice' || session.finished || diceRolling) return;
     playSound('dice');
     setDiceRolling(true);
-    const next = rollDiceRound(session);
+    const next = rollDiceRound(
+      session,
+      Math.random,
+      gameState.stats.martial,
+      gameState.jianghu.qiRealm,
+    );
     onUpdateSession(next);
-    window.setTimeout(() => setDiceRolling(false), 380);
+    window.setTimeout(() => setDiceRolling(false), reducedMotion ? 20 : 480);
   };
+
+  const handlePlayFanTan = () => {
+    if (session.kind !== 'fantan' || session.finished || bowlShaking) return;
+    playSound('dice');
+    setBowlLifted(false);
+    setBowlShaking(true);
+    const next = playFanTanRound(
+      session,
+      Math.random,
+      gameState.stats.martial,
+      gameState.jianghu.qiRealm,
+    );
+    onUpdateSession(next);
+    window.setTimeout(() => {
+      setBowlShaking(false);
+      setBowlLifted(true);
+      playSound(next.caughtCheating ? 'gong' : 'coin');
+    }, reducedMotion ? 20 : 360);
+  };
+
+  const handlePlayPaiGow = () => {
+    if (session.kind !== 'paigow' || session.finished || tilesFlipping) return;
+    playSound('brush');
+    setTilesFlipping(true);
+    const next = playPaiGowRound(
+      session,
+      Math.random,
+      gameState.stats.martial,
+      gameState.jianghu.qiRealm,
+    );
+    onUpdateSession(next);
+    window.setTimeout(() => {
+      setTilesFlipping(false);
+      playSound(next.caughtCheating ? 'gong' : next.lastOutcome === 'win' ? 'coin' : 'dice');
+    }, reducedMotion ? 20 : 420);
+  };
+
+  const sealText =
+    session.kind === 'exam'
+      ? '科舉'
+      : session.kind === 'duel'
+        ? '比武'
+        : session.kind === 'dice'
+          ? '骰寶'
+          : session.kind === 'fantan'
+            ? '番攤'
+            : session.kind === 'paigow'
+              ? '牌九'
+              : '商議';
 
   return (
     <div className="tm-modal-backdrop" role="dialog" aria-modal="true" aria-label={session.title}>
@@ -121,15 +508,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         <div className="tm-row-between" style={{ marginBottom: '0.65rem' }}>
           <div className="tm-row">
             <SealBadge
-              text={
-                session.kind === 'exam'
-                  ? '科舉'
-                  : session.kind === 'duel'
-                    ? '比武'
-                    : session.kind === 'dice'
-                      ? '賭坊'
-                      : '商議'
-              }
+              text={sealText}
               size={34}
               tone={session.kind === 'duel' ? 'cinnabar' : 'gold'}
               reducedMotion={reducedMotion}
@@ -151,7 +530,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
               ผลัด {session.round}/{session.maxRounds}
             </span>
           )}
-          {session.kind === 'dice' && (
+          {(session.kind === 'dice' || session.kind === 'fantan' || session.kind === 'paigow') && (
             <span className="tm-badge tm-badge-gold">
               ตาที่ {session.roundsPlayed}/{session.maxRounds}
             </span>
@@ -434,111 +813,697 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
           </div>
         )}
 
-        {/* ==================== 3. SIC BO DICE ==================== */}
-        {session.kind === 'dice' && (
-          <div className="tm-stack" style={{ gap: '0.7rem' }}>
-            <div className="tm-card" style={{ background: 'var(--bg-surface-muted)', textAlign: 'center' }}>
-              <div className="tm-row-between" style={{ marginBottom: '0.35rem' }}>
-                <span className="tm-badge tm-badge-gold">
-                  เดิมพันตาละ {formatCurrency(session.betAmount, { compact: true })}
-                </span>
-                <span
-                  className={`tm-badge ${session.netProfit >= 0 ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}
-                >
-                  สุทธิ {formatCurrency(session.netProfit, { compact: true, signed: true })}
-                </span>
-              </div>
-
-              <div className="tm-dice-tray">
-                {(session.dice ?? [1, 2, 3]).map((val, idx) => (
-                  <div
-                    key={idx}
-                    className={`tm-die ${val === 1 || val === 4 ? 'red-pip' : ''} ${
-                      diceRolling && !reducedMotion ? 'anim-dice-roll' : ''
-                    }`}
+        {/* ==================== 3A. SIC BO DICE (ไฮโลเต๋าโบราณ) ==================== */}
+        {session.kind === 'dice' && (() => {
+          const sum = session.dice ? session.dice[0] + session.dice[1] + session.dice[2] : null;
+          const isTriple = session.dice
+            ? session.dice[0] === session.dice[1] && session.dice[1] === session.dice[2]
+            : false;
+          const cheatActive = Boolean(session.qiCheatActive);
+          return (
+            <div className="tm-stack" style={{ gap: '0.68rem' }}>
+              <div className="tm-card" style={{ background: 'var(--bg-surface-muted)', textAlign: 'center' }}>
+                <div className="tm-row-between" style={{ marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  <span className="tm-badge tm-badge-gold">
+                    เดิมพันตาละ {formatCurrency(session.betAmount, { compact: true })}
+                  </span>
+                  <span
+                    className={`tm-badge ${session.netProfit >= 0 ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}
                   >
-                    {session.dice ? val : '?'}
+                    สุทธิ {formatCurrency(session.netProfit, { compact: true, signed: true })}
+                  </span>
+                </div>
+
+                {/* Upgraded 3-Dice Bowl Shaker Stage */}
+                <div
+                  className="tm-dice-bowl-stage"
+                  style={{
+                    position: 'relative',
+                    margin: '0.35rem auto 0.55rem',
+                    padding: '1.15rem 0.9rem 0.95rem',
+                    borderRadius: 18,
+                    background:
+                      'radial-gradient(ellipse at center, rgba(164, 122, 42, 0.16) 0%, rgba(56, 38, 22, 0.22) 72%, rgba(36, 24, 14, 0.34) 100%)',
+                    border: cheatActive
+                      ? '2px solid var(--accent-jade)'
+                      : '2px solid var(--border-gold)',
+                    boxShadow: cheatActive && !reducedMotion
+                      ? 'inset 0 2px 16px rgba(40, 107, 87, 0.28), 0 0 18px rgba(40, 107, 87, 0.22)'
+                      : 'inset 0 4px 18px rgba(24, 16, 10, 0.28)',
+                    maxWidth: 320,
+                  }}
+                >
+                  <div
+                    className={`tm-dice-bowl-lid ${diceRolling && !reducedMotion ? 'anim-bowl-shake' : ''}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.03em',
+                      padding: '0.18rem 0.7rem',
+                      borderRadius: 999,
+                      marginBottom: '0.65rem',
+                      background: cheatActive ? 'var(--accent-jade)' : '#3d2a1b',
+                      color: '#f9eed6',
+                      border: '1px solid rgba(226, 180, 92, 0.5)',
+                    }}
+                  >
+                    <span className="tm-hanzi">盅</span>
+                    <span>
+                      {diceRolling
+                        ? 'กำลังเขย่าถ้วยเต๋า...'
+                        : cheatActive
+                          ? 'ไอปราณซึมใต้ถ้วยกระเบื้อง'
+                          : session.dice
+                            ? isTriple
+                              ? `ตอง ${session.dice[0]}! (รวม ${sum})`
+                              : `เปิดถ้วย · รวม ${sum} แต้ม (${sum! >= 11 ? 'สูง' : 'ต่ำ'} · ${sum! % 2 === 1 ? 'คี่' : 'คู่'})`
+                            : 'ถ้วยกระเบื้องพร้อมเขย่า'}
+                    </span>
                   </div>
-                ))}
+
+                  <div className="tm-dice-tray" style={{ padding: '0.2rem 0 0.1rem' }}>
+                    {(session.dice ?? [1, 2, 3]).map((val, idx) => (
+                      <div
+                        key={`${idx}-${session.roundsPlayed}`}
+                        className={`tm-die tm-pip-die ${val === 1 || val === 4 ? 'red-pip' : ''} ${
+                          diceRolling && !reducedMotion ? 'anim-dice-roll' : ''
+                        }`}
+                        style={{
+                          width: 62,
+                          height: 62,
+                          borderRadius: 13,
+                          background: session.dice
+                            ? 'linear-gradient(145deg, #fffaf0 0%, #eadbc0 100%)'
+                            : 'linear-gradient(145deg, #513926 0%, #312115 100%)',
+                          border: session.dice
+                            ? cheatActive
+                              ? '2.5px solid var(--accent-jade)'
+                              : '2.5px solid #523a24'
+                            : '2px dashed rgba(226, 180, 92, 0.55)',
+                          boxShadow: session.dice
+                            ? '0 5px 10px rgba(24, 16, 10, 0.28), inset 0 2px 3px rgba(255,255,255,0.75)'
+                            : '0 3px 8px rgba(0, 0, 0, 0.35)',
+                          animationDelay: `${idx * 45}ms`,
+                        }}
+                      >
+                        {session.dice ? (
+                          <PipFace value={val} redClassic size={48} />
+                        ) : (
+                          <span
+                            className="tm-hanzi"
+                            style={{ color: 'var(--accent-gold-bright)', fontSize: '1.35rem' }}
+                          >
+                            骰
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.5 }}>
+                  {session.feedbackText}
+                </div>
+
+                {session.dealerSuspicion >= 35 && !session.finished && (
+                  <div className="tm-badge tm-badge-cinnabar" style={{ marginTop: '0.45rem' }}>
+                    <AlertTriangle size={12} />
+                    ท่าทีเจ้ามือชวนสงสัย ({session.dealerSuspicion}%) — ลองจับผิดเจ้ามือได้!
+                  </div>
+                )}
               </div>
 
-              <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>{session.feedbackText}</div>
-              {session.dealerSuspicion >= 35 && !session.finished && (
-                <div
-                  className="tm-badge tm-badge-cinnabar"
-                  style={{ marginTop: '0.45rem' }}
+              <QiCheatControls
+                active={cheatActive}
+                suspicion={session.playerSuspicion ?? 0}
+                usedCount={session.qiCheatUsedCount ?? 0}
+                martial={gameState.stats.martial}
+                qiRealm={gameState.jianghu.qiRealm}
+                caughtCheating={Boolean(session.caughtCheating)}
+                fendedOffThugs={Boolean(session.fendedOffThugs)}
+                arrestedBySoldiers={Boolean(session.arrestedBySoldiers)}
+                finished={session.finished}
+                reducedMotion={reducedMotion}
+                onToggle={() => {
+                  playSound('brush');
+                  onUpdateSession(toggleDiceQiCheat(session));
+                }}
+                hintText="แผ่ปราณบังคับลูกเต๋าให้เข้าข้างที่แทงในตานี้"
+              />
+
+              {!session.finished ? (
+                <>
+                  <div className="tm-option-pills">
+                    {DICE_BET_OPTIONS.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className={`tm-pill-btn ${session.selectedBet === b.id ? 'active' : ''}`}
+                        onClick={() => onUpdateSession(setDiceBet(session, b.id))}
+                      >
+                        {b.label} ({b.desc})
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
+                    <button
+                      type="button"
+                      className="tm-btn tm-btn-primary"
+                      style={{ flex: 1 }}
+                      disabled={diceRolling}
+                      onClick={handleRollDice}
+                    >
+                      <Dice5 size={16} />
+                      <span>{cheatActive ? 'เขย่าถ้วย (แผ่ปราณโกง!)' : 'เขย่าถ้วยทอยเต๋า'}</span>
+                    </button>
+
+                    {session.dice && (
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-danger"
+                        onClick={() => {
+                          playSound('seal');
+                          onUpdateSession(accuseDiceDealer(session, gameState.stats.intellect));
+                        }}
+                      >
+                        <Eye size={16} />
+                        <span>จับผิดเจ้ามือ</span>
+                      </button>
+                    )}
+
+                    {session.roundsPlayed >= 1 && (
+                      <button
+                        type="button"
+                        className="tm-btn"
+                        onClick={() => onUpdateSession(cashOutDiceSession(session))}
+                      >
+                        <span>เก็บเงินลุกจากโต๊ะ</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
+                  onClick={() => {
+                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
+                    onCompleteSession(session);
+                  }}
                 >
-                  <AlertTriangle size={12} />
-                  ท่าทีเจ้ามือชวนสงสัย ({session.dealerSuspicion}%)
+                  <span>
+                    {session.arrestedBySoldiers
+                      ? 'ยอมให้ทหารหลวงคุมตัวเข้าคุกหลวง'
+                      : 'สรุปยอดออกจากโรงบ่อน'}
+                  </span>
+                </button>
+              )}
+
+              {session.log.length > 0 && (
+                <div className="tm-card" style={{ maxHeight: 96, overflowY: 'auto', padding: '0.45rem 0.65rem' }}>
+                  {session.log.slice(-3).map((line, i) => (
+                    <div key={i} className="tm-muted" style={{ fontSize: '0.75rem', padding: '0.12rem 0' }}>
+                      {line}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
+          );
+        })()}
 
-            {!session.finished ? (
-              <>
-                <div className="tm-option-pills">
-                  {BET_OPTIONS.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      className={`tm-pill-btn ${session.selectedBet === b.id ? 'active' : ''}`}
-                      onClick={() => onUpdateSession(setDiceBet(session, b.id))}
-                    >
-                      {b.label} ({b.desc})
-                    </button>
-                  ))}
+        {/* ==================== 3B. FAN-TAN (ทายถ้วยซ่อนเม็ด) ==================== */}
+        {session.kind === 'fantan' && (() => {
+          const beadTotal = session.beadCount ?? 0;
+          const remCount = session.remainder ?? 0;
+          const showRevealed = bowlLifted && session.beadCount !== null && !bowlShaking;
+          return (
+            <div className="tm-stack" style={{ gap: '0.68rem' }}>
+              <div className="tm-card" style={{ background: 'var(--bg-surface-muted)', textAlign: 'center' }}>
+                <div className="tm-row-between" style={{ marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  <span className="tm-badge tm-badge-gold">
+                    เดิมพันตาละ {formatCurrency(session.betAmount, { compact: true })}
+                  </span>
+                  <span
+                    className={`tm-badge ${session.netProfit >= 0 ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}
+                  >
+                    สุทธิ {formatCurrency(session.netProfit, { compact: true, signed: true })}
+                  </span>
                 </div>
 
-                <div className="tm-row tm-wrap" style={{ gap: '0.5rem' }}>
-                  <button
-                    type="button"
-                    className="tm-btn tm-btn-primary"
-                    style={{ flex: 1 }}
-                    onClick={handleRollDice}
+                {/* Animated Ceramic Bowl + Jade Beads Stage */}
+                <div
+                  className="tm-fantan-stage"
+                  style={{
+                    position: 'relative',
+                    minHeight: 178,
+                    height: 'auto',
+                    margin: '0.35rem auto 0.5rem',
+                    maxWidth: 330,
+                    borderRadius: 16,
+                    background:
+                      'radial-gradient(ellipse at center 65%, rgba(40, 107, 87, 0.14) 0%, rgba(72, 50, 29, 0.18) 70%, rgba(36, 24, 14, 0.3) 100%)',
+                    border: session.qiCheatActive
+                      ? '2px solid var(--accent-jade)'
+                      : '2px solid var(--border-gold)',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    paddingTop: showRevealed ? 62 : 12,
+                    paddingBottom: 12,
+                  }}
+                >
+                  {/* Beads Layer */}
+                  <div
+                    className="tm-fantan-beads"
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 5,
+                      maxWidth: 248,
+                      minHeight: 62,
+                      padding: '0.35rem 0.45rem',
+                      opacity: showRevealed ? 1 : 0.18,
+                      transition: reducedMotion ? 'none' : 'opacity 0.28s ease',
+                    }}
                   >
-                    <Dice5 size={16} />
-                    <span>ทอยเต๋าตาถัดไป</span>
-                  </button>
+                    {showRevealed &&
+                      Array.from({ length: beadTotal }).map((_, i) => {
+                        const isRem = i >= beadTotal - remCount;
+                        return (
+                          <span
+                            key={i}
+                            className={`tm-fantan-bead ${isRem ? 'is-rem' : ''}`}
+                            style={{
+                              width: isRem ? 14 : 11,
+                              height: isRem ? 14 : 11,
+                              borderRadius: '999px',
+                              background: isRem
+                                ? 'radial-gradient(circle at 35% 30%, #ffe69a, #b22b22 72%)'
+                                : 'radial-gradient(circle at 35% 30%, #98dfca, #236451 75%)',
+                              border: isRem
+                                ? '1.5px solid #ffd56b'
+                                : '1px solid rgba(15, 48, 38, 0.55)',
+                              boxShadow: isRem
+                                ? '0 0 8px rgba(178, 43, 34, 0.55)'
+                                : '0 1px 3px rgba(0,0,0,0.28)',
+                            }}
+                          />
+                        );
+                      })}
+                  </div>
 
-                  {session.dice && (
-                    <button
-                      type="button"
-                      className="tm-btn tm-btn-danger"
-                      onClick={() => {
-                        playSound('seal');
-                        onUpdateSession(accuseDiceDealer(session, gameState.stats.intellect));
+                  {/* Remainder label underneath when revealed */}
+                  {showRevealed && (
+                    <div
+                      className="tm-badge tm-badge-cinnabar"
+                      style={{ marginTop: 4, fontSize: '0.72rem' }}
+                    >
+                      นับได้ {beadTotal} เม็ด · เหลือ<strong>เศษ {remCount}</strong> ({remCount % 2 === 1 ? 'คี่' : 'คู่'})
+                    </div>
+                  )}
+
+                  {/* Ceramic Bowl Cover */}
+                  <div
+                    className={`tm-fantan-bowl ${showRevealed ? 'is-lifted' : ''} ${
+                      bowlShaking && !reducedMotion ? 'anim-bowl-shake' : ''
+                    }`}
+                    style={{
+                      position: 'absolute',
+                      top: showRevealed ? 8 : 46,
+                      left: '50%',
+                      transformOrigin: 'top center',
+                      transform: showRevealed
+                        ? 'translateX(-50%) scale(0.52)'
+                        : 'translateX(-50%) scale(1)',
+                      width: 156,
+                      height: 86,
+                      borderRadius: '82px 82px 18px 18px',
+                      background:
+                        'radial-gradient(circle at 34% 26%, #f8f2e4 0%, #cfc4ae 48%, #7d6d55 100%)',
+                      border: '2.5px solid #3c2f22',
+                      boxShadow: showRevealed
+                        ? '0 8px 14px rgba(0,0,0,0.18)'
+                        : '0 12px 24px rgba(24, 16, 10, 0.42), inset 0 -8px 14px rgba(56, 42, 26, 0.35)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: reducedMotion
+                        ? 'none'
+                        : 'top 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 42,
+                        height: 12,
+                        borderRadius: '8px 8px 2px 2px',
+                        background: '#4a3b2c',
+                        position: 'absolute',
+                        top: -8,
+                        border: '1.5px solid #2b2118',
+                      }}
+                    />
+                    <span
+                      className="tm-hanzi"
+                      style={{
+                        color: '#2d3f5a',
+                        fontSize: '1.45rem',
+                        fontWeight: 800,
+                        textShadow: '0 1px 0 rgba(255,255,255,0.6)',
                       }}
                     >
-                      <Eye size={16} />
-                      <span>จับผิดเจ้ามือโกง!</span>
-                    </button>
-                  )}
+                      番攤
+                    </span>
+                    <span style={{ fontSize: '0.64rem', color: '#463729', fontWeight: 700 }}>
+                      {bowlShaking ? 'กำลังเขี่ยเม็ดหยก...' : showRevealed ? 'เปิดถ้วยแล้ว' : 'ครอบเม็ดหยกอยู่'}
+                    </span>
+                  </div>
+                </div>
 
-                  {session.roundsPlayed >= 1 && (
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.5 }}>
+                  {session.feedbackText}
+                </div>
+              </div>
+
+              <QiCheatControls
+                active={session.qiCheatActive}
+                suspicion={session.playerSuspicion}
+                usedCount={session.qiCheatUsedCount}
+                martial={gameState.stats.martial}
+                qiRealm={gameState.jianghu.qiRealm}
+                caughtCheating={session.caughtCheating}
+                fendedOffThugs={session.fendedOffThugs}
+                arrestedBySoldiers={session.arrestedBySoldiers}
+                finished={session.finished}
+                reducedMotion={reducedMotion}
+                onToggle={() => {
+                  playSound('brush');
+                  onUpdateSession(toggleFanTanQiCheat(session));
+                }}
+                hintText="แผ่ปราณสัมผัสจำนวนเม็ดหยกใต้ถ้วยกระเบื้อง"
+              />
+
+              {!session.finished ? (
+                <>
+                  <div className="tm-option-pills">
+                    {FANTAN_BET_OPTIONS.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className={`tm-pill-btn ${session.selectedBet === b.id ? 'active' : ''}`}
+                        onClick={() => onUpdateSession(setFanTanBet(session, b.id))}
+                      >
+                        {b.label} ({b.desc})
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
                     <button
                       type="button"
-                      className="tm-btn"
-                      onClick={() => onUpdateSession(cashOutDiceSession(session))}
+                      className="tm-btn tm-btn-primary"
+                      style={{ flex: 1 }}
+                      disabled={bowlShaking}
+                      onClick={handlePlayFanTan}
                     >
-                      <span>เก็บเงินลุกจากโต๊ะ</span>
+                      <Sparkles size={16} />
+                      <span>{session.qiCheatActive ? 'เปิดถ้วย (แผ่ปราณโกง!)' : 'เปิดถ้วยทายเม็ด'}</span>
                     </button>
-                  )}
+
+                    {session.roundsPlayed >= 1 && (
+                      <button
+                        type="button"
+                        className="tm-btn"
+                        onClick={() => onUpdateSession(cashOutFanTanSession(session))}
+                      >
+                        <span>เก็บเงินลุกจากโต๊ะ</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
+                  onClick={() => {
+                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
+                    onCompleteSession(session);
+                  }}
+                >
+                  <span>
+                    {session.arrestedBySoldiers
+                      ? 'ยอมให้ทหารหลวงคุมตัวเข้าคุกหลวง'
+                      : 'สรุปยอดออกจากโรงบ่อน'}
+                  </span>
+                </button>
+              )}
+
+              {session.log.length > 0 && (
+                <div className="tm-card" style={{ maxHeight: 96, overflowY: 'auto', padding: '0.45rem 0.65rem' }}>
+                  {session.log.slice(-3).map((line, i) => (
+                    <div key={i} className="tm-muted" style={{ fontSize: '0.75rem', padding: '0.12rem 0' }}>
+                      {line}
+                    </div>
+                  ))}
                 </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="tm-btn tm-btn-primary tm-btn-block"
-                onClick={() => {
-                  playSound('coin');
-                  onCompleteSession(session);
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ==================== 3C. PAI GOW (ไพ่แต้มจีนโบราณ) ==================== */}
+        {session.kind === 'paigow' && (() => {
+          const revealed = session.playerTiles !== null && session.dealerTiles !== null && !tilesFlipping;
+          const pPair = session.playerTiles ? session.playerTiles[0] === session.playerTiles[1] : false;
+          const dPair = session.dealerTiles ? session.dealerTiles[0] === session.dealerTiles[1] : false;
+          const outcomeLabel =
+            session.lastOutcome === 'win'
+              ? 'ชนะ!'
+              : session.lastOutcome === 'lose'
+                ? 'แพ้'
+                : session.lastOutcome === 'push'
+                  ? 'เสมอ'
+                  : 'รอเปิดไพ่';
+          return (
+            <div className="tm-stack" style={{ gap: '0.68rem' }}>
+              <div className="tm-card" style={{ background: 'var(--bg-surface-muted)', textAlign: 'center' }}>
+                <div className="tm-row-between" style={{ marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  <span className="tm-badge tm-badge-gold">
+                    เดิมพันตาละ {formatCurrency(session.betAmount, { compact: true })}
+                  </span>
+                  <span
+                    className={`tm-badge ${session.netProfit >= 0 ? 'tm-badge-jade' : 'tm-badge-cinnabar'}`}
+                  >
+                    สุทธิ {formatCurrency(session.netProfit, { compact: true, signed: true })}
+                  </span>
+                </div>
+
+                {/* Bone / Jade 2-Tile Domino Reveal Board */}
+                <div
+                  className="tm-paigow-board"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto 1fr',
+                    gap: '0.55rem',
+                    alignItems: 'center',
+                    padding: '0.75rem 0.5rem',
+                    margin: '0.25rem 0 0.5rem',
+                    borderRadius: 14,
+                    background:
+                      'linear-gradient(180deg, rgba(40, 107, 87, 0.1) 0%, rgba(74, 53, 34, 0.16) 100%)',
+                    border: session.qiCheatActive
+                      ? '2px solid var(--accent-jade)'
+                      : '1.5px solid var(--border-gold)',
+                  }}
+                >
+                  {/* Player Hand */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+                    <span className="tm-badge tm-badge-jade" style={{ fontSize: '0.7rem' }}>
+                      ไพ่ของเจ้า
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'center' }}>
+                      <DominoTile
+                        top={session.playerTiles?.[0]}
+                        bottom={session.playerTiles?.[0]}
+                        revealed={revealed}
+                        isPairHighlight={revealed && pPair}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                      />
+                      <DominoTile
+                        top={session.playerTiles?.[1]}
+                        bottom={session.playerTiles?.[1]}
+                        revealed={revealed}
+                        isPairHighlight={revealed && pPair}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                      />
+                    </div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: pPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
+                      {revealed
+                        ? pPair
+                          ? `คู่ ${session.playerTiles![0]}! (ชนะไพ่เดี่ยว)`
+                          : `${session.playerScore} แต้ม (${session.playerTiles![0]}+${session.playerTiles![1]} mod 10)`
+                        : '—'}
+                    </div>
+                  </div>
+
+                  {/* Center VS / Result */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem' }}>
+                    <span
+                      className="tm-hanzi"
+                      style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-cinnabar)' }}
+                    >
+                      對
+                    </span>
+                    {revealed && (
+                      <span
+                        className={`tm-badge ${
+                          session.lastOutcome === 'win'
+                            ? 'tm-badge-jade'
+                            : session.lastOutcome === 'lose'
+                              ? 'tm-badge-cinnabar'
+                              : 'tm-badge-gold'
+                        }`}
+                        style={{ fontSize: '0.72rem' }}
+                      >
+                        {outcomeLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Dealer Hand */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+                    <span className="tm-badge tm-badge-cinnabar" style={{ fontSize: '0.7rem' }}>
+                      ไพ่เจ้ามือ
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'center' }}>
+                      <DominoTile
+                        top={session.dealerTiles?.[0]}
+                        bottom={session.dealerTiles?.[0]}
+                        revealed={revealed}
+                        isDealer
+                        isPairHighlight={revealed && dPair}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                      />
+                      <DominoTile
+                        top={session.dealerTiles?.[1]}
+                        bottom={session.dealerTiles?.[1]}
+                        revealed={revealed}
+                        isDealer
+                        isPairHighlight={revealed && dPair}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                      />
+                    </div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: dPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
+                      {revealed
+                        ? dPair
+                          ? `คู่ ${session.dealerTiles![0]}!`
+                          : `${session.dealerScore} แต้ม (${session.dealerTiles![0]}+${session.dealerTiles![1]} mod 10)`
+                        : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.5 }}>
+                  {session.feedbackText}
+                </div>
+              </div>
+
+              <QiCheatControls
+                active={session.qiCheatActive}
+                suspicion={session.playerSuspicion}
+                usedCount={session.qiCheatUsedCount}
+                martial={gameState.stats.martial}
+                qiRealm={gameState.jianghu.qiRealm}
+                caughtCheating={session.caughtCheating}
+                fendedOffThugs={session.fendedOffThugs}
+                arrestedBySoldiers={session.arrestedBySoldiers}
+                finished={session.finished}
+                reducedMotion={reducedMotion}
+                onToggle={() => {
+                  playSound('brush');
+                  onUpdateSession(togglePaiGowQiCheat(session));
                 }}
-              >
-                <span>สรุปยอดออกจากโรงบ่อน</span>
-              </button>
-            )}
-          </div>
-        )}
+                hintText="แผ่ปราณสลับไพ่ในแขนเสื้อให้ได้แต้มสูง (9 แต้ม)"
+              />
+
+              {!session.finished ? (
+                <>
+                  <div className="tm-option-pills">
+                    {BET_PRESETS.filter((amt) => amt <= Math.max(500, gameState.silver)).map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        className={`tm-pill-btn ${session.betAmount === amt ? 'active' : ''}`}
+                        onClick={() => onUpdateSession(setPaiGowBet(session, amt))}
+                      >
+                        {formatCurrency(amt, { compact: true })}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
+                    <button
+                      type="button"
+                      className="tm-btn tm-btn-primary"
+                      style={{ flex: 1 }}
+                      disabled={tilesFlipping}
+                      onClick={handlePlayPaiGow}
+                    >
+                      <Coins size={16} />
+                      <span>{session.qiCheatActive ? 'เปิดไพ่ (แผ่ปราณโกง!)' : 'เปิดไพ่เทียบแต้ม'}</span>
+                    </button>
+
+                    {session.roundsPlayed >= 1 && (
+                      <button
+                        type="button"
+                        className="tm-btn"
+                        onClick={() => onUpdateSession(cashOutPaiGowSession(session))}
+                      >
+                        <span>เก็บเงินลุกจากโต๊ะ</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
+                  onClick={() => {
+                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
+                    onCompleteSession(session);
+                  }}
+                >
+                  <span>
+                    {session.arrestedBySoldiers
+                      ? 'ยอมให้ทหารหลวงคุมตัวเข้าคุกหลวง'
+                      : 'สรุปยอดออกจากโรงบ่อน'}
+                  </span>
+                </button>
+              )}
+
+              {session.log.length > 0 && (
+                <div className="tm-card" style={{ maxHeight: 96, overflowY: 'auto', padding: '0.45rem 0.65rem' }}>
+                  {session.log.slice(-3).map((line, i) => (
+                    <div key={i} className="tm-muted" style={{ fontSize: '0.75rem', padding: '0.12rem 0' }}>
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ==================== 4. MERCHANT HAGGLING ==================== */}
         {session.kind === 'haggle' && (() => {

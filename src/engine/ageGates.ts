@@ -212,7 +212,7 @@ export const ACTIVITY_LIMITS = {
   learn_manual: 2,
   travel_region: 1,
   duel: 1,
-  dice_hall: 2,
+  dice_hall: 3,
   charity: 1,
   caravan: 2,
   open_business: 2,
@@ -256,6 +256,9 @@ export const ACTIVITY_LIMITS = {
   gather_supplies: 1,
   win_support: 1,
   launch_rebellion: 1,
+  prison_train: 1,
+  prison_bribe: 1,
+  prison_escape: 1,
 } as const;
 
 export type ActivityLimitKey = keyof typeof ACTIVITY_LIMITS;

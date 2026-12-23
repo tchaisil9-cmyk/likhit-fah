@@ -7,6 +7,7 @@ import type {
   ExpressionMode,
   EyeStyle,
   FaceShape,
+  ForeheadStyle,
   Gender,
   HairStyle,
   MarkStyle,
@@ -39,44 +40,155 @@ export interface AppearanceEditorProps {
 type EditorTab = 'face' | 'features' | 'hair' | 'marks' | 'attire';
 
 const TABS: { id: EditorTab; label: string }[] = [
-  { id: 'face', label: 'โครงหน้า/ผิว' },
-  { id: 'features', label: 'ดวงตา/คิ้ว/ปาก' },
+  { id: 'face', label: 'หน้า/หน้าผาก' },
+  { id: 'features', label: 'ตา/คิ้ว/ปาก' },
   { id: 'hair', label: 'ทรงผม/หนวด' },
   { id: 'marks', label: 'ไฝ/รอยแผล' },
-  { id: 'attire', label: 'เครื่องประดับ/ชุด' },
+  { id: 'attire', label: 'ประดับ/ชุด' },
+];
+
+const FOREHEAD_OPTIONS: { id: ForeheadStyle; label: string }[] = [
+  { id: 'soft_rounded', label: 'โค้งมนพอดี' },
+  { id: 'parted_curtain', label: 'แสกกลางพริ้ว' },
+  { id: 'side_sweep', label: 'ปัดข้างละมุน' },
+  { id: 'full_wispy', label: 'หน้าม้าซีทรู' },
+  { id: 'noble_high', label: 'หน้าผากสง่า' },
+  { id: 'widow_peak', label: 'แหลมจอมยุทธ์' },
+];
+
+const ARCHETYPE_PRESETS: {
+  id: string;
+  label: string;
+  patch: Partial<AppearanceDNA>;
+}[] = [
+  {
+    id: 'jade_scholar',
+    label: 'บัณฑิตหยก',
+    patch: {
+      faceShape: 'gentle_jade',
+      foreheadStyle: 'parted_curtain',
+      skinTone: '#f4e4cf',
+      eyeStyle: 'calm',
+      eyeColor: '#2f6b58',
+      browStyle: 'sword',
+      mouthStyle: 'neutral',
+      hairStyle: 'half_up',
+      hairColor: '#1c1816',
+      beardStyle: 'none',
+      markStyle: 'none',
+      accessoryStyle: 'jade_pin',
+    },
+  },
+  {
+    id: 'wuxia_hero',
+    label: 'จอมยุทธ์',
+    patch: {
+      faceShape: 'diamond',
+      foreheadStyle: 'side_sweep',
+      skinTone: '#edd4b7',
+      eyeStyle: 'heroic',
+      eyeColor: '#3a271c',
+      browStyle: 'dragon_wing',
+      mouthStyle: 'smirk',
+      hairStyle: 'high_hero_tail',
+      hairColor: '#1c1816',
+      beardStyle: 'none',
+      markStyle: 'none',
+      accessoryStyle: 'silk_ribbon',
+    },
+  },
+  {
+    id: 'court_beauty',
+    label: 'คุณหนูวังหลวง',
+    patch: {
+      faceShape: 'heart',
+      foreheadStyle: 'parted_curtain',
+      skinTone: '#f9efe2',
+      eyeStyle: 'phoenix',
+      eyeColor: '#4a3122',
+      browStyle: 'willow',
+      mouthStyle: 'cherry',
+      hairStyle: 'flower_side_bun',
+      hairColor: '#1c1816',
+      beardStyle: 'none',
+      markStyle: 'tear_mole',
+      accessoryStyle: 'phoenix_hairpin',
+    },
+  },
+  {
+    id: 'sweet_maiden',
+    label: 'สาวน้อยใสๆ',
+    patch: {
+      faceShape: 'oval',
+      foreheadStyle: 'full_wispy',
+      skinTone: '#f4e4cf',
+      eyeStyle: 'starry',
+      eyeColor: '#5c3c24',
+      browStyle: 'crescent',
+      mouthStyle: 'smile',
+      hairStyle: 'bangs_sweet_bun',
+      hairColor: '#2e241f',
+      beardStyle: 'none',
+      markStyle: 'none',
+      accessoryStyle: 'flower_comb',
+    },
+  },
 ];
 
 const FACE_OPTIONS: { id: FaceShape; label: string }[] = [
   { id: 'oval', label: 'หน้ารูปไข่' },
-  { id: 'square', label: 'หน้าเหลี่ยม' },
+  { id: 'heart', label: 'รูปหัวใจ' },
+  { id: 'diamond', label: 'หน้าเพชรคม' },
+  { id: 'gentle_jade', label: 'หน้าหยกละมุน' },
   { id: 'sharp', label: 'หน้าเรียวคม' },
-  { id: 'round', label: 'หน้ากลม' },
   { id: 'noble', label: 'หน้าทรงสูง' },
+  { id: 'square', label: 'หน้าเหลี่ยม' },
+  { id: 'round', label: 'หน้ากลมอิ่ม' },
 ];
 
 const SKIN_SWATCHES: { hex: string; label: string }[] = [
+  { hex: '#f9efe2', label: 'หยกขาวบริสุทธิ์' },
   { hex: '#f4e4cf', label: 'ขาวงาช้าง' },
   { hex: '#edd4b7', label: 'ขาวนวล' },
   { hex: '#e2be98', label: 'เหลืองอบอุ่น' },
   { hex: '#d3a67b', label: 'น้ำผึ้ง' },
   { hex: '#c08e63', label: 'กรำแดด' },
+  { hex: '#a9764d', label: 'ทองแดงนักรบ' },
   { hex: '#e6dfd5', label: 'ซีดบัณฑิต' },
 ];
 
 const EYE_OPTIONS: { id: EyeStyle; label: string }[] = [
   { id: 'calm', label: 'สงบนิ่ง' },
   { id: 'phoenix', label: 'ตาหงส์' },
+  { id: 'starry', label: 'ตาประกายดาว' },
+  { id: 'fox', label: 'ตาจิ้งจอก' },
+  { id: 'heroic', label: 'ตาพยัคฆ์กล้า' },
+  { id: 'sleepy', label: 'ตาเยิ้มละมุน' },
   { id: 'sharp', label: 'คมดุจเหยี่ยว' },
   { id: 'gentle', label: 'อ่อนโยน' },
   { id: 'narrow', label: 'เรียวรี' },
   { id: 'wide', label: 'กลมโต' },
 ];
 
+const EYE_COLORS: { hex: string; label: string }[] = [
+  { hex: '#3a271c', label: 'น้ำตาลหมึก' },
+  { hex: '#8c5a22', label: 'อำพันทอง' },
+  { hex: '#2f6b58', label: 'หยกมรกต' },
+  { hex: '#2d4c73', label: 'ครามทะเล' },
+  { hex: '#8c2429', label: 'แดงทับทิม' },
+  { hex: '#583a6e', label: 'ม่วงอเมทิสต์' },
+  { hex: '#585c63', label: 'เทาเมฆา' },
+  { hex: '#1e1a18', label: 'ดำรัตติกาล' },
+];
+
 const BROW_OPTIONS: { id: BrowStyle; label: string }[] = [
   { id: 'sword', label: 'คิ้วกระบี่' },
+  { id: 'dragon_wing', label: 'คิ้วหางมังกร' },
+  { id: 'feathered', label: 'คิ้วขนเหยี่ยว' },
   { id: 'willow', label: 'คิ้วหลิว' },
-  { id: 'thick', label: 'คิ้วดก' },
+  { id: 'crescent', label: 'คิ้วจันทร์เสี้ยว' },
   { id: 'arched', label: 'คิ้วโก่ง' },
+  { id: 'thick', label: 'คิ้วดก' },
   { id: 'straight', label: 'คิ้วตรง' },
 ];
 
@@ -89,13 +201,27 @@ const NOSE_OPTIONS: { id: NoseStyle; label: string }[] = [
 
 const MOUTH_OPTIONS: { id: MouthStyle; label: string }[] = [
   { id: 'neutral', label: 'เรียบนิ่ง' },
+  { id: 'cherry', label: 'ปากกระจับชาด' },
   { id: 'smile', label: 'แย้มยิ้ม' },
-  { id: 'firm', label: 'เม้มแน่น' },
+  { id: 'warm_grin', label: 'ยิ้มอบอุ่น' },
+  { id: 'cool_parted', label: 'เผยอเย็นชา' },
   { id: 'smirk', label: 'ยิ้มมุมปาก' },
   { id: 'serene', label: 'อิ่มเอิบ' },
+  { id: 'firm', label: 'เม้มแน่น' },
 ];
 
 const HAIR_OPTIONS: { id: HairStyle; label: string }[] = [
+  { id: 'half_up', label: 'รวบครึ่งศีรษะ' },
+  { id: 'high_hero_tail', label: 'หางม้าสูงพู่ยาว' },
+  { id: 'dragon_crown_hair', label: 'มวยมงกุฎมังกร' },
+  { id: 'wavy_noble', label: 'ผมยาวลอนอ่อน' },
+  { id: 'rogue_braid', label: 'เปียข้างจอมยุทธ์' },
+  { id: 'twin_braids', label: 'เปียคู่ชนเผ่า' },
+  { id: 'flower_side_bun', label: 'มวยข้างดอกหยก' },
+  { id: 'loop_buns', label: 'ห่วงคู่ผูกโบว์' },
+  { id: 'braided_crown', label: 'มงกุฎเปียรอบหัว' },
+  { id: 'bangs_sweet_bun', label: 'หน้าม้ามวยหวาน' },
+  { id: 'low_ribbon_bun', label: 'มวยต่ำเรียบหรู' },
   { id: 'topknot', label: 'มวยเกล้าชาย' },
   { id: 'scholar_bun', label: 'มวยบัณฑิต' },
   { id: 'wild_long', label: 'ผมยาวสยาย' },
@@ -109,9 +235,12 @@ const HAIR_OPTIONS: { id: HairStyle; label: string }[] = [
 
 const HAIR_COLORS: { hex: string; label: string }[] = [
   { hex: '#1c1816', label: 'ดำขลับ' },
+  { hex: '#202636', label: 'ครามรัตติกาล' },
   { hex: '#2e241f', label: 'น้ำตาลไหม้' },
   { hex: '#46372c', label: 'เกาลัดเข้ม' },
+  { hex: '#8c6b42', label: 'ทองบรอนซ์' },
   { hex: '#5c5852', label: 'เทาดอกเลา' },
+  { hex: '#b9bec4', label: 'เงินจันทรา' },
   { hex: '#d8d2c6', label: 'ขาวหิมะ' },
   { hex: '#542623', label: 'แดงเข้ม' },
 ];
@@ -127,8 +256,11 @@ const BEARD_OPTIONS: { id: BeardStyle; label: string }[] = [
 
 const MARK_OPTIONS: { id: MarkStyle; label: string }[] = [
   { id: 'none', label: 'ไม่มี' },
+  { id: 'tear_mole', label: 'ไฝน้ำตาใต้ตา' },
   { id: 'beauty_mole', label: 'ไฝเสน่ห์' },
   { id: 'forehead_vermilion', label: 'แต้มชาดหน้าผาก' },
+  { id: 'gold_leaf_mark', label: 'ลายกลีบเหมยทอง' },
+  { id: 'demon_mark', label: 'ตราเทพมาร' },
   { id: 'cheek_scar', label: 'แผลเป็นแก้ม' },
   { id: 'brow_scar', label: 'แผลเป็นคิ้ว' },
   { id: 'eye_patch', label: 'ผ้าปิดตา' },
@@ -137,9 +269,17 @@ const MARK_OPTIONS: { id: MarkStyle; label: string }[] = [
 
 const ACCESSORY_OPTIONS: { id: AccessoryStyle; label: string }[] = [
   { id: 'none', label: 'ไม่สวม' },
-  { id: 'jade_pin', label: 'ปิ่นหยก' },
-  { id: 'gold_pin', label: 'ปิ่นทอง' },
+  { id: 'jade_pin', label: 'ปิ่นหยกเมฆ' },
+  { id: 'gold_pin', label: 'ปิ่นทองทับทิม' },
+  { id: 'phoenix_hairpin', label: 'ปิ่นหงส์ระย้ามุก' },
+  { id: 'jade_crown', label: 'มงกุฎหยกคุณชาย' },
+  { id: 'gold_dragon_crown', label: 'มงกุฎมังกรทอง' },
+  { id: 'flower_comb', label: 'หวีปิ่นดอกไม้' },
+  { id: 'sheer_veil', label: 'ผ้าคลุมโปร่งบาง' },
+  { id: 'pearl_earrings', label: 'ต่างหูมุกระย้า' },
   { id: 'silk_ribbon', label: 'ริบบิ้นไหม' },
+  { id: 'cloth_headband', label: 'ผ้าคาดนักสู้' },
+  { id: 'assassin_mask', label: 'ผ้าปิดหน้า' },
   { id: 'scholar_cap', label: 'หมวกบัณฑิต' },
   { id: 'iron_band', label: 'รัดเกล้าเหล็ก' },
   { id: 'straw_hat', label: 'หมวกฟาง' },
@@ -171,6 +311,8 @@ const PREVIEW_MOODS: { id: ExpressionMode; label: string }[] = [
   { id: 'happy', label: 'ยินดี' },
   { id: 'angry', label: 'โกรธ' },
   { id: 'sad', label: 'โศก' },
+  { id: 'injured', label: 'บาดเจ็บ' },
+  { id: 'shocked', label: 'ตกใจ' },
 ];
 
 function pickOne<T>(arr: readonly T[]): T {
@@ -360,6 +502,64 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
         </div>
       </div>
 
+      {/* One-Tap Archetype Presets */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted, #6f5d47)' }}>
+          ชุดแต่งด่วน (กดเริ่มแล้วค่อยปรับต่อได้)
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+          {ARCHETYPE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onChange({ ...value, ...preset.patch })}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 3,
+                padding: '5px 4px',
+                borderRadius: 10,
+                border: '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
+                background: 'var(--bg-surface, rgba(255, 250, 239, 0.72))',
+                cursor: 'pointer',
+                minWidth: 0,
+              }}
+            >
+              <ChinesePortrait
+                dna={{ ...value, ...preset.patch }}
+                age={Math.max(18, age)}
+                gender={gender}
+                expression={previewExpression}
+                wardrobe={wardrobe}
+                qiRealm={0}
+                disguisedAsMale={disguisedAsMale}
+                robeMode={robeMode}
+                size={46}
+                theme={theme}
+                showFrame={false}
+                showQiAura={false}
+                transparentBg
+                reducedMotion
+              />
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: 'var(--text-primary, #2b221a)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
+                }}
+              >
+                {preset.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Category Tabs */}
       <div
         role="tablist"
@@ -417,18 +617,106 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
         {tab === 'face' && (
           <>
             <div>
+              <div style={sectionLabelStyle}>หน้าผาก / หน้าม้า (เลือกแนวไรผมได้)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+                {FOREHEAD_OPTIONS.map((o) => {
+                  const active = (value.foreheadStyle ?? 'soft_rounded') === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => update('foreheadStyle', o.id)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 2,
+                        padding: '4px 3px 5px',
+                        borderRadius: 10,
+                        border: active
+                          ? '2px solid var(--accent-cinnabar, #b22b22)'
+                          : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
+                        background: active
+                          ? 'rgba(178, 43, 34, 0.08)'
+                          : 'var(--bg-surface-elevated, #fff9ec)',
+                        cursor: 'pointer',
+                        minWidth: 0,
+                      }}
+                    >
+                      <ChinesePortrait
+                        dna={{ ...value, foreheadStyle: o.id, accessoryStyle: 'none', overrideRobe: 'custom' }}
+                        age={Math.max(18, age)}
+                        gender={gender}
+                        expression="calm"
+                        wardrobe={undefined}
+                        qiRealm={0}
+                        disguisedAsMale={disguisedAsMale}
+                        robeMode="custom"
+                        size={48}
+                        theme={theme}
+                        showFrame={false}
+                        showQiAura={false}
+                        transparentBg
+                        reducedMotion
+                      />
+                      <span style={{ fontSize: '0.68rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15 }}>
+                        {o.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
               <div style={sectionLabelStyle}>โครงหน้า</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {FACE_OPTIONS.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    style={chipStyle(value.faceShape === o.id)}
-                    onClick={() => update('faceShape', o.id)}
-                  >
-                    {o.label}
-                  </button>
-                ))}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+                {FACE_OPTIONS.map((o) => {
+                  const active = value.faceShape === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => update('faceShape', o.id)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 2,
+                        padding: '3px 2px 4px',
+                        borderRadius: 10,
+                        border: active
+                          ? '2px solid var(--accent-cinnabar, #b22b22)'
+                          : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
+                        background: active
+                          ? 'rgba(178, 43, 34, 0.08)'
+                          : 'var(--bg-surface-elevated, #fff9ec)',
+                        cursor: 'pointer',
+                        minWidth: 0,
+                      }}
+                    >
+                      <ChinesePortrait
+                        dna={{ ...value, faceShape: o.id, hairStyle: 'topknot', foreheadStyle: 'noble_high', accessoryStyle: 'none', overrideRobe: 'custom' }}
+                        age={Math.max(18, age)}
+                        gender={gender}
+                        expression="calm"
+                        wardrobe={undefined}
+                        qiRealm={0}
+                        disguisedAsMale={disguisedAsMale}
+                        robeMode="custom"
+                        size={46}
+                        theme={theme}
+                        showFrame={false}
+                        showQiAura={false}
+                        transparentBg
+                        reducedMotion
+                      />
+                      <span style={{ fontSize: '0.64rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                        {o.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -481,18 +769,87 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
         {tab === 'features' && (
           <>
             <div>
-              <div style={sectionLabelStyle}>ดวงตา</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {EYE_OPTIONS.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    style={chipStyle(value.eyeStyle === o.id)}
-                    onClick={() => update('eyeStyle', o.id)}
-                  >
-                    {o.label}
-                  </button>
-                ))}
+              <div style={sectionLabelStyle}>ดวงตา ({EYE_OPTIONS.length} แบบ)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5 }}>
+                {EYE_OPTIONS.map((o) => {
+                  const active = value.eyeStyle === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => update('eyeStyle', o.id)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 2,
+                        padding: '3px 2px 4px',
+                        borderRadius: 9,
+                        border: active
+                          ? '2px solid var(--accent-cinnabar, #b22b22)'
+                          : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
+                        background: active
+                          ? 'rgba(178, 43, 34, 0.08)'
+                          : 'var(--bg-surface-elevated, #fff9ec)',
+                        cursor: 'pointer',
+                        minWidth: 0,
+                      }}
+                    >
+                      <div style={{ width: 42, height: 24, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#f5ebda' }}>
+                        <div style={{ transform: 'scale(1.65) translateY(2px)' }}>
+                          <ChinesePortrait
+                            dna={{ ...value, eyeStyle: o.id, accessoryStyle: 'none', overrideRobe: 'custom' }}
+                            age={Math.max(18, age)}
+                            gender={gender}
+                            expression="calm"
+                            wardrobe={undefined}
+                            qiRealm={0}
+                            disguisedAsMale={disguisedAsMale}
+                            robeMode="custom"
+                            size={44}
+                            theme={theme}
+                            showFrame={false}
+                            showQiAura={false}
+                            transparentBg
+                            reducedMotion
+                          />
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '0.58rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                        {o.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={sectionLabelStyle}>สีตา</div>
+              <div style={swatchRowStyle}>
+                {EYE_COLORS.map((c) => {
+                  const active = (value.eyeColor ?? '#3a271c').toLowerCase() === c.hex.toLowerCase();
+                  return (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      title={c.label}
+                      aria-label={c.label}
+                      onClick={() => update('eyeColor', c.hex)}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '50%',
+                        background: c.hex,
+                        border: active
+                          ? '2.5px solid var(--accent-cinnabar, #b22b22)'
+                          : '1.5px solid rgba(40,28,18,0.28)',
+                        boxShadow: active ? '0 0 0 2px #faf3e4 inset' : 'none',
+                        cursor: 'pointer',
+                      }}
+                    />
+                  );
+                })}
               </div>
             </div>
 
@@ -549,18 +906,54 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
         {tab === 'hair' && (
           <>
             <div>
-              <div style={sectionLabelStyle}>ทรงผม</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {HAIR_OPTIONS.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    style={chipStyle(value.hairStyle === o.id)}
-                    onClick={() => update('hairStyle', o.id)}
-                  >
-                    {o.label}
-                  </button>
-                ))}
+              <div style={sectionLabelStyle}>ทรงผม ({HAIR_OPTIONS.length} แบบ)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+                {HAIR_OPTIONS.map((o) => {
+                  const active = value.hairStyle === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => update('hairStyle', o.id)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 2,
+                        padding: '3px 2px 4px',
+                        borderRadius: 10,
+                        border: active
+                          ? '2px solid var(--accent-cinnabar, #b22b22)'
+                          : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
+                        background: active
+                          ? 'rgba(178, 43, 34, 0.08)'
+                          : 'var(--bg-surface-elevated, #fff9ec)',
+                        cursor: 'pointer',
+                        minWidth: 0,
+                      }}
+                    >
+                      <ChinesePortrait
+                        dna={{ ...value, hairStyle: o.id, accessoryStyle: 'none', overrideRobe: 'custom' }}
+                        age={Math.max(18, age)}
+                        gender={gender}
+                        expression="calm"
+                        wardrobe={undefined}
+                        qiRealm={0}
+                        disguisedAsMale={disguisedAsMale}
+                        robeMode="custom"
+                        size={46}
+                        theme={theme}
+                        showFrame={false}
+                        showQiAura={false}
+                        transparentBg
+                        reducedMotion
+                      />
+                      <span style={{ fontSize: '0.62rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                        {o.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

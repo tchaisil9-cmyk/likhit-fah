@@ -92,7 +92,25 @@ export const ClanTab: React.FC<ClanTabProps> = ({
     [livingNpcs],
   );
   const hasSpouse = livingNpcs.some((n) => n.relation === 'spouse');
-  const hasPartner = livingNpcs.some((n) => n.relation === 'spouse' || n.relation === 'concubine');
+  const npcGroups = useMemo(() => {
+    const parents = livingNpcs.filter((n) => n.relation === 'father' || n.relation === 'mother');
+    const partners = livingNpcs.filter((n) => n.relation === 'spouse' || n.relation === 'concubine');
+    const children = livingNpcs.filter((n) => n.relation === 'child');
+    const others = livingNpcs.filter(
+      (n) =>
+        n.relation !== 'father' &&
+        n.relation !== 'mother' &&
+        n.relation !== 'spouse' &&
+        n.relation !== 'concubine' &&
+        n.relation !== 'child',
+    );
+    return [
+      { key: 'parents', label: 'พ่อแม่', npcs: parents },
+      { key: 'partners', label: 'คู่ครองและอนุภรรยา', npcs: partners },
+      { key: 'children', label: 'บุตร/ทายาท', npcs: children },
+      { key: 'others', label: 'พี่น้องและคนใกล้ชิด', npcs: others },
+    ].filter((g) => g.npcs.length > 0);
+  }, [livingNpcs]);
 
   const [selectedNpcId, setSelectedNpcId] = useState<string | null>(null);
   const [willOpen, setWillOpen] = useState(false);
@@ -161,6 +179,72 @@ export const ClanTab: React.FC<ClanTabProps> = ({
     npc.relation === 'sibling';
 
   const canMend = (npc: NpcPerson) => npc.affinity < 30 || (npc.jealousy ?? 0) > 20;
+
+  const npcExpr = (npc: NpcPerson): 'calm' | 'happy' | 'angry' | 'sad' =>
+    npc.affinity < -15 ? 'angry' : npc.affinity < 0 ? 'sad' : npc.age <= 7 ? 'happy' : 'calm';
+
+  const renderNpcRow = (npc: NpcPerson) => {
+    const pct = affinityPct(npc.affinity);
+    const color = affinityColor(npc.affinity);
+    return (
+      <button
+        key={npc.id}
+        type="button"
+        className="tm-oml-npc-row"
+        onClick={() => setSelectedNpcId(npc.id)}
+      >
+        <div className="tm-npc-round-avatar">
+          <ChinesePortrait
+            dna={npc.appearance}
+            age={npc.age}
+            gender={npc.gender}
+            expression={npcExpr(npc)}
+            robeMode="custom"
+            size={48}
+            theme={theme}
+            showFrame={false}
+            transparentBg
+            reducedMotion={reducedMotion}
+          />
+        </div>
+        <div className="tm-oml-body">
+          <div className="tm-oml-title" style={{ flexWrap: 'wrap' }}>
+            <span>{npc.name}</span>
+            <span className="tm-npc-rel-chip">{RELATION_LABELS_TH[npc.relation]}</span>
+            {npc.isHeir && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>ทายาทเอก</span>}
+            {npc.isPrimarySpouse && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>คู่ครองเอก</span>}
+          </div>
+          <div className="tm-oml-sub">
+            {npc.gender === 'male' ? 'ชาย' : 'หญิง'} · อายุ {npc.age} ปี · {npc.roleTitle}
+          </div>
+          <div className="tm-npc-bar-row">
+            <span className="tm-npc-bar-label">ความสัมพันธ์</span>
+            <div className="tm-npc-bar-track">
+              <div
+                className="tm-npc-bar-fill"
+                style={{ width: `${pct}%`, background: color }}
+              />
+            </div>
+          </div>
+          {npc.jealousy !== undefined && npc.jealousy > 15 && (
+            <div className="tm-npc-bar-row" style={{ marginTop: 3 }}>
+              <span className="tm-npc-bar-label" style={{ color: '#b83227' }}>ไฟหึงหวง</span>
+              <div className="tm-npc-bar-track">
+                <div
+                  className="tm-npc-bar-fill"
+                  style={{
+                    width: `${Math.min(100, npc.jealousy)}%`,
+                    background: npc.jealousy >= 65 ? '#b83227' : '#d49a2a',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+        <ChevronRight size={18} className="tm-oml-chevron" />
+      </button>
+    );
+  };
 
   return (
     <div className="tm-stack" style={{ gap: '0.25rem' }}>
@@ -239,25 +323,6 @@ export const ClanTab: React.FC<ClanTabProps> = ({
               <ChevronRight size={18} className="tm-oml-chevron" />
             </button>
           )
-        )}
-
-        {hasPartner && (
-          <button
-            type="button"
-            className={`tm-oml-row ${remChild <= 0 ? 'is-locked' : ''}`}
-            disabled={remChild <= 0}
-            onClick={() => onAction(tryHaveChild(state))}
-          >
-            <span className="tm-oml-icon tone-jade"><Baby size={20} /></span>
-            <div className="tm-oml-body">
-              <div className="tm-oml-title">
-                <span>กำเนิดทายาทสืบสกุล</span>
-                {renderQuotaPill(state, 'have_child')}
-              </div>
-              <div className="tm-oml-sub">ถ่ายทอดพันธุกรรมและสืบชะตารุ่นถัดไป</div>
-            </div>
-            <ChevronRight size={18} className="tm-oml-chevron" />
-          </button>
         )}
 
         {hasJealousy && (
@@ -365,73 +430,17 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         </div>
       )}
 
-      {/* Clean Tappable NPC Roster (One More Life style!) */}
-      <div className="tm-oml-section-label">
-        สมาชิกวงศ์ตระกูลและคนใกล้ชิด ({livingNpcs.length})
-      </div>
-      <div className="tm-oml-list">
-        {livingNpcs.map((npc) => {
-          const pct = affinityPct(npc.affinity);
-          const color = affinityColor(npc.affinity);
-          return (
-            <button
-              key={npc.id}
-              type="button"
-              className="tm-oml-npc-row"
-              onClick={() => setSelectedNpcId(npc.id)}
-            >
-              <div className="tm-npc-round-avatar">
-                <ChinesePortrait
-                  dna={npc.appearance}
-                  age={npc.age}
-                  gender={npc.gender}
-                  expression={npc.affinity >= 35 ? 'happy' : npc.affinity < -15 ? 'angry' : 'calm'}
-                  size={48}
-                  theme={theme}
-                  showFrame={false}
-                  transparentBg
-                  reducedMotion={reducedMotion}
-                />
-              </div>
-              <div className="tm-oml-body">
-                <div className="tm-oml-title" style={{ flexWrap: 'wrap' }}>
-                  <span>{npc.name}</span>
-                  <span className="tm-npc-rel-chip">{RELATION_LABELS_TH[npc.relation]}</span>
-                  {npc.isHeir && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>ทายาทเอก</span>}
-                  {npc.isPrimarySpouse && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>คู่ครองเอก</span>}
-                </div>
-                <div className="tm-oml-sub">
-                  {npc.gender === 'male' ? 'ชาย' : 'หญิง'} · อายุ {npc.age} ปี · {npc.roleTitle}
-                </div>
-                <div className="tm-npc-bar-row">
-                  <span className="tm-npc-bar-label">ความสัมพันธ์</span>
-                  <div className="tm-npc-bar-track">
-                    <div
-                      className="tm-npc-bar-fill"
-                      style={{ width: `${pct}%`, background: color }}
-                    />
-                  </div>
-                </div>
-                {npc.jealousy !== undefined && npc.jealousy > 15 && (
-                  <div className="tm-npc-bar-row" style={{ marginTop: 3 }}>
-                    <span className="tm-npc-bar-label" style={{ color: '#b83227' }}>ไฟหึงหวง</span>
-                    <div className="tm-npc-bar-track">
-                      <div
-                        className="tm-npc-bar-fill"
-                        style={{
-                          width: `${Math.min(100, npc.jealousy)}%`,
-                          background: npc.jealousy >= 65 ? '#b83227' : '#d49a2a',
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-              <ChevronRight size={18} className="tm-oml-chevron" />
-            </button>
-          );
-        })}
-      </div>
+      {/* Grouped NPC Roster (พ่อแม่ · คู่ครองและอนุภรรยา · บุตร/ทายาท · พี่น้องและคนใกล้ชิด) */}
+      {npcGroups.map((group) => (
+        <React.Fragment key={group.key}>
+          <div className="tm-oml-section-label">
+            {group.label} ({group.npcs.length})
+          </div>
+          <div className="tm-oml-list">
+            {group.npcs.map(renderNpcRow)}
+          </div>
+        </React.Fragment>
+      ))}
 
       {/* Tappable NPC Detail & Interaction Sheet (portaled to body so it floats cleanly above bottom nav) */}
       {selectedNpc && createPortal(
@@ -453,13 +462,8 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                   dna={selectedNpc.appearance}
                   age={selectedNpc.age}
                   gender={selectedNpc.gender}
-                  expression={
-                    selectedNpc.affinity >= 35
-                      ? 'happy'
-                      : selectedNpc.affinity < -15
-                        ? 'angry'
-                        : 'calm'
-                  }
+                  expression={npcExpr(selectedNpc)}
+                  robeMode="custom"
                   size={68}
                   theme={theme}
                   showFrame={false}
@@ -690,6 +694,32 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                     </div>
                     <div className="tm-oml-sub">
                       {!canTalkAge ? 'เปิดเมื่ออายุ 4 ปี' : 'คลายปมบาดหมางและลดไฟหึงหวง'}
+                    </div>
+                  </div>
+                  <ChevronRight size={17} className="tm-oml-chevron" />
+                </button>
+              )}
+
+              {(selectedNpc.relation === 'spouse' || selectedNpc.relation === 'concubine') && (
+                <button
+                  type="button"
+                  className={`tm-oml-row ${state.character.age < 16 || remChild <= 0 ? 'is-locked' : ''}`}
+                  disabled={state.character.age < 16 || remChild <= 0}
+                  onClick={() => runNpcAction(tryHaveChild(state, Math.random, selectedNpc.id))}
+                >
+                  <span className={`tm-oml-icon ${state.character.age >= 16 ? 'tone-cinnabar' : 'tone-muted'}`}>
+                    <Baby size={19} />
+                  </span>
+                  <div className="tm-oml-body">
+                    <div className="tm-oml-title">
+                      {state.character.age < 16 && <Lock size={14} />}
+                      <span>กำเนิดทายาทสืบสกุล</span>
+                      {state.character.age >= 16 && renderQuotaPill(state, 'have_child')}
+                    </div>
+                    <div className="tm-oml-sub">
+                      {state.character.age < 16
+                        ? 'เปิดเมื่ออายุ 16 ปี'
+                        : `ให้กำเนิดบุตรร่วมกับ${selectedNpc.name} ถ่ายทอดพันธุกรรม`}
                     </div>
                   </div>
                   <ChevronRight size={17} className="tm-oml-chevron" />

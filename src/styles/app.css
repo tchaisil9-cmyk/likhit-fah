@@ -1019,13 +1019,18 @@ button:disabled {
   justify-content: center;
   padding: 0.85rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .tm-modal-panel {
   width: 100%;
   max-width: 560px;
-  max-height: 92dvh;
+  max-height: 88dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-surface-elevated);
   border: 2px solid var(--border-gold);
   border-radius: var(--radius-lg);
@@ -1050,13 +1055,20 @@ button:disabled {
   width: min(460px, 100vw);
   height: 100dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-surface-elevated);
   border-left: 2px solid var(--border-gold);
   box-shadow: var(--shadow-lg);
-  padding: 1rem;
+  padding: 1rem 1rem 1.4rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+}
+
+.tm-drawer-panel > * {
+  flex-shrink: 0;
 }
 
 /* ---------- Event Choice Cards ---------- */
@@ -1629,6 +1641,7 @@ button:disabled {
 .tm-oml-list {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
@@ -1638,6 +1651,7 @@ button:disabled {
 .tm-oml-row {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 0.78rem;
   width: 100%;
   padding: 0.72rem 0.88rem;
@@ -2517,21 +2531,32 @@ button:disabled {
   z-index: calc(var(--z-modal) + 6);
   align-items: center;
   padding: 0.85rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .tm-npc-sheet-panel {
   width: 100%;
   max-width: 440px;
-  max-height: 88dvh;
+  max-height: 84dvh;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-surface-elevated);
   border: 1.5px solid var(--border-gold);
   border-radius: 22px;
-  padding: 1.05rem;
+  padding: 1.05rem 1.05rem 1.35rem;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.32), var(--shadow-inset);
   display: flex;
   flex-direction: column;
   gap: 0.72rem;
+}
+
+.tm-npc-sheet-panel > * {
+  flex-shrink: 0;
 }
 
 .tm-npc-sheet-head {
@@ -2626,16 +2651,24 @@ img,
 .tm-dev-panel {
   width: 100%;
   max-width: 440px;
-  max-height: 88dvh;
+  max-height: 84dvh;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-surface-elevated);
   border: 2px solid #e0b85a;
   border-radius: 20px;
-  padding: 1rem;
+  padding: 1rem 1rem 1.3rem;
   box-shadow: 0 22px 56px rgba(0, 0, 0, 0.36);
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+}
+
+.tm-dev-panel > * {
+  flex-shrink: 0;
 }
 
 .tm-dev-badge-icon {
@@ -2679,16 +2712,133 @@ img,
 .tm-birth-card {
   width: 100%;
   max-width: 420px;
-  max-height: 90dvh;
+  max-height: 86dvh;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-surface-elevated);
   border: 2px solid var(--border-gold);
   border-radius: 22px;
-  padding: 1.15rem;
+  padding: 1.15rem 1.15rem 1.35rem;
   box-shadow: 0 22px 56px rgba(0, 0, 0, 0.34), var(--shadow-inset);
   display: flex;
   flex-direction: column;
   gap: 0.72rem;
+}
+
+.tm-birth-card > * {
+  flex-shrink: 0;
+}
+
+/* ---------- Round 7: Exam Stepper, Rank Table, Disclosure & Duel Confirm ---------- */
+.tm-exam-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.38rem;
+  margin-bottom: 0.65rem;
+}
+
+.tm-exam-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  padding: 0.44rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.tm-exam-step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-primary);
+  font-size: 0.74rem;
+}
+
+.tm-exam-step-sub {
+  font-size: 0.66rem;
+  line-height: 1.25;
+}
+
+.tm-exam-step.is-passed {
+  border-color: rgba(31, 122, 88, 0.35);
+  background: rgba(31, 122, 88, 0.1);
+  color: var(--accent-jade);
+}
+
+.tm-exam-step.is-passed .tm-exam-step-head {
+  color: var(--accent-jade);
+}
+
+.tm-exam-step.is-next {
+  border-color: var(--border-gold);
+  background: rgba(212, 154, 42, 0.12);
+}
+
+.tm-disclosure-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tm-rank-table-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.tm-rank-table-row.is-current {
+  border-color: rgba(31, 122, 88, 0.45);
+  background: rgba(31, 122, 88, 0.08);
+}
+
+.tm-rank-salary {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--accent-jade);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tm-rebel-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.tm-duel-confirm-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.tm-duel-confirm-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.5rem 0.62rem;
+  border-radius: 12px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
 }
 
 .tm-birth-head {
@@ -3031,4 +3181,417 @@ img,
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-muted);
+}
+
+/* ---------- Round 8: Wealth Art Cards, Bag, Market Board, Gambling, Prison, Travel ---------- */
+.tm-wealth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  overflow: hidden;
+  padding: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.tm-wealth-card-body {
+  padding: 0.65rem 0.8rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.tm-wealth-art {
+  width: 100%;
+  height: 118px;
+  object-fit: cover;
+  display: block;
+  background: var(--bg-surface-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tm-wealth-art-fallback {
+  width: 100%;
+  height: 118px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--bg-surface-muted), var(--bg-surface));
+  color: var(--accent-gold);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tm-market-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.52rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 0.82rem;
+}
+
+.tm-market-row.is-current {
+  border-color: var(--border-gold);
+  background: var(--accent-gold-soft);
+}
+
+.tm-bag-filters {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
+.tm-bag-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.72rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+
+.tm-bag-item.is-pawned {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.tm-bag-item.is-displayed {
+  border-color: var(--border-gold);
+  background: var(--accent-gold-soft);
+}
+
+.tm-bag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  margin-top: 0.38rem;
+}
+
+/* Gambling: Fan-Tan & Pai Gow & Qi Cheat */
+.tm-gamble-bowl-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 112px;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-gold);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+}
+
+.tm-gamble-beads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 220px;
+}
+
+.tm-gamble-bead {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #f5efe0, #9a8d75);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.tm-paigow-hand {
+  display: flex;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0;
+}
+
+.tm-paigow-tile {
+  width: 58px;
+  height: 92px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #faf5e8 0%, #eadfc6 100%);
+  border: 2px solid #4a3522;
+  color: #1f1710;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+}
+
+.tm-gamble-cheat-box {
+  border: 1.5px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  padding: 0.65rem 0.78rem;
+  font-size: 0.8rem;
+}
+
+/* Imperial Prison Panel */
+.tm-prison-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--danger-border);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-md);
+}
+
+.tm-prison-banner {
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #2a1816 0%, #1a1514 100%);
+  color: #f6e7d4;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(217, 74, 63, 0.55);
+}
+
+/* Travel Transition Overlay (~0.8s) */
+.tm-travel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 30);
+  background: rgba(16, 13, 10, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  pointer-events: auto;
+}
+
+.tm-travel-card {
+  width: min(360px, 100%);
+  background: var(--bg-surface-elevated);
+  border: 2px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.2rem;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.tm-travel-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--border-gold);
+}
+
+.tm-travel-hanzi {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--accent-cinnabar);
+  line-height: 1.1;
+}
+
+.tm-travel-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.96rem;
+  color: var(--text-primary);
+}
+
+/* Keep Dev FAB clear of header + ticker */
+.tm-dev-fab {
+  top: 126px;
+}
+
+@media (min-width: 1024px) {
+  .tm-dev-fab {
+    top: auto;
+  }
+}
+
+/* ---------- Gambling-UI Contract Classes (Sic Bo / Fan-Tan / Pai Gow / Prison) ---------- */
+.tm-dice-bowl-stage,
+.tm-fantan-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 118px;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-gold);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+  gap: 0.5rem;
+}
+
+.tm-dice-bowl-lid,
+.tm-fantan-bowl {
+  width: 112px;
+  height: 54px;
+  border-radius: 56px 56px 12px 12px;
+  background: linear-gradient(180deg, #7c5636 0%, #4b311d 100%);
+  border: 2px solid var(--border-gold);
+  box-shadow: var(--shadow-md);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tm-fantan-bowl.is-lifted {
+  transform: translateY(-26px) rotate(-10deg);
+}
+
+.tm-pip-die {
+  width: 56px;
+  height: 56px;
+  border-radius: 11px;
+  background: #fbf4e4;
+  border: 2px solid #4a3522;
+  color: #231911;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+}
+
+.tm-fantan-beads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: 220px;
+}
+
+.tm-fantan-bead {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #f5efe0, #9a8d75);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.tm-fantan-bead.is-rem {
+  background: radial-gradient(circle at 30% 30%, #f5d376, #b57e1d);
+  box-shadow: 0 0 8px rgba(217, 177, 95, 0.75);
+}
+
+.tm-paigow-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-gold);
+  background: var(--bg-surface-muted);
+}
+
+.tm-domino-tile {
+  width: 58px;
+  height: 92px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #faf5e8 0%, #e7dac0 100%);
+  border: 2px solid #4a3522;
+  color: #1f1710;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+}
+
+.tm-domino-tile.is-dealer {
+  background: linear-gradient(180deg, #efe4d2 0%, #d8c6a8 100%);
+}
+
+.tm-domino-tile.is-revealed {
+  border-color: var(--accent-cinnabar);
+}
+
+.tm-cheat-panel {
+  border: 1.5px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tm-cheat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-gold);
+  background: var(--bg-surface-elevated);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.tm-cheat-btn.is-armed {
+  background: var(--accent-cinnabar);
+  border-color: var(--accent-cinnabar-deep);
+  color: #fff6ec;
+}
+
+.tm-suspicion-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+}
+
+.tm-suspicion-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9a13b 0%, #c93b2e 100%);
+  transition: width 0.28s ease;
+}
+
+.tm-prison-bars {
+  height: 8px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, #3a2d28 0 6px, transparent 6px 14px);
+}
+
+.tm-prison-hero {
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #2a1816 0%, #1a1514 100%);
+  color: #f6e7d4;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(217, 74, 63, 0.55);
+}
+
+.tm-prison-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.tm-prison-warn-box {
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  padding: 0.5rem 0.68rem;
+  font-size: 0.78rem;
 }

@@ -37,9 +37,10 @@ import { ActivitiesTab } from '../tabs/ActivitiesTab';
 import { CourtTab } from '../tabs/CourtTab';
 import { JianghuTab } from '../tabs/JianghuTab';
 import { ClanTab } from '../tabs/ClanTab';
-import { WealthTab } from '../tabs/WealthTab';
+import { WealthTab, type WealthSubView } from '../tabs/WealthTab';
 import { QuestsModal } from '../modals/QuestsModal';
 import { CharacterDetailModal } from '../modals/CharacterDetailModal';
+import { PrisonPanel } from '../modals/PrisonPanel';
 import { ERA_MOOD_META, QI_REALM_MAP, REGIONS, SEASON_META } from '../../data';
 import {
   checkAgeGate,
@@ -48,6 +49,7 @@ import {
   getActivityRemaining,
   getKarmaLabel,
   getLifeStageThaiLabel,
+  isImprisoned,
   resolveExpression,
   resolveWardrobe,
   travelRegion,
@@ -112,7 +114,14 @@ export const GameShell: React.FC<GameShellProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [desktopRightTab, setDesktopRightTab] = useState<'court' | 'jianghu' | 'clan' | 'wealth'>('court');
+  const [wealthSubView, setWealthSubView] = useState<WealthSubView>('hub');
   const [statsExpanded, setStatsExpanded] = useState(false);
+
+  const handleOpenCaravan = () => {
+    setWealthSubView('caravan');
+    setActiveTab('wealth');
+    setDesktopRightTab('wealth');
+  };
   const [questsOpen, setQuestsOpen] = useState(false);
   const [travelSheetOpen, setTravelSheetOpen] = useState(false);
   const [charDetailOpen, setCharDetailOpen] = useState(false);
@@ -127,6 +136,7 @@ export const GameShell: React.FC<GameShellProps> = ({
   const expression = resolveExpression(state.stats, hasSevereCondition);
   const undoCount = state.undoHistory?.length ?? (state.undoSnapshot ? 1 : 0);
   const canUndo = undoCount > 0;
+  const imprisoned = isImprisoned(state);
   const stageLabel = getLifeStageThaiLabel(state.character.age);
 
   const tickerItems = React.useMemo(() => {
@@ -207,7 +217,14 @@ export const GameShell: React.FC<GameShellProps> = ({
       case 'clan':
         return <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />;
       case 'wealth':
-        return <WealthTab state={state} onAction={onAction} />;
+        return (
+          <WealthTab
+            state={state}
+            onAction={onAction}
+            initialSubView={wealthSubView}
+            onSubViewChange={setWealthSubView}
+          />
+        );
     }
   };
 
@@ -326,50 +343,67 @@ export const GameShell: React.FC<GameShellProps> = ({
 
       {/* Main Mobile Content */}
       <main
-        key={activeTab}
-        className={`tm-mobile-main ${activeTab === 'life' ? 'has-floating-cta' : ''} ${reducedMotion ? '' : 'anim-tab-stage'}`}
+        key={imprisoned ? 'prison' : activeTab}
+        className={`tm-mobile-main ${!imprisoned && activeTab === 'life' ? 'has-floating-cta' : ''} ${reducedMotion ? '' : 'anim-tab-stage'}`}
       >
-        {activeTab === 'life' && (
-          <LifeTab
-            state={state}
-            warnings={warnings}
-            wardrobe={wardrobe.preset}
-            expression={expression}
+        {imprisoned && state.phase === 'playing' ? (
+          <PrisonPanel
+            gameState={state}
             theme={theme}
             reducedMotion={reducedMotion}
             onAction={onAction}
-            onOpenTab={setActiveTab}
           />
-        )}
-        {activeTab === 'work' && (
-          <WorkTab
-            state={state}
-            reducedMotion={reducedMotion}
-            onAction={onAction}
-            onOpenTab={setActiveTab}
-          />
-        )}
-        {activeTab === 'wealth' && (
-          <WealthTab state={state} onAction={onAction} />
-        )}
-        {activeTab === 'relations' && (
-          <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />
-        )}
-        {activeTab === 'activities' && (
-          <ActivitiesTab
-            state={state}
-            reducedMotion={reducedMotion}
-            onAction={onAction}
-            onOpenTravel={() => setTravelSheetOpen(true)}
-            onOpenCustomize={() => onOpenDrawer('appearance')}
-            onToggleRoutine={onToggleRoutine}
-          />
+        ) : (
+          <>
+            {activeTab === 'life' && (
+              <LifeTab
+                state={state}
+                warnings={warnings}
+                wardrobe={wardrobe.preset}
+                expression={expression}
+                theme={theme}
+                reducedMotion={reducedMotion}
+                onAction={onAction}
+                onOpenTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'work' && (
+              <WorkTab
+                state={state}
+                reducedMotion={reducedMotion}
+                onAction={onAction}
+                onOpenTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'wealth' && (
+              <WealthTab
+                state={state}
+                onAction={onAction}
+                initialSubView={wealthSubView}
+                onSubViewChange={setWealthSubView}
+              />
+            )}
+            {activeTab === 'relations' && (
+              <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />
+            )}
+            {activeTab === 'activities' && (
+              <ActivitiesTab
+                state={state}
+                reducedMotion={reducedMotion}
+                onAction={onAction}
+                onOpenTravel={() => setTravelSheetOpen(true)}
+                onOpenCustomize={() => onOpenDrawer('appearance')}
+                onToggleRoutine={onToggleRoutine}
+                onOpenCaravan={handleOpenCaravan}
+              />
+            )}
+          </>
         )}
       </main>
 
       {/* Floating Bottom Dock: (Life tab CTA row) + Collapsible Mini Stat Bar above Bottom Nav */}
       <div className="tm-mobile-bottom-dock">
-        {activeTab === 'life' && (
+        {!imprisoned && activeTab === 'life' && (
           <div className="tm-life-age-floating">
             <div className="tm-life-age-row" style={{ marginTop: 0 }}>
               <button
@@ -711,12 +745,24 @@ export const GameShell: React.FC<GameShellProps> = ({
             </div>
           </div>
 
-          <ActivitiesTab
-            state={state}
-            onAction={onAction}
-            onOpenTravel={() => setTravelSheetOpen(true)}
-            onOpenCustomize={() => onOpenDrawer('appearance')}
-          />
+          {imprisoned && state.phase === 'playing' ? (
+            <PrisonPanel
+              gameState={state}
+              theme={theme}
+              reducedMotion={reducedMotion}
+              onAction={onAction}
+            />
+          ) : (
+            <ActivitiesTab
+              state={state}
+              reducedMotion={reducedMotion}
+              onAction={onAction}
+              onOpenTravel={() => setTravelSheetOpen(true)}
+              onOpenCustomize={() => onOpenDrawer('appearance')}
+              onToggleRoutine={onToggleRoutine}
+              onOpenCaravan={handleOpenCaravan}
+            />
+          )}
 
           <div className="tm-card-elevated">
             <div className="tm-section-header">
@@ -732,20 +778,28 @@ export const GameShell: React.FC<GameShellProps> = ({
 
         {/* RIGHT COLUMN */}
         <aside className="tm-desk-col tm-desk-right">
-          <div className="tm-desk-tabs">
-            {DESKTOP_RIGHT_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`tm-desk-tab-btn ${desktopRightTab === t.id ? 'active' : ''}`}
-                onClick={() => setDesktopRightTab(t.id)}
-              >
-                {t.icon}
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </div>
-          {renderDesktopRightPanel()}
+          {imprisoned && state.phase === 'playing' ? (
+            <div className="tm-card tm-muted" style={{ textAlign: 'center', fontSize: '0.84rem' }}>
+              ขณะถูกคุมขังในคุกหลวง ไม่อาจดำเนินกิจการหรือราชการภายนอกได้
+            </div>
+          ) : (
+            <>
+              <div className="tm-desk-tabs">
+                {DESKTOP_RIGHT_TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`tm-desk-tab-btn ${desktopRightTab === t.id ? 'active' : ''}`}
+                    onClick={() => setDesktopRightTab(t.id)}
+                  >
+                    {t.icon}
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+              {renderDesktopRightPanel()}
+            </>
+          )}
         </aside>
       </div>
     </div>

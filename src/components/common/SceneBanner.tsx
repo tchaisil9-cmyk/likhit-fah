@@ -108,7 +108,7 @@ export const SceneBanner: React.FC<SceneBannerProps> = ({
           wardrobe={wardrobe}
           qiRealm={qiRealm}
           disguisedAsMale={state.court.disguisedAsMale}
-          size={98}
+          size={108}
           theme={theme}
           showFrame={false}
           showQiAura={qiRealm >= 3}

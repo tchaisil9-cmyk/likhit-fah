@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   BookOpen,
   Flame,
   Shield,
   Sparkles,
   Swords,
+  X,
 } from 'lucide-react';
 import { StatBar } from '../common';
 import {
@@ -30,7 +33,7 @@ import {
   startDuelChallenge,
   type ActionResult,
 } from '../../engine';
-import type { GameState } from '../../types/game';
+import type { DuelOpponentTemplate, GameState } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
 
 export interface JianghuTabProps {
@@ -75,6 +78,16 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
   const remManual = getActivityRemaining(state, 'learn_manual');
   const remDuel = getActivityRemaining(state, 'duel');
   const remGrudge = getActivityRemaining(state, 'pay_grudge');
+  const [pendingOpponent, setPendingOpponent] = useState<DuelOpponentTemplate | null>(null);
+
+  useEffect(() => {
+    if (!pendingOpponent) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingOpponent(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingOpponent]);
 
   return (
     <div className="tm-stack" style={{ gap: '0.75rem' }}>
@@ -323,7 +336,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
               type="button"
               className="tm-action-card"
               disabled={remDuel <= 0}
-              onClick={() => onAction(startDuelChallenge(state, opp.id))}
+              onClick={() => setPendingOpponent(opp)}
             >
               <span className="tm-action-card-title">{opp.name}</span>
               <span className="tm-action-card-meta">
@@ -369,6 +382,104 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Confirm Duel Dialog (prevent accidental taps!) */}
+      {pendingOpponent && createPortal(
+        <div
+          className="tm-modal-backdrop tm-npc-sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="duel-confirm-title"
+          onClick={() => setPendingOpponent(null)}
+        >
+          <div
+            className={`tm-npc-sheet-panel ${reducedMotion ? '' : 'anim-sheet-up'}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="tm-row-between">
+              <div className="tm-row" style={{ gap: '0.45rem' }}>
+                <span className="tm-oml-icon tone-cinnabar" style={{ width: 38, height: 38 }}>
+                  <Swords size={19} />
+                </span>
+                <div>
+                  <h2 id="duel-confirm-title" style={{ margin: 0, fontSize: '1.05rem' }}>
+                    ยืนยันท้าประลองยุทธ์?
+                  </h2>
+                  <div className="tm-muted" style={{ fontSize: '0.75rem' }}>
+                    {pendingOpponent.name} · {pendingOpponent.title}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="tm-icon-btn"
+                onClick={() => setPendingOpponent(null)}
+                aria-label="ปิด"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="tm-duel-confirm-stats">
+              <div className="tm-duel-confirm-cell">
+                <span className="tm-muted">วรยุทธ์คู่ต่อสู้</span>
+                <strong>{pendingOpponent.martial} (เจ้า: {stats.martial})</strong>
+              </div>
+              <div className="tm-duel-confirm-cell">
+                <span className="tm-muted">ขอบเขตลมปราณ</span>
+                <strong>{QI_REALM_MAP[pendingOpponent.qiRealm]?.name ?? 'สามัญ'}</strong>
+              </div>
+              <div className="tm-duel-confirm-cell">
+                <span className="tm-muted">พลังชีวิต (HP)</span>
+                <strong>{pendingOpponent.maxHp}</strong>
+              </div>
+              <div className="tm-duel-confirm-cell">
+                <span className="tm-muted">รางวัลเมื่อชนะ</span>
+                <strong style={{ color: 'var(--accent-jade)' }}>
+                  {formatCurrency(pendingOpponent.rewardSilver, { compact: true })} · +{pendingOpponent.rewardFame} ชื่อเสียง
+                </strong>
+              </div>
+            </div>
+
+            {pendingOpponent.martial > stats.martial + 12 && (
+              <div className="tm-warning-banner">
+                <div className="tm-warning-title">
+                  <AlertTriangle size={14} />
+                  <span>คู่ต่อสู้แข็งแกร่งกว่าเจ้ามาก!</span>
+                </div>
+                <div className="tm-warning-remedy">
+                  ควรฝึกวรยุทธ์หรือทะลวงขั้นปราณเพิ่มก่อน หากพ่ายแพ้อาจบาดเจ็บและเสียโควตาประลองปีนี้
+                </div>
+              </div>
+            )}
+
+            <div className="tm-row" style={{ gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="tm-btn"
+                style={{ flex: 1 }}
+                onClick={() => setPendingOpponent(null)}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                className="tm-btn tm-btn-danger"
+                style={{ flex: 1.4 }}
+                onClick={() => {
+                  const oppId = pendingOpponent.id;
+                  setPendingOpponent(null);
+                  onAction(startDuelChallenge(state, oppId));
+                }}
+              >
+                <Swords size={15} />
+                <span>ยืนยันท้าประลอง</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 };

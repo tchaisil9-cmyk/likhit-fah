@@ -455,6 +455,16 @@ function applySingleEffect(
   if (eff.imprisonYears) {
     underworld.inPrisonYears += eff.imprisonYears;
     character.yearsImprisoned += eff.imprisonYears;
+    const prevRem = next.prison?.yearsRemaining ?? 0;
+    const prevTotal = next.prison?.totalSentence ?? 0;
+    next.prison = {
+      yearsRemaining: prevRem + eff.imprisonYears,
+      totalSentence: prevTotal + eff.imprisonYears,
+      reason: next.prison?.reason ?? eventTitle,
+      escapeAttempts: next.prison?.escapeAttempts ?? 0,
+      bribeCost: next.prison?.bribeCost ?? Math.max(4000, (prevRem + eff.imprisonYears) * 3500),
+      arrestedYear: next.prison?.arrestedYear ?? dynasty.yearNumber,
+    };
   }
   if (eff.dynastyStability) dynasty.stability = clamp(dynasty.stability + eff.dynastyStability, 0, 100);
   if (eff.clanPrestige) clanPrestige = clamp(clanPrestige + eff.clanPrestige, 0, 100);

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AmbientParticles, SealBadge } from './components/common';
+import { TravelTransitionOverlay } from './components/common/TravelTransitionOverlay';
 import { TitleScreen } from './components/screens/TitleScreen';
 import { CreateScreen, type CreateCharacterPayload } from './components/screens/CreateScreen';
 import { GameShell } from './components/screens/GameShell';
@@ -32,7 +33,9 @@ import {
   finishDiceMinigame,
   finishDuelMinigame,
   finishExamMinigame,
+  finishFanTanMinigame,
   finishHaggleMinigame,
+  finishPaiGowMinigame,
   practiceMartial,
   spendTimeWithAllFamily,
   studyBooks,
@@ -101,6 +104,7 @@ export const App: React.FC = () => {
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
   const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
+  const [travelAnim, setTravelAnim] = useState<{ from: GameState['character']['regionId']; to: GameState['character']['regionId'] } | null>(null);
   const [devMode, setDevMode] = useState<boolean>(() => {
     try {
       const qs = new URLSearchParams(window.location.search);
@@ -440,6 +444,9 @@ export const App: React.FC = () => {
         playSound(result.tone === 'bad' || result.tone === 'danger' ? 'alert' : 'brush');
         const prev = gameState;
         commitState(result.state);
+        if (prev && prev.character.regionId !== result.state.character.regionId) {
+          setTravelAnim({ from: prev.character.regionId, to: result.state.character.regionId });
+        }
         // Pop animated One More Life-style outcome modal (skip when entering minigame or death summary)
         if (
           prev &&
@@ -527,6 +534,10 @@ export const App: React.FC = () => {
         res = finishDuelMinigame(gameState, finalSession);
       } else if (finalSession.kind === 'dice') {
         res = finishDiceMinigame(gameState, finalSession);
+      } else if (finalSession.kind === 'fantan') {
+        res = finishFanTanMinigame(gameState, finalSession);
+      } else if (finalSession.kind === 'paigow') {
+        res = finishPaiGowMinigame(gameState, finalSession);
       } else if (finalSession.kind === 'haggle') {
         res = finishHaggleMinigame(gameState, finalSession);
       } else {
@@ -922,6 +933,16 @@ export const App: React.FC = () => {
             }
             pushToast('ปิดโหมดนักพัฒนาแล้ว', 'neutral');
           }}
+        />
+      )}
+
+      {/* Travel Transition Overlay (~0.8s) */}
+      {travelAnim && (
+        <TravelTransitionOverlay
+          fromRegion={travelAnim.from}
+          toRegion={travelAnim.to}
+          reducedMotion={settings.reducedMotion}
+          onDone={() => setTravelAnim(null)}
         />
       )}
 

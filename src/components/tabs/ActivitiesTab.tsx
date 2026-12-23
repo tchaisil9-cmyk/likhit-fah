@@ -50,6 +50,8 @@ import {
   renameCharacter,
   startDiceHall,
   startDuelChallenge,
+  startFantanHall,
+  startPaiGowHall,
   studyBooks,
   treatCondition,
   visitOpera,
@@ -68,6 +70,7 @@ export interface ActivitiesTabProps {
   onOpenTravel: () => void;
   onOpenCustomize: () => void;
   onToggleRoutine?: (habitId: string) => void;
+  onOpenCaravan?: () => void;
 }
 
 const ROUTINE_OPTIONS: Array<{
@@ -103,8 +106,12 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
   onOpenTravel,
   onOpenCustomize,
   onToggleRoutine,
+  onOpenCaravan,
 }) => {
-  const [pathSubView, setPathSubView] = useState<'hub' | 'court' | 'jianghu'>('hub');
+  const [pathSubView, setPathSubView] = useState<
+    'hub' | 'exam' | 'politics' | 'palace' | 'jianghu' | 'underworld' | 'gambling'
+  >('hub');
+  const [gambleBet, setGambleBet] = useState<number>(1000);
   const [routineOpen, setRoutineOpen] = useState(false);
   const [templeOpen, setTempleOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -172,26 +179,43 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
   const firstCondition = state.character.conditions[0];
   const firstDef = firstCondition ? ILLNESSES[firstCondition.id] : null;
 
-  if (pathSubView === 'court') {
+  if (pathSubView !== 'hub' && pathSubView !== 'gambling') {
+    const subViewTitles: Record<Exclude<typeof pathSubView, 'hub' | 'gambling'>, string> = {
+      exam: 'สอบเคอจวี่และไต่เต้าขุนนาง',
+      politics: 'การเมืองราชสำนัก & ขั้วอำนาจ',
+      palace: 'วังหลังและเส้นทางปลอมตัว',
+      jianghu: 'สำนักยุทธภพ & เคล็ดวิชา',
+      underworld: 'สายนอกคอก & ก่อกบฏชิงแผ่นดิน',
+    };
     return (
       <div className="tm-stack anim-tab-stage" style={{ gap: '0.55rem' }}>
-        <button
-          type="button"
-          className="tm-btn tm-btn-sm"
-          style={{ width: 'fit-content' }}
-          onClick={() => setPathSubView('hub')}
-        >
-          <ArrowLeft size={15} />
-          <span>กลับหน้ากิจกรรม</span>
-        </button>
-        <CourtTab state={state} onAction={onAction} />
+        <div className="tm-row" style={{ gap: '0.55rem', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="tm-btn tm-btn-sm"
+            style={{ width: 'fit-content', flexShrink: 0 }}
+            onClick={() => setPathSubView('hub')}
+          >
+            <ArrowLeft size={15} />
+            <span>กลับหน้ากิจกรรม</span>
+          </button>
+        </div>
+        <h2 className="tm-oml-heading" style={{ marginTop: 0 }}>
+          {subViewTitles[pathSubView]}
+        </h2>
+        {pathSubView === 'jianghu' ? (
+          <JianghuTab state={state} reducedMotion={reducedMotion} onAction={onAction} />
+        ) : (
+          <CourtTab state={state} sectionFilter={pathSubView} onAction={onAction} />
+        )}
       </div>
     );
   }
 
-  if (pathSubView === 'jianghu') {
+  if (pathSubView === 'gambling') {
+    const canGamble = gDice.unlocked && remDice > 0 && state.silver >= gambleBet;
     return (
-      <div className="tm-stack anim-tab-stage" style={{ gap: '0.55rem' }}>
+      <div className="tm-stack anim-tab-stage" style={{ gap: '0.65rem' }}>
         <button
           type="button"
           className="tm-btn tm-btn-sm"
@@ -201,7 +225,91 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           <ArrowLeft size={15} />
           <span>กลับหน้ากิจกรรม</span>
         </button>
-        <JianghuTab state={state} reducedMotion={reducedMotion} onAction={onAction} />
+
+        <div className="tm-card tm-card-gold tm-stack" style={{ gap: '0.55rem' }}>
+          <div className="tm-row-between">
+            <h2 className="tm-section-title" style={{ margin: 0 }}>
+              <Dices size={18} />
+              <span>โรงบ่อนใต้ดิน (3 เกมพนันโบราณ)</span>
+            </h2>
+            {gDice.unlocked && renderQuotaBadge(state, 'dice_hall')}
+          </div>
+
+          <div className="tm-muted" style={{ fontSize: '0.8rem' }}>
+            เลือกยอดเดิมพันแล้วเข้าโต๊ะเกมที่ต้องการ (เล่นด้วยตนเองทุกตา)
+          </div>
+
+          <select
+            className="tm-select"
+            value={gambleBet}
+            onChange={(e) => setGambleBet(Number(e.target.value))}
+            aria-label="เลือกยอดเดิมพันโรงบ่อน"
+          >
+            <option value={500}>ตาละ 500 อีแปะ</option>
+            <option value={1000}>ตาละ 1 ตำลึงเงิน</option>
+            <option value={2000}>ตาละ 2 ตำลึงเงิน</option>
+            <option value={5000}>ตาละ 5 ตำลึงเงิน</option>
+            <option value={10000}>ตาละ 1 ตำลึงทอง</option>
+          </select>
+
+          <div className="tm-gamble-cheat-box">
+            <strong>คำเตือนเรื่อง「แผ่ปราณโกง」</strong>
+            <div style={{ marginTop: 2 }}>
+              ในทั้ง 3 เกมสามารถแอบใช้ลมปราณโกงได้ แต่ยิ่งใช้บ่อยความน่าสงสัยยิ่งสูง — หากถูกจับได้
+              ผู้มีวรยุทธ์สูงอาจต้านนักเลงบ่อนได้ <strong>แต่ทหารหลวงยังจับเข้าคุกหลวงได้!</strong>
+            </div>
+          </div>
+
+          <div className="tm-stack" style={{ gap: '0.45rem' }}>
+            <button
+              type="button"
+              className="tm-action-card"
+              style={{ width: '100%' }}
+              disabled={!canGamble}
+              onClick={() => onAction(startDiceHall(state, gambleBet))}
+            >
+              <span className="tm-action-card-title">
+                <Dices size={15} />
+                ไฮโลเต๋าโบราณ (Sic Bo)
+              </span>
+              <span className="tm-action-card-meta">
+                ทายสูง/ต่ำ/คู่/คี่/ตอง จากเต๋า 3 ลูก · จับผิดเจ้ามือขี้โกงได้
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="tm-action-card"
+              style={{ width: '100%' }}
+              disabled={!canGamble}
+              onClick={() => onAction(startFantanHall(state, gambleBet))}
+            >
+              <span className="tm-action-card-title">
+                <Coins size={15} />
+                ทายถ้วยซ่อนเม็ด (Fan-Tan)
+              </span>
+              <span className="tm-action-card-meta">
+                เปิดถ้วยนับเม็ดเหลือเศษ 1/2/3/4 หรือคู่/คี่ · จ่ายสูงสุด 3 เท่า
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="tm-action-card"
+              style={{ width: '100%' }}
+              disabled={!canGamble}
+              onClick={() => onAction(startPaiGowHall(state, gambleBet))}
+            >
+              <span className="tm-action-card-title">
+                <Sparkles size={15} />
+                ไพ่แต้มจีนโบราณ (Pai Gow)
+              </span>
+              <span className="tm-action-card-meta">
+                เทียบแต้มป้ายกระดูก 2 ใบกับเจ้ามือ (มีโบนัสไพ่คู่!)
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -419,8 +527,8 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
       <div className="tm-oml-list">
         <button
           type="button"
-          className={`tm-oml-row ${!gTavern.unlocked || remTavern < 1 || state.silver < 800 ? 'is-locked' : ''}`}
-          disabled={!gTavern.unlocked || remTavern < 1 || state.silver < 800}
+          className={`tm-oml-row ${!gTavern.unlocked || remTavern < 1 || state.silver < 400 ? 'is-locked' : ''}`}
+          disabled={!gTavern.unlocked || remTavern < 1 || state.silver < 400}
           onClick={() => onAction(visitTavern(state))}
         >
           <span className={`tm-oml-icon ${gTavern.unlocked ? 'tone-gold' : 'tone-muted'}`}>
@@ -433,7 +541,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gTavern.unlocked && renderQuotaBadge(state, 'tavern_visit')}
             </div>
             <div className="tm-oml-sub">
-              {!gTavern.unlocked ? gTavern.reason : '800 อีแปะ · คลายเครียด ฟังข่าวลือยุทธภพ'}
+              {!gTavern.unlocked ? gTavern.reason : '400–800 อีแปะ (สุ่มจ่ายไม่เกิน 800) · คลายเครียด ฟังข่าวลือ'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -441,8 +549,8 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
 
         <button
           type="button"
-          className={`tm-oml-row ${!gOpera.unlocked || remOpera < 1 || state.silver < 600 ? 'is-locked' : ''}`}
-          disabled={!gOpera.unlocked || remOpera < 1 || state.silver < 600}
+          className={`tm-oml-row ${!gOpera.unlocked || remOpera < 1 || state.silver < 300 ? 'is-locked' : ''}`}
+          disabled={!gOpera.unlocked || remOpera < 1 || state.silver < 300}
           onClick={() => onAction(visitOpera(state))}
         >
           <span className={`tm-oml-icon ${gOpera.unlocked ? 'tone-cinnabar' : 'tone-muted'}`}>
@@ -455,7 +563,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gOpera.unlocked && renderQuotaBadge(state, 'opera_visit')}
             </div>
             <div className="tm-oml-sub">
-              {!gOpera.unlocked ? gOpera.reason : '600 อีแปะ · เสริมขวัญใจและรูปโฉมสง่า'}
+              {!gOpera.unlocked ? gOpera.reason : '300–600 อีแปะ (สุ่มจ่ายไม่เกิน 600) · เสริมขวัญใจและรูปโฉม'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -487,7 +595,10 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           type="button"
           className={`tm-oml-row ${!gTravel.unlocked ? 'is-locked' : ''}`}
           disabled={!gTravel.unlocked}
-          onClick={onOpenTravel}
+          onClick={() => {
+            if (onOpenCaravan) onOpenCaravan();
+            else onOpenTravel();
+          }}
         >
           <span className={`tm-oml-icon ${gTravel.unlocked ? 'tone-gold' : 'tone-muted'}`}>
             <Coins size={20} />
@@ -498,7 +609,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               <span>ส่งคาราวานสินค้าข้ามเมือง</span>
             </div>
             <div className="tm-oml-sub">
-              {!gTravel.unlocked ? gTravel.reason : 'ดูราคาสินค้าและไปหน้าทรัพย์สินเพื่อค้าขาย'}
+              {!gTravel.unlocked ? gTravel.reason : 'เปิดกระดานราคา 6 เมืองและส่งคาราวานค้าขาย'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -662,9 +773,9 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
       <div className="tm-oml-list">
         <button
           type="button"
-          className={`tm-oml-row ${!gDice.unlocked || remDice < 1 ? 'is-locked' : ''}`}
-          disabled={!gDice.unlocked || remDice < 1}
-          onClick={() => onAction(startDiceHall(state, 1000))}
+          className={`tm-oml-row ${!gDice.unlocked ? 'is-locked' : ''}`}
+          disabled={!gDice.unlocked}
+          onClick={() => setPathSubView('gambling')}
         >
           <span className={`tm-oml-icon ${gDice.unlocked ? 'tone-gold' : 'tone-muted'}`}>
             <Dices size={20} />
@@ -672,11 +783,11 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           <div className="tm-oml-body">
             <div className="tm-oml-title">
               {!gDice.unlocked && <Lock size={14} />}
-              <span>โรงบ่อนทอยเต๋า (มินิเกม)</span>
+              <span>โรงบ่อนใต้ดิน (3 เกม · โกงด้วยปราณได้)</span>
               {gDice.unlocked && renderQuotaBadge(state, 'dice_hall')}
             </div>
             <div className="tm-oml-sub">
-              {!gDice.unlocked ? gDice.reason : 'เดิมพัน 1 ตำลึงเงิน · จับผิดเจ้ามือขี้โกงได้'}
+              {!gDice.unlocked ? gDice.reason : 'ไฮโลเต๋า · ทายถ้วยซ่อนเม็ด · ไพ่แต้มจีน (ระวังคุกหลวง!)'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -712,7 +823,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           type="button"
           className={`tm-oml-row ${!gExam.unlocked ? 'is-locked' : ''}`}
           disabled={!gExam.unlocked}
-          onClick={() => setPathSubView('court')}
+          onClick={() => setPathSubView('exam')}
         >
           <span className={`tm-oml-icon ${gExam.unlocked ? 'tone-gold' : 'tone-muted'}`}>
             <ScrollText size={20} />
@@ -726,7 +837,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               )}
             </div>
             <div className="tm-oml-sub">
-              {!gExam.unlocked ? gExam.reason : 'สอบถงเซิง → จิ้นซื่อ → จอหงวน · พิจารณาคดีและขั้วอำนาจ'}
+              {!gExam.unlocked ? gExam.reason : 'สอบระดับอำเภอ → มณฑล → หน้าพระพักตร์ ชิงตำแหน่งจอหงวน'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -736,7 +847,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           type="button"
           className={`tm-oml-row ${!gCourt.unlocked ? 'is-locked' : ''}`}
           disabled={!gCourt.unlocked}
-          onClick={() => setPathSubView('court')}
+          onClick={() => setPathSubView('politics')}
         >
           <span className={`tm-oml-icon ${gCourt.unlocked ? 'tone-cinnabar' : 'tone-muted'}`}>
             <Crown size={20} />
@@ -761,7 +872,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
             type="button"
             className={`tm-oml-row ${!gPalace.unlocked ? 'is-locked' : ''}`}
             disabled={!gPalace.unlocked}
-            onClick={() => setPathSubView('court')}
+            onClick={() => setPathSubView('palace')}
           >
             <span className={`tm-oml-icon ${gPalace.unlocked ? 'tone-cinnabar' : 'tone-muted'}`}>
               <Sparkles size={20} />
@@ -809,7 +920,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           type="button"
           className={`tm-oml-row ${!gUnderworld.unlocked ? 'is-locked' : ''}`}
           disabled={!gUnderworld.unlocked}
-          onClick={() => setPathSubView('court')}
+          onClick={() => setPathSubView('underworld')}
         >
           <span className={`tm-oml-icon ${gUnderworld.unlocked ? 'tone-cinnabar' : 'tone-muted'}`}>
             <Flame size={20} />

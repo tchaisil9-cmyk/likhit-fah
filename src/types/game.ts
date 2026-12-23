@@ -131,11 +131,52 @@ export interface CoreStats {
 
 export type StatKey = keyof CoreStats;
 
-export type FaceShape = 'oval' | 'square' | 'sharp' | 'round' | 'noble';
-export type EyeStyle = 'calm' | 'phoenix' | 'sharp' | 'gentle' | 'narrow' | 'wide';
-export type BrowStyle = 'sword' | 'willow' | 'thick' | 'arched' | 'straight';
+export type FaceShape =
+  | 'oval'
+  | 'square'
+  | 'sharp'
+  | 'round'
+  | 'noble'
+  | 'heart'
+  | 'diamond'
+  | 'gentle_jade';
+export type ForeheadStyle =
+  | 'soft_rounded'
+  | 'parted_curtain'
+  | 'side_sweep'
+  | 'full_wispy'
+  | 'noble_high'
+  | 'widow_peak';
+export type EyeStyle =
+  | 'calm'
+  | 'phoenix'
+  | 'sharp'
+  | 'gentle'
+  | 'narrow'
+  | 'wide'
+  | 'starry'
+  | 'fox'
+  | 'heroic'
+  | 'sleepy';
+export type BrowStyle =
+  | 'sword'
+  | 'willow'
+  | 'thick'
+  | 'arched'
+  | 'straight'
+  | 'dragon_wing'
+  | 'crescent'
+  | 'feathered';
 export type NoseStyle = 'straight' | 'delicate' | 'aquiline' | 'button';
-export type MouthStyle = 'neutral' | 'smile' | 'firm' | 'smirk' | 'serene';
+export type MouthStyle =
+  | 'neutral'
+  | 'smile'
+  | 'firm'
+  | 'smirk'
+  | 'serene'
+  | 'cherry'
+  | 'cool_parted'
+  | 'warm_grin';
 export type HairStyle =
   | 'topknot'
   | 'scholar_bun'
@@ -145,7 +186,18 @@ export type HairStyle =
   | 'twin_buns'
   | 'court_updo'
   | 'shaved_monk'
-  | 'ponytail';
+  | 'ponytail'
+  | 'half_up'
+  | 'high_hero_tail'
+  | 'rogue_braid'
+  | 'twin_braids'
+  | 'low_ribbon_bun'
+  | 'flower_side_bun'
+  | 'loop_buns'
+  | 'braided_crown'
+  | 'bangs_sweet_bun'
+  | 'dragon_crown_hair'
+  | 'wavy_noble';
 export type BeardStyle =
   | 'none'
   | 'stubble'
@@ -156,7 +208,10 @@ export type BeardStyle =
 export type MarkStyle =
   | 'none'
   | 'beauty_mole'
+  | 'tear_mole'
   | 'forehead_vermilion'
+  | 'gold_leaf_mark'
+  | 'demon_mark'
   | 'cheek_scar'
   | 'brow_scar'
   | 'eye_patch'
@@ -165,6 +220,14 @@ export type AccessoryStyle =
   | 'none'
   | 'jade_pin'
   | 'gold_pin'
+  | 'phoenix_hairpin'
+  | 'jade_crown'
+  | 'gold_dragon_crown'
+  | 'flower_comb'
+  | 'sheer_veil'
+  | 'cloth_headband'
+  | 'assassin_mask'
+  | 'pearl_earrings'
   | 'silk_ribbon'
   | 'straw_hat'
   | 'scholar_cap'
@@ -173,8 +236,10 @@ export type AccessoryStyle =
 
 export interface AppearanceDNA {
   faceShape: FaceShape;
+  foreheadStyle?: ForeheadStyle;
   skinTone: string;
   eyeStyle: EyeStyle;
+  eyeColor?: string;
   browStyle: BrowStyle;
   noseStyle: NoseStyle;
   mouthStyle: MouthStyle;
@@ -553,6 +618,18 @@ export interface Heirloom {
   bonuses: Partial<CoreStats>;
   value: Currency;
   generationAcquired: number;
+  pawned?: boolean;
+  pawnDebt?: Currency;
+  displayed?: boolean;
+}
+
+export interface PrisonState {
+  yearsRemaining: number;
+  totalSentence: number;
+  reason: string;
+  escapeAttempts: number;
+  bribeCost: Currency;
+  arrestedYear: number;
 }
 
 export type AchievementCategory = 'court' | 'jianghu' | 'commerce' | 'clan' | 'underworld' | 'legacy';
@@ -841,6 +918,58 @@ export interface DiceMinigameState {
   maxRounds: number;
   netProfit: Currency;
   accuseResult: string | null;
+  qiCheatActive?: boolean;
+  qiCheatUsedCount?: number;
+  playerSuspicion?: number; // 0-100
+  caughtCheating?: boolean;
+  fendedOffThugs?: boolean;
+  arrestedBySoldiers?: boolean;
+  finished: boolean;
+  feedbackText: string;
+  log: string[];
+}
+
+export type FanTanBetType = 'rem1' | 'rem2' | 'rem3' | 'rem4' | 'odd' | 'even';
+
+export interface FanTanMinigameState {
+  kind: 'fantan';
+  title: string;
+  betAmount: Currency;
+  selectedBet: FanTanBetType;
+  beadCount: number | null;
+  remainder: 1 | 2 | 3 | 4 | null;
+  roundsPlayed: number;
+  maxRounds: number;
+  netProfit: Currency;
+  qiCheatActive: boolean;
+  qiCheatUsedCount: number;
+  playerSuspicion: number; // 0-100
+  caughtCheating: boolean;
+  fendedOffThugs: boolean;
+  arrestedBySoldiers: boolean;
+  finished: boolean;
+  feedbackText: string;
+  log: string[];
+}
+
+export interface PaiGowMinigameState {
+  kind: 'paigow';
+  title: string;
+  betAmount: Currency;
+  playerTiles: [number, number] | null;
+  dealerTiles: [number, number] | null;
+  playerScore: number | null;
+  dealerScore: number | null;
+  lastOutcome: 'win' | 'lose' | 'push' | null;
+  roundsPlayed: number;
+  maxRounds: number;
+  netProfit: Currency;
+  qiCheatActive: boolean;
+  qiCheatUsedCount: number;
+  playerSuspicion: number; // 0-100
+  caughtCheating: boolean;
+  fendedOffThugs: boolean;
+  arrestedBySoldiers: boolean;
   finished: boolean;
   feedbackText: string;
   log: string[];
@@ -955,6 +1084,8 @@ export type MinigameSession =
   | ExamMinigameState
   | DuelMinigameState
   | DiceMinigameState
+  | FanTanMinigameState
+  | PaiGowMinigameState
   | HaggleMinigameState
   | PetitionMinigameState
   | MeridianMinigameState
@@ -1068,6 +1199,8 @@ export interface GameState {
   workXp?: number;
   /** Derived career mastery level (1..4). */
   workLevel?: number;
+  /** Active Imperial Prison sentence if imprisoned. */
+  prison?: PrisonState | null;
   ap: number;
   maxAp: number;
   /** Per-activity yearly usage counters (reset every year). Replaces shared AP pool in UI. */

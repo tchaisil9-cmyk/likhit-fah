@@ -208,7 +208,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -273,7 +273,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -378,7 +378,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -426,4 +426,71 @@
 
 .reduced-motion .ambient-particles-layer {
   display: none !important;
+}
+
+/* ---------- Round 8: Travel Transition, Fan-Tan Bowl, Pai Gow Tile ---------- */
+@keyframes travelOverlayFade {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes travelCardSlide {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  22% { opacity: 1; transform: translateY(0) scale(1); }
+  82% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.98); }
+}
+
+@keyframes bowlLiftReveal {
+  0% { transform: translateY(0) rotate(0deg); }
+  45% { transform: translateY(-28px) rotate(-12deg); }
+  75% { transform: translateY(-24px) rotate(-8deg); }
+  100% { transform: translateY(-26px) rotate(-10deg); }
+}
+
+@keyframes tileFlipIn {
+  0% { opacity: 0; transform: rotateY(90deg) scale(0.92); }
+  100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+
+@keyframes qiCheatPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(71, 163, 134, 0.35); }
+  50% { box-shadow: 0 0 18px 4px rgba(217, 74, 63, 0.32); }
+}
+
+.anim-travel-fade {
+  animation: travelOverlayFade 0.82s ease-in-out both;
+}
+
+.anim-travel-slide {
+  animation: travelCardSlide 0.82s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-bowl-lift {
+  animation: bowlLiftReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-tile-flip {
+  animation: tileFlipIn 0.38s ease-out both;
+}
+
+.anim-qi-cheat {
+  animation: qiCheatPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes bowlShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-6px) rotate(-5deg); }
+  45% { transform: translateX(6px) rotate(5deg); }
+  70% { transform: translateX(-4px) rotate(-3deg); }
+}
+
+.anim-bowl-shake {
+  animation: bowlShake 0.42s ease-in-out both;
+}
+
+.anim-qi-glow {
+  animation: qiCheatPulse 1.8s ease-in-out infinite;
 }

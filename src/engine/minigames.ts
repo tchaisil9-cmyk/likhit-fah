@@ -7,9 +7,12 @@ import type {
   DuelMove,
   ExamMinigameState,
   ExamQuestion,
+  FanTanBetType,
+  FanTanMinigameState,
   GameState,
   GoodsId,
   HaggleMinigameState,
+  PaiGowMinigameState,
   QiRealm,
   RegionId,
 } from '../types/game';
@@ -375,9 +378,60 @@ export function startDiceMinigame(params: {
     maxRounds: params.maxRounds ?? 5,
     netProfit: 0,
     accuseResult: null,
+    qiCheatActive: false,
+    qiCheatUsedCount: 0,
+    playerSuspicion: 0,
+    caughtCheating: false,
+    fendedOffThugs: false,
+    arrestedBySoldiers: false,
     finished: false,
     feedbackText: 'เลือกข้างเดิมพันแล้วเขย่าถ้วยเต๋าด้วยตนเอง!',
     log: ['เจ้ามือยิ้มเย็น พลางวางถ้วยกระเบื้องลงบนโต๊ะไม้สัก'],
+  };
+}
+
+function resolveQiCheatDetection(
+  playerSuspicion: number,
+  playerMartial: number,
+  qiRealm: QiRealm,
+  rng: RngFn,
+): {
+  caught: boolean;
+  fendedOffThugs: boolean;
+  arrestedBySoldiers: boolean;
+  narrative: string;
+} {
+  const catchChance =
+    playerSuspicion >= 35 ? clamp((playerSuspicion - 20) / 100, 0.18, 0.85) : 0;
+  if (rng() >= catchChance) {
+    return { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+  }
+  const fendedOffThugs = playerMartial >= 55 || qiRealm >= 3;
+  const arrestChance = clamp(0.35 + playerSuspicion * 0.0022, 0.35, 0.56);
+  const arrestedBySoldiers = rng() < arrestChance;
+  const thugMsg = fendedOffThugs
+    ? 'วรยุทธ์ล้ำลึกซัดนักเลงประจำบ่อนกระเด็นไป!'
+    : 'ถูกนักเลงประจำบ่อนรุมขวางทางไว้!';
+  const soldierMsg = arrestedBySoldiers
+    ? 'ทว่าทหารหลวงบุกเข้ามาทัน ถูกจับกุมส่งเข้าคุกหลวง!'
+    : 'โชคดีที่ปลีกตัวหลบหนีทหารลาดตระเวนมาได้อย่างหวุดหวิด!';
+  return {
+    caught: true,
+    fendedOffThugs,
+    arrestedBySoldiers,
+    narrative: `ความลับแตก! ถูกจับได้ว่าแผ่ปราณโกงพนัน — ${thugMsg} ${soldierMsg}`,
+  };
+}
+
+export function toggleDiceQiCheat(state: DiceMinigameState): DiceMinigameState {
+  if (state.finished) return state;
+  const next = !state.qiCheatActive;
+  return {
+    ...state,
+    qiCheatActive: next,
+    feedbackText: next
+      ? 'เตรียมแผ่ปราณบังคับลูกเต๋าในตานี้! (เพิ่มความสงสัยและเสี่ยงถูกทหารจับเข้าคุกหลวง)'
+      : 'ระงับลมปราณ กลับสู่การทอยตามดวงปกติ',
   };
 }
 
@@ -413,6 +467,8 @@ function evaluateDiceBet(bet: DiceBetType, dice: [number, number, number]): { wo
 export function rollDiceRound(
   state: DiceMinigameState,
   rng: RngFn = Math.random,
+  playerMartial = 0,
+  qiRealm: QiRealm = 0,
 ): DiceMinigameState {
   if (state.finished) return state;
 
@@ -425,7 +481,22 @@ export function rollDiceRound(
   const cheatChance = state.betAmount >= 5000 ? 0.34 : 0.22;
   let dealerCheated = false;
 
-  if (baseOutcome.won && rng() < cheatChance) {
+  const usedQiCheat = Boolean(state.qiCheatActive);
+  let qiCheatUsedCount = state.qiCheatUsedCount ?? 0;
+  let playerSuspicion = state.playerSuspicion ?? 0;
+
+  if (usedQiCheat) {
+    qiCheatUsedCount += 1;
+    playerSuspicion = clamp(playerSuspicion + rangeInt(28, 38, rng), 0, 100);
+    // Force roll to favor player's selected bet with high chance (~85%)
+    if (!baseOutcome.won && rng() < 0.85) {
+      if (state.selectedBet === 'big') dice = [4, 5, 6];
+      else if (state.selectedBet === 'small') dice = [1, 2, 3];
+      else if (state.selectedBet === 'odd') dice = [2, 3, 4];
+      else if (state.selectedBet === 'even') dice = [2, 3, 5];
+      else dice = [4, 4, 4];
+    }
+  } else if (baseOutcome.won && rng() < cheatChance) {
     // Dealer uses magnet/sleeve trick to flip a winning roll into a losing one
     dealerCheated = true;
     const sum = d1 + d2 + d3;
@@ -456,15 +527,20 @@ export function rollDiceRound(
     even: 'คู่',
   };
 
-  const suspiciousClue = dealerCheated
-    ? state.canDetectCheat
-      ? ' — สายตาเจ้าสังเกตเห็นปลายนิ้วเจ้ามือกระตุกใต้โต๊ะผิดปกติ!'
-      : ' — เสียงลูกเต๋าหยุดกะทันหันพิกล'
-    : '';
+  const suspiciousClue = usedQiCheat
+    ? ' — ไอปราณบางๆ พลิกลูกเต๋าใต้ถ้วยอย่างแนบเนียน'
+    : dealerCheated
+      ? state.canDetectCheat
+        ? ' — สายตาเจ้าสังเกตเห็นปลายนิ้วเจ้ามือกระตุกใต้โต๊ะผิดปกติ!'
+        : ' — เสียงลูกเต๋าหยุดกะทันหันพิกล'
+      : '';
 
   const nextRounds = state.roundsPlayed + 1;
   const nextProfit = state.netProfit + delta;
-  const finished = nextRounds >= state.maxRounds;
+  const detect = usedQiCheat
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+  const finished = nextRounds >= state.maxRounds || detect.caught;
   const msg = `ตาที่ ${nextRounds}: ออก [${dice.join('-')}] รวม ${sum} แต้ม (แทง${betLabel[state.selectedBet]}) ${
     finalOutcome.won ? `ชนะ +${formatCurrency(delta, { compact: true })}` : `แพ้ ${formatCurrency(delta, { compact: true })}`
   }${suspiciousClue}`;
@@ -475,13 +551,23 @@ export function rollDiceRound(
     dealerCheated,
     dealerSuspicion: clamp(state.dealerSuspicion + (dealerCheated ? 28 : 4), 0, 100),
     roundsPlayed: nextRounds,
-    netProfit: nextProfit,
+    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
     accuseResult: null,
+    qiCheatActive: false,
+    qiCheatUsedCount,
+    playerSuspicion,
+    caughtCheating: detect.caught,
+    fendedOffThugs: detect.fendedOffThugs,
+    arrestedBySoldiers: detect.arrestedBySoldiers,
     finished,
-    feedbackText: finished
-      ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
-      : msg,
-    log: [...state.log.slice(-8), msg],
+    feedbackText: detect.caught
+      ? detect.narrative
+      : finished
+        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+        : msg,
+    log: detect.caught
+      ? [...state.log.slice(-7), msg, detect.narrative]
+      : [...state.log.slice(-8), msg],
   };
 }
 
@@ -537,6 +623,289 @@ export function cashOutDiceSession(state: DiceMinigameState): DiceMinigameState 
     ...state,
     finished: true,
     feedbackText: `เจ้าลุกจากโต๊ะเต๋าพร้อมผลสุทธิ ${formatCurrency(state.netProfit, { compact: true, signed: true })}`,
+  };
+}
+
+// ==================== 3B. FAN-TAN (ทายถ้วยซ่อนเม็ด) ====================
+
+const FANTAN_LABELS: Record<FanTanBetType, string> = {
+  rem1: 'เศษ 1',
+  rem2: 'เศษ 2',
+  rem3: 'เศษ 3',
+  rem4: 'เศษ 4',
+  odd: 'คี่',
+  even: 'คู่',
+};
+
+export function startFanTanMinigame(params: {
+  betAmount: Currency;
+  maxRounds?: number;
+  title?: string;
+}): FanTanMinigameState {
+  const safeBet = Math.max(500, Math.round(params.betAmount));
+  return {
+    kind: 'fantan',
+    title: params.title ?? 'ทายถ้วยซ่อนเม็ด (ฟานถาน)',
+    betAmount: safeBet,
+    selectedBet: 'odd',
+    beadCount: null,
+    remainder: null,
+    roundsPlayed: 0,
+    maxRounds: params.maxRounds ?? 5,
+    netProfit: 0,
+    qiCheatActive: false,
+    qiCheatUsedCount: 0,
+    playerSuspicion: 0,
+    caughtCheating: false,
+    fendedOffThugs: false,
+    arrestedBySoldiers: false,
+    finished: false,
+    feedbackText: 'เจ้ามือคว่ำถ้วยกระเบื้องครอบเม็ดหยก เลือกแทงเศษ 1–4 หรือคู่/คี่',
+    log: ['เจ้ามือหยิบไม้ไผ่เขี่ยเม็ดหยกเข้าใต้ถ้วยกระเบื้องอย่างชำนาญ'],
+  };
+}
+
+export function setFanTanBet(
+  state: FanTanMinigameState,
+  selectedBet: FanTanBetType,
+  betAmount?: Currency,
+): FanTanMinigameState {
+  if (state.finished) return state;
+  return {
+    ...state,
+    selectedBet,
+    betAmount: betAmount !== undefined ? Math.max(500, Math.round(betAmount)) : state.betAmount,
+  };
+}
+
+export function toggleFanTanQiCheat(state: FanTanMinigameState): FanTanMinigameState {
+  if (state.finished) return state;
+  const next = !state.qiCheatActive;
+  return {
+    ...state,
+    qiCheatActive: next,
+    feedbackText: next
+      ? 'เตรียมแผ่ปราณสัมผัสจำนวนเม็ดหยกใต้ถ้วย! (เพิ่มความสงสัยและเสี่ยงถูกทหารจับเข้าคุกหลวง)'
+      : 'ระงับลมปราณ กลับสู่การทายตามปกติ',
+  };
+}
+
+export function playFanTanRound(
+  state: FanTanMinigameState,
+  rng: RngFn = Math.random,
+  playerMartial = 0,
+  qiRealm: QiRealm = 0,
+): FanTanMinigameState {
+  if (state.finished) return state;
+  let beads = rangeInt(12, 36, rng);
+  const toRem = (n: number): 1 | 2 | 3 | 4 => ((n % 4) === 0 ? 4 : (n % 4) as 1 | 2 | 3 | 4);
+  const evalWin = (bet: FanTanBetType, rem: 1 | 2 | 3 | 4): { won: boolean; mult: number } => {
+    if (bet === 'odd') return { won: rem === 1 || rem === 3, mult: 1 };
+    if (bet === 'even') return { won: rem === 2 || rem === 4, mult: 1 };
+    const want = Number(bet.slice(3));
+    return { won: rem === want, mult: 3 };
+  };
+
+  const usedQiCheat = state.qiCheatActive;
+  let qiCheatUsedCount = state.qiCheatUsedCount;
+  let playerSuspicion = state.playerSuspicion;
+
+  if (usedQiCheat) {
+    qiCheatUsedCount += 1;
+    playerSuspicion = clamp(playerSuspicion + rangeInt(26, 36, rng), 0, 100);
+    const currentOutcome = evalWin(state.selectedBet, toRem(beads));
+    if (!currentOutcome.won && rng() < 0.85) {
+      if (state.selectedBet === 'odd') beads = beads % 2 === 1 ? beads : beads + 1;
+      else if (state.selectedBet === 'even') beads = beads % 2 === 0 ? beads : beads + 1;
+      else {
+        const want = Number(state.selectedBet.slice(3));
+        beads = 16 + want;
+      }
+    }
+  }
+
+  const remainder = toRem(beads);
+  const outcome = evalWin(state.selectedBet, remainder);
+  const delta = outcome.won ? Math.round(state.betAmount * outcome.mult) : -state.betAmount;
+  const detect = usedQiCheat
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+
+  const nextRounds = state.roundsPlayed + 1;
+  const nextProfit = state.netProfit + delta;
+  const finished = nextRounds >= state.maxRounds || detect.caught;
+  const msg = `ตาที่ ${nextRounds}: เปิดถ้วยพบ ${beads} เม็ด (เศษ ${remainder}) แทง${FANTAN_LABELS[state.selectedBet]} ${
+    outcome.won ? `ชนะ +${formatCurrency(delta, { compact: true })}` : `แพ้ ${formatCurrency(delta, { compact: true })}`
+  }${usedQiCheat ? ' — แผ่ปราณหยั่งรู้ใต้ถ้วย!' : ''}`;
+
+  return {
+    ...state,
+    beadCount: beads,
+    remainder,
+    roundsPlayed: nextRounds,
+    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
+    qiCheatActive: false,
+    qiCheatUsedCount,
+    playerSuspicion,
+    caughtCheating: detect.caught,
+    fendedOffThugs: detect.fendedOffThugs,
+    arrestedBySoldiers: detect.arrestedBySoldiers,
+    finished,
+    feedbackText: detect.caught
+      ? detect.narrative
+      : finished
+        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+        : msg,
+    log: detect.caught
+      ? [...state.log.slice(-7), msg, detect.narrative]
+      : [...state.log.slice(-8), msg],
+  };
+}
+
+export function cashOutFanTanSession(state: FanTanMinigameState): FanTanMinigameState {
+  if (state.roundsPlayed < 1) return state;
+  return {
+    ...state,
+    finished: true,
+    feedbackText: `เจ้าลุกจากโต๊ะฟานถานพร้อมผลสุทธิ ${formatCurrency(state.netProfit, { compact: true, signed: true })}`,
+  };
+}
+
+// ==================== 3C. PAI GOW (ไพ่แต้มจีนโบราณ) ====================
+
+export function startPaiGowMinigame(params: {
+  betAmount: Currency;
+  maxRounds?: number;
+  title?: string;
+}): PaiGowMinigameState {
+  const safeBet = Math.max(500, Math.round(params.betAmount));
+  return {
+    kind: 'paigow',
+    title: params.title ?? 'ไพ่แต้มจีนโบราณ (ไพ่เก้า)',
+    betAmount: safeBet,
+    playerTiles: null,
+    dealerTiles: null,
+    playerScore: null,
+    dealerScore: null,
+    lastOutcome: null,
+    roundsPlayed: 0,
+    maxRounds: params.maxRounds ?? 5,
+    netProfit: 0,
+    qiCheatActive: false,
+    qiCheatUsedCount: 0,
+    playerSuspicion: 0,
+    caughtCheating: false,
+    fendedOffThugs: false,
+    arrestedBySoldiers: false,
+    finished: false,
+    feedbackText: 'เปิดไพ่กระดูกหยก 2 ใบเทียบแต้มกับเจ้ามือ (คู่เสมอชนะไพ่เดี่ยว!)',
+    log: ['เจ้ามือสับไพ่กระดูกโบราณเสียงดังก้องทั่ววง'],
+  };
+}
+
+export function setPaiGowBet(state: PaiGowMinigameState, betAmount: Currency): PaiGowMinigameState {
+  if (state.finished) return state;
+  return {
+    ...state,
+    betAmount: Math.max(500, Math.round(betAmount)),
+  };
+}
+
+export function togglePaiGowQiCheat(state: PaiGowMinigameState): PaiGowMinigameState {
+  if (state.finished) return state;
+  const next = !state.qiCheatActive;
+  return {
+    ...state,
+    qiCheatActive: next,
+    feedbackText: next
+      ? 'เตรียมใช้ลมปราณสลับไพ่ในแขนเสื้อ! (เพิ่มความสงสัยและเสี่ยงถูกทหารจับเข้าคุกหลวง)'
+      : 'ระงับลมปราณ กลับสู่การเปิดไพ่ตามดวงปกติ',
+  };
+}
+
+export function playPaiGowRound(
+  state: PaiGowMinigameState,
+  rng: RngFn = Math.random,
+  playerMartial = 0,
+  qiRealm: QiRealm = 0,
+): PaiGowMinigameState {
+  if (state.finished) return state;
+  let playerTiles: [number, number] = [rangeInt(1, 6, rng), rangeInt(1, 6, rng)];
+  let dealerTiles: [number, number] = [rangeInt(1, 6, rng), rangeInt(1, 6, rng)];
+
+  const scoreTiles = (t: [number, number]) => ({
+    mod: (t[0] + t[1]) % 10,
+    isPair: t[0] === t[1],
+  });
+
+  const usedQiCheat = state.qiCheatActive;
+  let qiCheatUsedCount = state.qiCheatUsedCount;
+  let playerSuspicion = state.playerSuspicion;
+
+  if (usedQiCheat) {
+    qiCheatUsedCount += 1;
+    playerSuspicion = clamp(playerSuspicion + rangeInt(27, 37, rng), 0, 100);
+    if (rng() < 0.85) {
+      playerTiles = [4, 5]; // 9 points!
+      if (dealerTiles[0] === dealerTiles[1]) dealerTiles = [2, 3];
+    }
+  }
+
+  const pEval = scoreTiles(playerTiles);
+  const dEval = scoreTiles(dealerTiles);
+  let lastOutcome: 'win' | 'lose' | 'push' = 'push';
+  if (pEval.isPair && !dEval.isPair) lastOutcome = 'win';
+  else if (!pEval.isPair && dEval.isPair) lastOutcome = 'lose';
+  else if (pEval.isPair && dEval.isPair) {
+    lastOutcome = playerTiles[0] > dealerTiles[0] ? 'win' : playerTiles[0] < dealerTiles[0] ? 'lose' : 'push';
+  } else {
+    lastOutcome = pEval.mod > dEval.mod ? 'win' : pEval.mod < dEval.mod ? 'lose' : 'push';
+  }
+
+  const delta = lastOutcome === 'win' ? state.betAmount : lastOutcome === 'lose' ? -state.betAmount : 0;
+  const detect = usedQiCheat
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+
+  const nextRounds = state.roundsPlayed + 1;
+  const nextProfit = state.netProfit + delta;
+  const finished = nextRounds >= state.maxRounds || detect.caught;
+  const label = lastOutcome === 'win' ? `ชนะ +${formatCurrency(delta, { compact: true })}` : lastOutcome === 'lose' ? `แพ้ ${formatCurrency(delta, { compact: true })}` : 'เสมอ';
+  const msg = `ตาที่ ${nextRounds}: เจ้า [${playerTiles.join('+')}=${pEval.isPair ? 'คู่!' : `${pEval.mod} แต้ม`}] vs เจ้ามือ [${dealerTiles.join('+')}=${dEval.isPair ? 'คู่!' : `${dEval.mod} แต้ม`}] → ${label}${usedQiCheat ? ' — สลับไพ่ด้วยลมปราณ!' : ''}`;
+
+  return {
+    ...state,
+    playerTiles,
+    dealerTiles,
+    playerScore: pEval.mod,
+    dealerScore: dEval.mod,
+    lastOutcome,
+    roundsPlayed: nextRounds,
+    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
+    qiCheatActive: false,
+    qiCheatUsedCount,
+    playerSuspicion,
+    caughtCheating: detect.caught,
+    fendedOffThugs: detect.fendedOffThugs,
+    arrestedBySoldiers: detect.arrestedBySoldiers,
+    finished,
+    feedbackText: detect.caught
+      ? detect.narrative
+      : finished
+        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+        : msg,
+    log: detect.caught
+      ? [...state.log.slice(-7), msg, detect.narrative]
+      : [...state.log.slice(-8), msg],
+  };
+}
+
+export function cashOutPaiGowSession(state: PaiGowMinigameState): PaiGowMinigameState {
+  if (state.roundsPlayed < 1) return state;
+  return {
+    ...state,
+    finished: true,
+    feedbackText: `เจ้าลุกจากโต๊ะไพ่แต้มพร้อมผลสุทธิ ${formatCurrency(state.netProfit, { compact: true, signed: true })}`,
   };
 }
 

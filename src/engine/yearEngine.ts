@@ -201,8 +201,29 @@ export function advanceYear(
     marketRumors = [...marketRumors, ...generateMarketRumors(nextYear, rng, 2)];
   }
 
-  // Prison countdown
-  if (underworld.inPrisonYears > 0) {
+  // Prison countdown (supports structured PrisonState and legacy underworld.inPrisonYears)
+  let prison = state.prison ? { ...state.prison } : null;
+  if (prison && prison.yearsRemaining > 0) {
+    prison.yearsRemaining -= 1;
+    underworld.inPrisonYears = prison.yearsRemaining;
+    stats = clampStats({ ...stats, health: stats.health - 4, mind: stats.mind - 6 });
+    if (prison.yearsRemaining <= 0) {
+      prison = null;
+      underworld.inPrisonYears = 0;
+      logs = appendLog(
+        logs,
+        {
+          year: nextYear,
+          age: nextAge,
+          kind: 'underworld',
+          title: 'พ้นโทษจากคุกหลวง',
+          text: 'ประตูเหล็กเปิดออกอีกครั้ง เจ้าก้าวออกจากคุกหลวงสู่แสงตะวันอย่างเป็นอิสระ',
+          tone: 'good',
+        },
+        rng,
+      );
+    }
+  } else if (underworld.inPrisonYears > 0) {
     underworld.inPrisonYears -= 1;
     stats = clampStats({ ...stats, health: stats.health - 4, mind: stats.mind - 6 });
     if (underworld.inPrisonYears === 0) {
@@ -579,6 +600,7 @@ export function advanceYear(
     properties,
     marketRumors,
     underworld,
+    prison,
     npcs,
     logs,
     activeEvent: null,

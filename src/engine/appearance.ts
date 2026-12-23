@@ -8,6 +8,7 @@ import type {
   ExpressionMode,
   EyeStyle,
   FaceShape,
+  ForeheadStyle,
   GameState,
   Gender,
   HairStyle,
@@ -56,11 +57,67 @@ export const TRIM_COLORS = [
   '#5a7d6f', // หยกเขียว
 ] as const;
 
-const FACE_SHAPES: FaceShape[] = ['oval', 'square', 'sharp', 'round', 'noble'];
-const EYE_STYLES: EyeStyle[] = ['calm', 'phoenix', 'sharp', 'gentle', 'narrow', 'wide'];
-const BROW_STYLES: BrowStyle[] = ['sword', 'willow', 'thick', 'arched', 'straight'];
+const FOREHEAD_STYLES_DEFAULT: ForeheadStyle[] = [
+  'soft_rounded',
+  'parted_curtain',
+  'side_sweep',
+  'full_wispy',
+  'soft_rounded',
+  'parted_curtain',
+];
+
+const FACE_SHAPES: FaceShape[] = [
+  'oval',
+  'square',
+  'sharp',
+  'round',
+  'noble',
+  'heart',
+  'diamond',
+  'gentle_jade',
+];
+const EYE_STYLES: EyeStyle[] = [
+  'calm',
+  'phoenix',
+  'sharp',
+  'gentle',
+  'narrow',
+  'wide',
+  'starry',
+  'fox',
+  'heroic',
+  'sleepy',
+];
+const BROW_STYLES: BrowStyle[] = [
+  'sword',
+  'willow',
+  'thick',
+  'arched',
+  'straight',
+  'dragon_wing',
+  'crescent',
+  'feathered',
+];
 const NOSE_STYLES: NoseStyle[] = ['straight', 'delicate', 'aquiline', 'button'];
-const MOUTH_STYLES: MouthStyle[] = ['neutral', 'smile', 'firm', 'smirk', 'serene'];
+const MOUTH_STYLES: MouthStyle[] = [
+  'neutral',
+  'smile',
+  'firm',
+  'smirk',
+  'serene',
+  'cherry',
+  'cool_parted',
+  'warm_grin',
+];
+
+const EYE_COLORS = [
+  '#3a271c', // น้ำตาลหมึก
+  '#4e3524', // น้ำตาลอำพัน
+  '#2f6b58', // เขียวหยกมรกต
+  '#2d4c73', // ครามทะเลลึก
+  '#5c3b6e', // ม่วงอเมทิสต์
+  '#1e1a18', // ดำรัตติกาล
+] as const;
 
 const MALE_HAIR_STYLES: HairStyle[] = [
   'topknot',
@@ -68,15 +125,26 @@ const MALE_HAIR_STYLES: HairStyle[] = [
   'wild_long',
   'braided',
   'ponytail',
-  'shaved_monk',
+  'half_up',
+  'high_hero_tail',
+  'rogue_braid',
+  'twin_braids',
+  'dragon_crown_hair',
+  'wavy_noble',
 ];
 const FEMALE_HAIR_STYLES: HairStyle[] = [
   'cloud_bun',
-  'twin_buns',
   'court_updo',
   'braided',
   'ponytail',
   'wild_long',
+  'half_up',
+  'low_ribbon_bun',
+  'flower_side_bun',
+  'loop_buns',
+  'braided_crown',
+  'bangs_sweet_bun',
+  'wavy_noble',
 ];
 
 const MALE_BEARD_STYLES: BeardStyle[] = [
@@ -92,9 +160,12 @@ const MALE_BEARD_STYLES: BeardStyle[] = [
 const MALE_ACCESSORIES: AccessoryStyle[] = [
   'none',
   'jade_pin',
+  'jade_crown',
+  'gold_dragon_crown',
   'scholar_cap',
   'straw_hat',
   'iron_band',
+  'cloth_headband',
   'bamboo_hat',
   'silk_ribbon',
 ];
@@ -102,19 +173,40 @@ const FEMALE_ACCESSORIES: AccessoryStyle[] = [
   'none',
   'jade_pin',
   'gold_pin',
+  'phoenix_hairpin',
+  'flower_comb',
+  'pearl_earrings',
   'silk_ribbon',
   'bamboo_hat',
 ];
 
-const POSITIVE_MARKS: MarkStyle[] = ['none', 'none', 'none', 'none', 'beauty_mole', 'forehead_vermilion'];
-const ALL_MARKS: MarkStyle[] = [
+const POSITIVE_MARKS_MALE: MarkStyle[] = ['none', 'none', 'none', 'none', 'none', 'tear_mole', 'beauty_mole'];
+const POSITIVE_MARKS_FEMALE: MarkStyle[] = [
   'none',
   'none',
   'none',
   'beauty_mole',
+  'tear_mole',
   'forehead_vermilion',
+  'gold_leaf_mark',
+];
+const ALL_MARKS_MALE: MarkStyle[] = [
+  'none',
+  'none',
+  'none',
+  'none',
+  'tear_mole',
   'cheek_scar',
   'brow_scar',
+];
+const ALL_MARKS_FEMALE: MarkStyle[] = [
+  'none',
+  'none',
+  'none',
+  'beauty_mole',
+  'tear_mole',
+  'forehead_vermilion',
+  'gold_leaf_mark',
 ];
 
 function pickOne<T>(items: readonly T[], rng: RngFn): T {
@@ -155,6 +247,7 @@ export function randomAppearance(
   rng: RngFn = Math.random,
 ): AppearanceDNA {
   const faceShape = pickOne(FACE_SHAPES, rng);
+  const foreheadStyle: ForeheadStyle = pickOne(FOREHEAD_STYLES_DEFAULT, rng);
   let skinTone: string = pickOne(SKIN_TONES, rng);
   if (originId === 'peasant' || originId === 'orphan') {
     skinTone = pickOne(['#d2a679', '#e2be99', '#c49164'] as const, rng);
@@ -163,31 +256,35 @@ export function randomAppearance(
   }
 
   const eyeStyle = pickOne(EYE_STYLES, rng);
+  const eyeColor = pickOne(EYE_COLORS, rng);
   const browStyle =
     gender === 'female'
-      ? pickOne(['willow', 'arched', 'straight', 'willow'] as const, rng)
-      : pickOne(BROW_STYLES, rng);
+      ? pickOne(['willow', 'arched', 'crescent', 'straight'] as const, rng)
+      : pickOne(['sword', 'dragon_wing', 'feathered', 'thick', 'straight'] as const, rng);
   const noseStyle = pickOne(NOSE_STYLES, rng);
-  const mouthStyle = pickOne(MOUTH_STYLES, rng);
+  const mouthStyle =
+    gender === 'female'
+      ? pickOne(['cherry', 'smile', 'serene', 'neutral', 'warm_grin'] as const, rng)
+      : pickOne(['neutral', 'smirk', 'firm', 'cool_parted', 'warm_grin', 'smile'] as const, rng);
 
   let hairStyle = pickOne(gender === 'male' ? MALE_HAIR_STYLES : FEMALE_HAIR_STYLES, rng);
   if (originId === 'scholar' && gender === 'male' && rng() < 0.65) {
-    hairStyle = 'scholar_bun';
-  } else if (originId === 'martial_clan' && rng() < 0.5) {
-    hairStyle = gender === 'male' ? 'ponytail' : 'wild_long';
+    hairStyle = pickOne(['scholar_bun', 'half_up', 'wavy_noble'] as const, rng);
+  } else if (originId === 'martial_clan' && rng() < 0.55) {
+    hairStyle =
+      gender === 'male'
+        ? pickOne(['high_hero_tail', 'rogue_braid', 'half_up', 'ponytail'] as const, rng)
+        : pickOne(['ponytail', 'wild_long', 'half_up'] as const, rng);
   }
 
   const hairColor = pickOne(HAIR_COLORS, rng);
-  const beardStyle: BeardStyle = gender === 'male' ? pickOne(['none', 'none', 'none', 'stubble', 'goatee'] as const, rng) : 'none';
+  const beardStyle: BeardStyle = gender === 'male' ? pickOne(['none', 'none', 'none', 'none', 'stubble', 'goatee'] as const, rng) : 'none';
 
   let markStyle: MarkStyle;
   if (originId === 'martial_clan' || originId === 'orphan') {
-    markStyle = pickOne(ALL_MARKS, rng);
+    markStyle = pickOne(gender === 'male' ? ALL_MARKS_MALE : ALL_MARKS_FEMALE, rng);
   } else {
-    markStyle = pickOne(POSITIVE_MARKS, rng);
-  }
-  if (gender === 'female' && markStyle === 'cheek_scar' && rng() < 0.6) {
-    markStyle = 'none';
+    markStyle = pickOne(gender === 'male' ? POSITIVE_MARKS_MALE : POSITIVE_MARKS_FEMALE, rng);
   }
 
   let accessoryStyle = pickOne(gender === 'male' ? MALE_ACCESSORIES : FEMALE_ACCESSORIES, rng);
@@ -199,11 +296,20 @@ export function randomAppearance(
     accessoryStyle = gender === 'male' ? 'jade_pin' : 'gold_pin';
   }
 
-  let robeColor: string = pickOne(ROBE_COLORS, rng);
-  let robeTrimColor: string = pickOne(TRIM_COLORS, rng);
-  if (originId === 'peasant') {
+  let robeColor: string =
+    gender === 'female'
+      ? pickOne(['#d4868f', '#c96f7b', '#8eb3ab', '#b894b8', '#d9a480', '#9f4a56'] as const, rng)
+      : pickOne(ROBE_COLORS, rng);
+  let robeTrimColor: string =
+    gender === 'female'
+      ? pickOne(['#e6c373', '#faf2e6', '#d9a1ab', '#5e9684'] as const, rng)
+      : pickOne(TRIM_COLORS, rng);
+  if (originId === 'peasant' && gender === 'male') {
     robeColor = pickOne(['#7d5a4f', '#66635a', '#465c69'] as const, rng);
     robeTrimColor = '#3a322c';
+  } else if (originId === 'peasant' && gender === 'female') {
+    // Keep soft feminine hues even for humble village women
+    robeTrimColor = '#f4ead8';
   } else if (originId === 'merchant') {
     robeColor = pickOne(['#5b6b57', '#7b4f3a', '#4c596b'] as const, rng);
     robeTrimColor = '#c9a24b';
@@ -217,8 +323,10 @@ export function randomAppearance(
 
   return {
     faceShape,
+    foreheadStyle,
     skinTone,
     eyeStyle,
+    eyeColor,
     browStyle,
     noseStyle,
     mouthStyle,
@@ -259,19 +367,41 @@ export function inheritAppearance(
   const hairStyle = pickOne(gender === 'male' ? MALE_HAIR_STYLES : FEMALE_HAIR_STYLES, rng);
   const beardStyle: BeardStyle = gender === 'male' ? pickOne(['none', 'none', 'stubble', 'goatee'] as const, rng) : 'none';
 
-  // Only non-traumatic marks (beauty_mole, forehead_vermilion) may be inherited genetically.
+  const foreheadStyle: ForeheadStyle =
+    rng() < 0.45 && parentA.foreheadStyle
+      ? parentA.foreheadStyle
+      : rng() < 0.9 && parentB.foreheadStyle
+        ? parentB.foreheadStyle
+        : pickOne(FOREHEAD_STYLES_DEFAULT, rng);
+  const eyeColor =
+    rng() < 0.45 && parentA.eyeColor
+      ? parentA.eyeColor
+      : rng() < 0.9 && parentB.eyeColor
+        ? parentB.eyeColor
+        : pickOne(EYE_COLORS, rng);
+  // Only non-traumatic marks (beauty_mole, tear_mole, forehead_vermilion, gold_leaf_mark) may be inherited genetically.
   let markStyle: MarkStyle = 'none';
   const inheritableMarks: MarkStyle[] = [];
-  if (parentA.markStyle === 'beauty_mole' || parentA.markStyle === 'forehead_vermilion') {
+  if (
+    parentA.markStyle === 'beauty_mole' ||
+    parentA.markStyle === 'tear_mole' ||
+    parentA.markStyle === 'forehead_vermilion' ||
+    parentA.markStyle === 'gold_leaf_mark'
+  ) {
     inheritableMarks.push(parentA.markStyle);
   }
-  if (parentB.markStyle === 'beauty_mole' || parentB.markStyle === 'forehead_vermilion') {
+  if (
+    parentB.markStyle === 'beauty_mole' ||
+    parentB.markStyle === 'tear_mole' ||
+    parentB.markStyle === 'forehead_vermilion' ||
+    parentB.markStyle === 'gold_leaf_mark'
+  ) {
     inheritableMarks.push(parentB.markStyle);
   }
   if (inheritableMarks.length > 0 && rng() < 0.45) {
     markStyle = pickOne(inheritableMarks, rng);
   } else if (rng() < 0.12) {
-    markStyle = pickOne(POSITIVE_MARKS, rng);
+    markStyle = pickOne(gender === 'male' ? POSITIVE_MARKS_MALE : POSITIVE_MARKS_FEMALE, rng);
   }
 
   const accessoryStyle = pickOne(gender === 'male' ? MALE_ACCESSORIES : FEMALE_ACCESSORIES, rng);
@@ -282,8 +412,10 @@ export function inheritAppearance(
 
   return {
     faceShape,
+    foreheadStyle,
     skinTone,
     eyeStyle,
+    eyeColor,
     browStyle,
     noseStyle,
     mouthStyle,
