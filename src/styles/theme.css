@@ -33,7 +33,8 @@
 /* Light Theme: กระดาษซวน (Xuan Paper & Cinnabar Red) */
 [data-theme='xuan'],
 :root {
-  color-scheme: light;
+  color-scheme: only light;
+  forced-color-adjust: none;
   --bg-canvas: #f2ead8;
   --bg-canvas-deep: #e4d6bb;
   --bg-surface: #fbf6eb;
@@ -97,7 +98,8 @@
 
 /* Dark Theme: หมึกยามค่ำ (Midnight Ink & Lantern Gold) */
 [data-theme='ink'] {
-  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
   --bg-canvas: #14110f;
   --bg-canvas-deep: #0b0908;
   --bg-surface: #1d1815;

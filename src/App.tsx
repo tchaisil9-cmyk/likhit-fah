@@ -146,6 +146,14 @@ export const App: React.FC = () => {
   // Sync theme, reducedMotion, audio, and ambient music settings to DOM & Web Audio
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
+    const metaScheme = document.querySelector('meta[name="color-scheme"]');
+    if (metaScheme) {
+      metaScheme.setAttribute('content', settings.theme === 'ink' ? 'only dark' : 'only light');
+    }
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', settings.theme === 'ink' ? '#132e26' : '#1d4a3b');
+    }
     document.documentElement.classList.toggle('reduced-motion', settings.reducedMotion);
     setAudioEnabled(settings.soundEnabled);
     setMusicEnabled(settings.musicEnabled !== false);

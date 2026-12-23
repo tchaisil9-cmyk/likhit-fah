@@ -2575,6 +2575,21 @@ button:disabled {
 }
 
 /* ---------- Dev Mode Floating Pill & Testing Panel ---------- */
+/* Prevent iOS Safari / Google App / Android Force Dark from inverting SVG portraits & brand colors */
+svg,
+img,
+.tm-char-avatar-ring,
+.tm-npc-round-avatar,
+.tm-birth-avatar,
+.tm-npc-sheet-avatar,
+.tm-outcome-confirm-btn,
+.tm-jade-age-cta,
+.tm-jade-bar,
+.tm-char-banner {
+  forced-color-adjust: none;
+  color-scheme: only light;
+}
+
 .tm-dev-fab {
   position: fixed;
   right: 10px;
