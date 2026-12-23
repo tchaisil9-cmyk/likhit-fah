@@ -20,6 +20,12 @@ export default defineConfig({
           if (id.includes('/src/data/')) {
             return 'world-data';
           }
+          if (id.includes('/src/engine/')) {
+            return 'game-engine';
+          }
+          if (id.includes('/src/components/modals/')) {
+            return 'modals-ui';
+          }
           return undefined;
         },
       },

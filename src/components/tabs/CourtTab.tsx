@@ -21,6 +21,8 @@ import {
   establishPlayerDynasty,
   frameRivalInCourt,
   gatherSupplies,
+  getActivityLimit,
+  getActivityRemaining,
   joinUnderworld,
   launchRebellionStage,
   recruitFollowers,
@@ -60,6 +62,23 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
   const { court, character, underworld, dynasty } = state;
   const examMeta = EXAM_RANK_LABELS[court.examRank];
   const factionList = Object.keys(COURT_FACTIONS) as CourtFaction[];
+
+  const remPalace = getActivityRemaining(state, 'inner_palace');
+  const limPalace = getActivityLimit('inner_palace');
+  const remExam = getActivityRemaining(state, 'exam');
+  const remMemorial = getActivityRemaining(state, 'memorial');
+  const limMemorial = getActivityLimit('memorial');
+  const remFrame = getActivityRemaining(state, 'frame_rival');
+  const limFrame = getActivityLimit('frame_rival');
+  const remBribe = getActivityRemaining(state, 'bribe');
+  const remUnderworld = getActivityRemaining(state, 'underworld_action');
+  const remRecruit = getActivityRemaining(state, 'recruit_followers');
+  const limRecruit = getActivityLimit('recruit_followers');
+  const remSupplies = getActivityRemaining(state, 'gather_supplies');
+  const limSupplies = getActivityLimit('gather_supplies');
+  const remSupport = getActivityRemaining(state, 'win_support');
+  const limSupport = getActivityLimit('win_support');
+  const remRebellion = getActivityRemaining(state, 'launch_rebellion');
 
   return (
     <div className="tm-stack" style={{ gap: '0.75rem' }}>
@@ -136,12 +155,12 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
               <button
                 type="button"
                 className="tm-btn tm-btn-sm tm-btn-gold"
-                disabled={state.ap < 1 || character.age < 14 || court.innerPalaceRank >= 4}
+                disabled={remPalace <= 0 || character.age < 14 || court.innerPalaceRank >= 4}
                 onClick={() => onAction(enterInnerPalace(state))}
               >
                 {court.innerPalaceRank === 0
-                  ? 'เข้าคัดเลือกนางกำนัลวังหลัง (1 แรงกาย)'
-                  : 'ชิงความโปรดปรานเลื่อนขั้น (1 แรงกาย)'}
+                  ? `เข้าคัดเลือกนางกำนัลวังหลัง (${remPalace > 0 ? `เหลือ ${remPalace}/${limPalace}` : 'ครบปีนี้แล้ว'})`
+                  : `ชิงความโปรดปรานเลื่อนขั้น (${remPalace > 0 ? `เหลือ ${remPalace}/${limPalace}` : 'ครบปีนี้แล้ว'})`}
               </button>
             )}
 
@@ -184,7 +203,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || character.age < 12 || court.lastExamYear === dynasty.yearNumber}
+            disabled={remExam <= 0 || character.age < 12 || court.lastExamYear === dynasty.yearNumber}
             onClick={() => onAction(startImperialExam(state, 'county'))}
           >
             <span className="tm-action-card-title">สอบระดับอำเภอ</span>
@@ -193,7 +212,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || character.age < 14 || court.lastExamYear === dynasty.yearNumber}
+            disabled={remExam <= 0 || character.age < 14 || court.lastExamYear === dynasty.yearNumber}
             onClick={() => onAction(startImperialExam(state, 'provincial'))}
           >
             <span className="tm-action-card-title">สอบระดับมณฑล</span>
@@ -202,7 +221,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || character.age < 16 || court.lastExamYear === dynasty.yearNumber}
+            disabled={remExam <= 0 || character.age < 16 || court.lastExamYear === dynasty.yearNumber}
             onClick={() => onAction(startImperialExam(state, 'palace'))}
           >
             <span className="tm-action-card-title">สอบหน้าพระพักตร์</span>
@@ -247,41 +266,45 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-action-card"
-            disabled={court.officeRank === 0 || state.ap < 1}
+            disabled={court.officeRank === 0 || remMemorial <= 0}
             onClick={() => onAction(submitMemorial(state))}
           >
             <span className="tm-action-card-title">ถวายฎีกา</span>
-            <span className="tm-action-card-meta">1 แรงกาย · เพิ่มผลงาน</span>
-          </button>
-          <button
-            type="button"
-            className="tm-action-card"
-            disabled={court.officeRank === 0 || state.ap < 1}
-            onClick={() => onAction(frameRivalInCourt(state))}
-          >
-            <span className="tm-action-card-title">ใส่ร้ายศัตรูการเมือง</span>
-            <span className="tm-action-card-meta">เสี่ยงถูกสอบสวน · -กรรม</span>
-          </button>
-          <button
-            type="button"
-            className="tm-action-card"
-            disabled={state.silver < 5000}
-            onClick={() => onAction(bribeOfficials(state, 5000))}
-          >
-            <span className="tm-action-card-title">ติดสินบนปิดปาก</span>
             <span className="tm-action-card-meta">
-              {formatCurrency(5000, { compact: true })} · ลดเสี่ยงคดี/ปลอมตัว
+              {remMemorial > 0 ? `เหลือ ${remMemorial}/${limMemorial}` : 'ครบปีนี้แล้ว'} · เพิ่มผลงาน
             </span>
           </button>
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.silver < 25000 || !court.executionWarning}
+            disabled={court.officeRank === 0 || remFrame <= 0}
+            onClick={() => onAction(frameRivalInCourt(state))}
+          >
+            <span className="tm-action-card-title">ใส่ร้ายศัตรูการเมือง</span>
+            <span className="tm-action-card-meta">
+              {remFrame > 0 ? `เหลือ ${remFrame}/${limFrame}` : 'ครบปีนี้แล้ว'} · เสี่ยงถูกสอบสวน · -กรรม
+            </span>
+          </button>
+          <button
+            type="button"
+            className="tm-action-card"
+            disabled={remBribe <= 0 || state.silver < 5000}
+            onClick={() => onAction(bribeOfficials(state, 5000))}
+          >
+            <span className="tm-action-card-title">ติดสินบนปิดปาก</span>
+            <span className="tm-action-card-meta">
+              {remBribe > 0 ? formatCurrency(5000, { compact: true }) : 'ครบปีนี้แล้ว'} · ลดเสี่ยงคดี/ปลอมตัว
+            </span>
+          </button>
+          <button
+            type="button"
+            className="tm-action-card"
+            disabled={remBribe <= 0 || state.silver < 25000 || !court.executionWarning}
             onClick={() => onAction(bribeOfficials(state, 25000))}
           >
             <span className="tm-action-card-title">ติดสินบนใหญ่ล้างโทษประหาร</span>
             <span className="tm-action-card-meta">
-              {formatCurrency(25000, { compact: true })}
+              {remBribe > 0 ? formatCurrency(25000, { compact: true }) : 'ครบปีนี้แล้ว'}
             </span>
           </button>
         </div>
@@ -338,7 +361,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
                 key={r.id}
                 type="button"
                 className="tm-pill-btn"
-                disabled={state.ap < 1}
+                disabled={remUnderworld <= 0}
                 onClick={() => onAction(joinUnderworld(state, r.id))}
                 title={r.desc}
               >
@@ -352,29 +375,35 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || state.silver < 5000}
+            disabled={remRecruit <= 0 || state.silver < 5000}
             onClick={() => onAction(recruitFollowers(state))}
           >
             <span className="tm-action-card-title">ซ่องสุมกำลังพล</span>
-            <span className="tm-action-card-meta">1 แรงกาย · {formatCurrency(5000, { compact: true })}</span>
+            <span className="tm-action-card-meta">
+              {remRecruit > 0 ? `เหลือ ${remRecruit}/${limRecruit}` : 'ครบปีนี้แล้ว'} · {formatCurrency(5000, { compact: true })}
+            </span>
           </button>
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || state.silver < 4000}
+            disabled={remSupplies <= 0 || state.silver < 4000}
             onClick={() => onAction(gatherSupplies(state))}
           >
             <span className="tm-action-card-title">สะสมเสบียงอาวุธ</span>
-            <span className="tm-action-card-meta">1 แรงกาย · {formatCurrency(4000, { compact: true })}</span>
+            <span className="tm-action-card-meta">
+              {remSupplies > 0 ? `เหลือ ${remSupplies}/${limSupplies}` : 'ครบปีนี้แล้ว'} · {formatCurrency(4000, { compact: true })}
+            </span>
           </button>
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1}
+            disabled={remSupport <= 0}
             onClick={() => onAction(winPeopleSupport(state))}
           >
             <span className="tm-action-card-title">ปลอบขวัญครองใจราษฎร</span>
-            <span className="tm-action-card-meta">1 แรงกาย · เพิ่มใจราษฎร</span>
+            <span className="tm-action-card-meta">
+              {remSupport > 0 ? `เหลือ ${remSupport}/${limSupport}` : 'ครบปีนี้แล้ว'} · เพิ่มใจราษฎร
+            </span>
           </button>
           {underworld.bounty > 0 && (
             <button
@@ -396,7 +425,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({ state, onAction }) => {
           style={{ marginTop: '0.55rem' }}
           disabled={
             dynasty.isPlayerDynasty ||
-            state.ap < 1 ||
+            remRebellion <= 0 ||
             underworld.followers < 150 ||
             underworld.supplies < 100 ||
             underworld.peopleSupport < 35

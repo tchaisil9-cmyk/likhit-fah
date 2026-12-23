@@ -49,7 +49,7 @@ import type {
 import { formatCurrency } from '../utils/currency';
 import { clamp, pick, rangeInt, uid, type RngFn } from '../utils/rng';
 import { randomAppearance } from './appearance';
-import { checkAgeGate } from './ageGates';
+import { checkAgeGate, getActivityRemaining, markActivityUsed } from './ageGates';
 import { createChildNpc, normalizeWillShares } from './characterFactory';
 import {
   addConditionIfAbsent,
@@ -126,7 +126,9 @@ export function travelRegion(
   const gate = checkAgeGate(state.character.age, 'travel_region');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเดินทางข้ามแคว้น (${gate.reason})`);
   if (state.character.regionId === targetRegion) return fail(state, 'เจ้าพำนักอยู่ในภูมิภาคนี้แล้ว');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว กรุณาล่วงไปอีก 1 ปี');
+  if (getActivityRemaining(state, 'travel_region') < 1) {
+    return fail(state, 'ปีนี้เจ้าเดินทางข้ามแคว้นครบโควตาแล้ว ลองปีหน้า');
+  }
   const cost = getTravelCost(state, targetRegion);
   if (state.silver < cost) {
     return fail(state, `ค่าเดินทางไม่พอ (ต้องการ ${formatCurrency(cost, { compact: true })})`);
@@ -181,7 +183,7 @@ export function travelRegion(
 
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'travel_region'),
     silver,
     stats,
     character: {
@@ -212,7 +214,9 @@ export function startCaravanHaggle(
 ): ActionResult {
   const gate = checkAgeGate(state.character.age, 'caravan_haggle');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยออกกองคาราวาน (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'caravan') < 1) {
+    return fail(state, 'ปีนี้เจ้าออกกองคาราวานครบโควตาแล้ว ลองปีหน้า');
+  }
   const qty = Math.max(1, Math.min(20, Math.round(quantity)));
 
   if (mode === 'sell') {
@@ -245,7 +249,7 @@ export function startCaravanHaggle(
 
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'caravan'),
     silver: state.silver - travelFee,
     activeMinigame: session,
     phase: 'minigame',
@@ -331,11 +335,13 @@ export function finishHaggleMinigame(
 export function studyBooks(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'study_books');
   if (!gate.unlocked) return fail(state, `อายุยังน้อยเกินไปที่จะร่ำเรียนตำรา (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'study_books') < 1) {
+    return fail(state, 'ปีนี้เจ้าร่ำเรียนครบโควตาแล้ว พักสายตาแล้วค่อยเริ่มปีหน้า');
+  }
   const gain = rangeInt(3, 6, rng) + (hasTraitEffect(state, TRAITS, 'eidetic_memory') ? 3 : 0);
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'study_books'),
     stats: clampStats({
       ...state.stats,
       intellect: state.stats.intellect + gain,
@@ -349,12 +355,14 @@ export function studyBooks(state: GameState, rng: RngFn = Math.random): ActionRe
 export function practiceMartial(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'basic_body');
   if (!gate.unlocked) return fail(state, `ร่างกายยังเล็กเกินไปสำหรับฝึกยุทธ์ (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'practice_martial') < 1) {
+    return fail(state, 'ปีนี้เจ้าฝึกยุทธ์ครบโควตาแล้ว พักฟื้นร่างกายก่อน');
+  }
   const gain = rangeInt(3, 6, rng) + (hasTraitEffect(state, TRAITS, 'natural_meridians') ? 2 : 0);
   const qiGain = rangeInt(8, 15, rng);
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'practice_martial'),
     stats: clampStats({
       ...state.stats,
       martial: state.stats.martial + gain,
@@ -378,7 +386,9 @@ export function practiceMartial(state: GameState, rng: RngFn = Math.random): Act
 export function cultivateQi(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'cultivate_qi');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเดินลมปราณ (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'cultivate_qi') < 1) {
+    return fail(state, 'ปีนี้เจ้าเดินลมปราณไปแล้ว ต้องรอปีหน้า');
+  }
 
   const manual = state.jianghu.equippedTechnique ? MANUAL_MAP[state.jianghu.equippedTechnique] : null;
   const blocked = hasTraitEffect(state, TRAITS, 'blocked_meridians');
@@ -420,7 +430,7 @@ export function cultivateQi(state: GameState, rng: RngFn = Math.random): ActionR
 
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'cultivate_qi'),
     stats,
     character: { ...state.character, conditions },
     jianghu: { ...state.jianghu, qiRealm, qiProgress },
@@ -447,7 +457,9 @@ export function learnManual(state: GameState, manualId: string, rng: RngFn = Mat
   const manual = MANUAL_MAP[manualId];
   if (!manual) return fail(state, 'ไม่พบเคล็ดวิชาดังกล่าว');
   if (state.jianghu.techniques.includes(manualId)) return fail(state, 'เจ้าเรียนรู้วิชานี้แล้ว');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'learn_manual') < 1) {
+    return fail(state, 'ปีนี้เจ้าศึกษาเคล็ดวิชาใหม่ครบโควตาแล้ว ลองปีหน้า');
+  }
   if (state.jianghu.qiRealm < manual.minQiRealm) {
     return fail(state, `ต้องมีลมปราณขั้น「${QI_REALM_MAP[manual.minQiRealm].name}」ขึ้นไป`);
   }
@@ -457,7 +469,7 @@ export function learnManual(state: GameState, manualId: string, rng: RngFn = Mat
 
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'learn_manual'),
     silver: state.silver - manual.price,
     stats: clampStats({ ...state.stats, martial: state.stats.martial + manual.martialBonus }),
     jianghu: {
@@ -490,8 +502,7 @@ export function startImperialExam(
   if (state.character.gender === 'female' && !state.court.disguisedAsMale) {
     return fail(state, 'ตามกฎราชวงศ์ สตรีมิอาจเข้าสอบตรงๆ ต้องปลอมตัวเป็นชายเสียก่อน!');
   }
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
-  if (state.court.lastExamYear === state.dynasty.yearNumber) {
+  if (getActivityRemaining(state, 'exam') < 1 || state.court.lastExamYear === state.dynasty.yearNumber) {
     return fail(state, 'ปีนี้เจ้าเข้าสอบไปแล้ว ต้องรอปีหน้า');
   }
   const bonusHints =
@@ -507,7 +518,7 @@ export function startImperialExam(
   return {
     state: {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'exam'),
       court: { ...state.court, lastExamYear: state.dynasty.yearNumber },
       activeMinigame: session,
       phase: 'minigame',
@@ -626,7 +637,7 @@ export function resolveAnnualCourtCase(
   }
 
   return okResult(
-    { ...state, silver, stats, court },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'court_case'), silver, stats, court },
     `ตัดสิน「${c.title}」: ${opt.label} (${opt.flavor})${promoMsg}`,
     'court',
     'พิจารณาคดีประจำปี',
@@ -637,7 +648,9 @@ export function resolveAnnualCourtCase(
 
 export function submitMemorial(state: GameState, rng: RngFn = Math.random): ActionResult {
   if (state.court.officeRank === 0) return fail(state, 'ต้องรับราชการเสียก่อนจึงจะถวายฎีกาได้');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'memorial') < 1) {
+    return fail(state, 'ปีนี้เจ้าถวายฎีกาไปแล้ว ลองปีหน้า');
+  }
 
   const success = state.stats.intellect >= 40 || rng() < 0.65;
   const meritGain = success ? rangeInt(8, 16, rng) : 2;
@@ -649,7 +662,7 @@ export function submitMemorial(state: GameState, rng: RngFn = Math.random): Acti
     memorialsSubmitted: state.court.memorialsSubmitted + 1,
   };
   return okResult(
-    { ...state, ap: state.ap - 1, court },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'memorial'), court },
     success
       ? `ฎีกาของเจ้าถูกใจองค์จักรพรรดิ! ผลงาน +${meritGain}, ความโปรดปราน +${favorGain}`
       : 'ฎีกาถูกฝ่ายตรงข้ามติติงกลางท้องพระโรง',
@@ -679,7 +692,9 @@ export function takeFactionSide(state: GameState, faction: CourtFaction): Action
 
 export function frameRivalInCourt(state: GameState, rng: RngFn = Math.random): ActionResult {
   if (state.court.officeRank === 0) return fail(state, 'ต้องรับราชการจึงจะเดินเกมการเมืองได้');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'frame_rival') < 1) {
+    return fail(state, 'ปีนี้เจ้าเดินแผนใส่ร้ายคู่แข่งไปแล้ว ลองปีหน้า');
+  }
   const success = state.stats.intellect + state.stats.charisma >= 95 || rng() < 0.58;
   const court = {
     ...state.court,
@@ -693,7 +708,7 @@ export function frameRivalInCourt(state: GameState, rng: RngFn = Math.random): A
     reputation: state.stats.reputation + (success ? 4 : -15),
   });
   return okResult(
-    { ...state, ap: state.ap - 1, court, stats },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'frame_rival'), court, stats },
     success
       ? 'ใส่ร้ายศัตรูทางการเมืองสำเร็จ! ผลงาน +18 แต่กรรมหนักและเสี่ยงถูกจับตา'
       : 'แผนการรั่วไหล ถูกศัตรูย้อนศร ความเสี่ยงถูกสอบสวนพุ่งสูง!',
@@ -709,6 +724,9 @@ export function bribeOfficials(
   amount: Currency,
   rng: RngFn = Math.random,
 ): ActionResult {
+  if (getActivityRemaining(state, 'bribe') < 1) {
+    return fail(state, 'ปีนี้เจ้าส่งสินบนปิดปากไปแล้ว หากทำถี่เกินไปจะถูกจับผิดได้');
+  }
   const safeAmt = Math.max(2000, Math.round(amount));
   if (state.silver < safeAmt) return fail(state, 'ทรัพย์สินไม่พอจ่ายสินบนปิดปาก');
   const reduction = Math.round(safeAmt / 500);
@@ -722,7 +740,7 @@ export function bribeOfficials(
   const stats = clampStats({ ...state.stats, karma: state.stats.karma - 6 });
   const character = { ...state.character, totalBribesPaid: state.character.totalBribesPaid + safeAmt };
   return okResult(
-    { ...state, silver: state.silver - safeAmt, court, stats, character },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'bribe'), silver: state.silver - safeAmt, court, stats, character },
     `ส่งตั๋วเงิน ${formatCurrency(safeAmt, { compact: true })} เข้าหลังจวน ลดความเสี่ยงคดีความและปิดปากผู้คนได้ชั่วคราว`,
     'court',
     'ติดสินบนใต้โต๊ะ',
@@ -735,7 +753,9 @@ export function enterInnerPalace(state: GameState, rng: RngFn = Math.random): Ac
   if (state.character.gender !== 'female') return fail(state, 'เส้นทางวังหลังสงวนไว้สำหรับตัวละครหญิง');
   if (state.court.disguisedAsMale) return fail(state, 'ต้องเปิดเผยตัวตนหญิงแท้ก่อนเข้าวังหลัง');
   if (state.character.age < 14) return fail(state, 'อายุยังน้อยเกินกว่าจะเข้าคัดเลือกนางสนม');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'inner_palace') < 1) {
+    return fail(state, 'ปีนี้เจ้าเข้าเฝ้าและชิงความโปรดปรานในวังหลังครบแล้ว ลองปีหน้า');
+  }
 
   const court = { ...state.court };
   if (court.innerPalaceRank === 0) {
@@ -743,7 +763,7 @@ export function enterInnerPalace(state: GameState, rng: RngFn = Math.random): Ac
     court.innerPalaceTitle = INNER_PALACE_RANKS[1].title;
     court.emperorFavor = clamp(court.emperorFavor + 18, 0, 100);
     return okResult(
-      { ...state, ap: state.ap - 1, court },
+      { ...state, yearlyActionCounts: markActivityUsed(state, 'inner_palace'), court },
       'เจ้าผ่านการคัดเลือกเข้าวังหลวง เป็น「นางกำนัลตำหนักใน」แล้ว!',
       'court',
       'ก้าวเข้าสู่วังหลัง',
@@ -762,7 +782,7 @@ export function enterInnerPalace(state: GameState, rng: RngFn = Math.random): Ac
     court.innerPalaceRank = nextRank;
     court.innerPalaceTitle = target.title;
     return okResult(
-      { ...state, ap: state.ap - 1, court },
+      { ...state, yearlyActionCounts: markActivityUsed(state, 'inner_palace'), court },
       `องค์จักรพรรดิทรงโปรดปรานยิ่งนัก! แต่งตั้งเจ้าเป็น「${target.title}」!`,
       'court',
       'เลื่อนขั้นวังหลัง',
@@ -772,7 +792,7 @@ export function enterInnerPalace(state: GameState, rng: RngFn = Math.random): Ac
   }
 
   return okResult(
-    { ...state, ap: state.ap - 1, court },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'inner_palace'), court },
     `เจ้าถวายงานปรนนิบัติอย่างละเมียดละไม ความโปรดปราน +${favorGain} (ต้องการ ${target.favorReq} เพื่อเลื่อนเป็น${target.title})`,
     'court',
     'ชิงความโปรดปราน',
@@ -821,7 +841,9 @@ export function joinSect(state: GameState, sectId: SectId, rng: RngFn = Math.ran
   const sect = SECTS[sectId];
   if (!sect) return fail(state, 'ไม่พบสำนักยุทธ์นี้');
   if (state.jianghu.betrayedSects.includes(sectId)) return fail(state, 'สำนักนี้ไม่รับศิษย์ทรยศกลับเข้าประตูอีก!');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'sect_join') < 1) {
+    return fail(state, 'ปีนี้เจ้าฝากตัวเข้าสำนักไปแล้ว ลองปีหน้า');
+  }
   const req = sect.entryRequirement;
   if (req.minMartial && state.stats.martial < req.minMartial) {
     return fail(state, `ต้องมีวรยุทธ์อย่างน้อย ${req.minMartial}`);
@@ -835,7 +857,7 @@ export function joinSect(state: GameState, sectId: SectId, rng: RngFn = Math.ran
 
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'sect_join'),
     jianghu: {
       ...state.jianghu,
       sectId,
@@ -889,7 +911,15 @@ export function startDuelChallenge(
 ): ActionResult {
   const gate = checkAgeGate(state.character.age, 'duel');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยประลองยุทธ์ (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  const limitKey = options?.isSectChallenge ? 'sect_challenge' : 'duel';
+  if (getActivityRemaining(state, limitKey) < 1) {
+    return fail(
+      state,
+      options?.isSectChallenge
+        ? 'ปีนี้เจ้าท้าชิงตำแหน่งในสำนักไปแล้ว ลองปีหน้า'
+        : 'ปีนี้เจ้าประลองยุทธ์ไปแล้ว ลองปีหน้า',
+    );
+  }
   const tpl =
     (opponentId ? DUEL_OPPONENT_MAP[opponentId] : undefined) ??
     DUEL_OPPONENTS[Math.min(DUEL_OPPONENTS.length - 1, Math.floor(state.stats.martial / 10))];
@@ -922,7 +952,12 @@ export function startDuelChallenge(
   });
 
   return {
-    state: { ...state, ap: state.ap - 1, activeMinigame: session, phase: 'minigame' },
+    state: {
+      ...state,
+      yearlyActionCounts: markActivityUsed(state, options?.isSectChallenge ? 'sect_challenge' : 'duel'),
+      activeMinigame: session,
+      phase: 'minigame',
+    },
     ok: true,
     message: `เปิดฉากประลองกับ${tpl.name}!`,
     tone: 'neutral',
@@ -986,13 +1021,15 @@ export function finishDuelMinigame(
 
 export function payGrudge(state: GameState, vendettaKey: string, rng: RngFn = Math.random): ActionResult {
   if (!state.jianghu.vendettas.includes(vendettaKey)) return fail(state, 'ไม่พบหนี้แค้นนี้');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'pay_grudge') < 1) {
+    return fail(state, 'ปีนี้เจ้าสะสางหนี้แค้นไปแล้ว ลองปีหน้า');
+  }
   const settlementCost = 15000;
   if (state.silver >= settlementCost) {
     return okResult(
       {
         ...state,
-        ap: state.ap - 1,
+        yearlyActionCounts: markActivityUsed(state, 'pay_grudge'),
         silver: state.silver - settlementCost,
         jianghu: {
           ...state.jianghu,
@@ -1021,7 +1058,9 @@ export function openBusiness(
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเปิดกิจการ (${gate.reason})`);
   const def = BUSINESS_DEFS[type];
   if (!def) return fail(state, 'ไม่พบกิจการประเภทนี้');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'open_business') < 1) {
+    return fail(state, 'ปีนี้เจ้าเปิดกิจการใหม่ครบโควตาแล้ว ลองปีหน้า');
+  }
   if (state.silver < def.baseCost) {
     return fail(state, `เงินทุนไม่พอเปิดกิจการ (ต้องการ ${formatCurrency(def.baseCost, { compact: true })})`);
   }
@@ -1045,7 +1084,7 @@ export function openBusiness(
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'open_business'),
       silver: state.silver - def.baseCost,
       businesses: [...state.businesses, biz],
     },
@@ -1066,7 +1105,9 @@ export function upgradeBusiness(
   if (!biz) return fail(state, 'ไม่พบกิจการ');
   const def = BUSINESS_DEFS[biz.type];
   if (biz.level >= def.maxLevel) return fail(state, 'กิจการขยายถึงระดับสูงสุดแล้ว');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'upgrade_business') < 1) {
+    return fail(state, 'ปีนี้เจ้าขยายกิจการครบโควตาแล้ว ลองปีหน้า');
+  }
   const cost = Math.round(def.baseCost * (0.65 * biz.level));
   if (state.silver < cost) return fail(state, `เงินทุนไม่พอขยายกิจการ (ต้องการ ${formatCurrency(cost, { compact: true })})`);
 
@@ -1074,7 +1115,7 @@ export function upgradeBusiness(
     b.id === businessId ? { ...b, level: b.level + 1, capital: b.capital + cost } : b,
   );
   return okResult(
-    { ...state, ap: state.ap - 1, silver: state.silver - cost, businesses },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'upgrade_business'), silver: state.silver - cost, businesses },
     `ขยายกิจการ「${biz.name}」ขึ้นเป็นระดับ ${biz.level + 1}!`,
     'commerce',
     'ขยายกิจการ',
@@ -1164,13 +1205,20 @@ export function sellProperty(state: GameState, propertyId: string, rng: RngFn = 
 export function startDiceHall(state: GameState, betAmount: Currency): ActionResult {
   const gate = checkAgeGate(state.character.age, 'dice_hall');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเข้าโรงบ่อน (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'dice_hall') < 1) {
+    return fail(state, 'ปีนี้เจ้าเข้าโรงบ่อนครบโควตาแล้ว ลองปีหน้า');
+  }
   const safeBet = Math.max(500, Math.round(betAmount));
   if (state.silver < safeBet) return fail(state, 'เงินสดไม่พอวางเดิมพันในโรงบ่อน');
   const canDetect = state.stats.intellect >= 65 || hasTraitEffect(state, TRAITS, 'hawk_eye');
   const session = startDiceMinigame({ betAmount: safeBet, canDetectCheat: canDetect });
   return {
-    state: { ...state, ap: state.ap - 1, activeMinigame: session, phase: 'minigame' },
+    state: {
+      ...state,
+      yearlyActionCounts: markActivityUsed(state, 'dice_hall'),
+      activeMinigame: session,
+      phase: 'minigame',
+    },
     ok: true,
     message: 'ก้าวเข้าสู่โรงบ่อนทอยเต๋า!',
     tone: 'neutral',
@@ -1204,6 +1252,9 @@ export function finishDiceMinigame(
 }
 
 export function giveCharity(state: GameState, amount: Currency, rng: RngFn = Math.random): ActionResult {
+  if (getActivityRemaining(state, 'charity') < 1) {
+    return fail(state, 'ปีนี้เจ้าตั้งโรงทานบริจาคครบโควตาแล้ว ลองปีหน้า');
+  }
   const safeAmt = Math.max(1000, Math.round(amount));
   if (state.silver < safeAmt) return fail(state, 'ทรัพย์ไม่พอทำทาน');
   const karmaGain = clamp(Math.round(safeAmt / 1500), 2, 18);
@@ -1211,6 +1262,7 @@ export function giveCharity(state: GameState, amount: Currency, rng: RngFn = Mat
   return okResult(
     {
       ...state,
+      yearlyActionCounts: markActivityUsed(state, 'charity'),
       silver: state.silver - safeAmt,
       stats: clampStats({ ...state.stats, karma: state.stats.karma + karmaGain, reputation: state.stats.reputation + repGain }),
       character: { ...state.character, totalCharityGiven: state.character.totalCharityGiven + safeAmt },
@@ -1267,7 +1319,15 @@ export function marryOrTakeConcubine(
   rng: RngFn = Math.random,
 ): ActionResult {
   if (state.character.age < 16) return fail(state, 'อายุยังน้อยเกินกว่าจะออกเรือน');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  const partnerLimitKey = asConcubine ? 'concubine' : 'marry';
+  if (getActivityRemaining(state, partnerLimitKey) < 1) {
+    return fail(
+      state,
+      asConcubine
+        ? 'ปีนี้เจ้ารับอนุภรรยาเข้าเรือนไปแล้ว ลองปีหน้า'
+        : 'ปีนี้เจ้าจัดพิธีมงคลวิวาห์ไปแล้ว ลองปีหน้า',
+    );
+  }
   const hasSpouse = state.npcs.some((n) => n.alive && n.relation === 'spouse');
   if (!asConcubine && hasSpouse) return fail(state, 'เจ้ามีคู่ครองเอกอยู่แล้ว');
   if (asConcubine && !hasSpouse) return fail(state, 'ต้องแต่งคู่ครองเอกก่อนจึงรับอนุภรรยาได้');
@@ -1313,7 +1373,7 @@ export function marryOrTakeConcubine(
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, partnerLimitKey),
       silver: state.silver - cost,
       npcs: [...npcs, newPartner],
       clanPrestige: clamp(state.clanPrestige + (asConcubine ? 1 : 4), 0, 100),
@@ -1329,12 +1389,14 @@ export function marryOrTakeConcubine(
 }
 
 export function tryHaveChild(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'have_child') < 1) {
+    return fail(state, 'ปีนี้เจ้ามีข่าวดีเรื่องทายาทไปแล้ว ลองปีหน้า');
+  }
   const partner = state.npcs.find((n) => n.alive && (n.relation === 'spouse' || n.relation === 'concubine'));
   if (!partner) return fail(state, 'ต้องมีคู่ครองหรืออนุภรรยาก่อน');
   const child = createChildNpc(state, partner, undefined, rng);
   return okResult(
-    { ...state, ap: state.ap - 1, npcs: [...state.npcs, child] },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'have_child'), npcs: [...state.npcs, child] },
     `ได้บุตรสืบสกุลนาม「${child.name}」 หน้าตาละม้ายคล้ายพ่อแม่!`,
     'clan',
     'ทายาทกำเนิดใหม่',
@@ -1349,7 +1411,9 @@ export function educateChild(
   focus: 'intellect' | 'martial' | 'charisma',
   rng: RngFn = Math.random,
 ): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'educate_child') < 1) {
+    return fail(state, 'ปีนี้เจ้าอบรมสั่งสอนทายาทไปแล้ว ลองปีหน้า');
+  }
   const fee = 2000;
   if (state.silver < fee) return fail(state, `ค่าจ้างครูไม่พอ (ต้องการ ${formatCurrency(fee, { compact: true })})`);
   const npcs = state.npcs.map((n) => {
@@ -1362,7 +1426,7 @@ export function educateChild(
     };
   });
   return okResult(
-    { ...state, ap: state.ap - 1, silver: state.silver - fee, npcs, stats: clampStats({ ...state.stats, filial: state.stats.filial + 2 }) },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'educate_child'), silver: state.silver - fee, npcs, stats: clampStats({ ...state.stats, filial: state.stats.filial + 2 }) },
     'ส่งบุตรร่ำเรียนกับอาจารย์ผู้ทรงคุณวุฒิ ความสัมพันธ์แน่นแฟ้นขึ้น',
     'clan',
     'อบรมสั่งสอนทายาท',
@@ -1372,7 +1436,9 @@ export function educateChild(
 }
 
 export function disciplineChild(state: GameState, childId: string, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'discipline_child') < 1) {
+    return fail(state, 'ปีนี้เจ้ากวดขันทายาทไปแล้ว ลองปีหน้า');
+  }
   const npcs = state.npcs.map((n) => {
     if (n.id !== childId) return n;
     return {
@@ -1383,7 +1449,7 @@ export function disciplineChild(state: GameState, childId: string, rng: RngFn = 
     };
   });
   return okResult(
-    { ...state, ap: state.ap - 1, npcs },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'discipline_child'), npcs },
     'อบรมบุตรด้วยไม้เรียวและกฎตระกูลอย่างเข้มงวด',
     'clan',
     'กวดขันทายาท',
@@ -1422,7 +1488,9 @@ export function setWillShares(
 }
 
 export function reconcileHousehold(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'reconcile') < 1) {
+    return fail(state, 'ปีนี้เจ้าจัดเลี้ยงน้ำชาปรองดองเรือนในไปแล้ว ลองปีหน้า');
+  }
   const npcs = state.npcs.map((n) => {
     if (!n.alive || (n.relation !== 'spouse' && n.relation !== 'concubine' && n.relation !== 'child')) return n;
     return {
@@ -1433,7 +1501,7 @@ export function reconcileHousehold(state: GameState, rng: RngFn = Math.random): 
     };
   });
   return okResult(
-    { ...state, ap: state.ap - 1, npcs, stats: clampStats({ ...state.stats, mind: state.stats.mind + 6 }) },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'reconcile'), npcs, stats: clampStats({ ...state.stats, mind: state.stats.mind + 6 }) },
     'จัดเลี้ยงน้ำชารวมครอบครัว ไกล่เกลี่ยความบาดหมางในเรือนหลังให้คลี่คลายลง',
     'clan',
     'ปรองดองเรือนใน',
@@ -1448,6 +1516,12 @@ export function sendGiftToNpc(
   amount: Currency,
   rng: RngFn = Math.random,
 ): ActionResult {
+  if (state.character.age < 6) {
+    return fail(state, 'เจ้ายังเล็กเกินกว่าจะเลือกซื้อของกำนัลด้วยตนเอง (เปิดเมื่ออายุ 6 ปี)');
+  }
+  if (getActivityRemaining(state, 'send_gift') < 1) {
+    return fail(state, 'ปีนี้เจ้ามอบของกำนัลครบโควตาแล้ว ลองปีหน้า');
+  }
   const safeAmt = Math.max(1000, Math.round(amount));
   if (state.silver < safeAmt) return fail(state, 'ทรัพย์สินไม่พอซื้อของกำนัล');
   const npcs = state.npcs.map((n) => {
@@ -1460,7 +1534,7 @@ export function sendGiftToNpc(
     };
   });
   return okResult(
-    { ...state, silver: state.silver - safeAmt, npcs },
+    { ...state, yearlyActionCounts: markActivityUsed(state, 'send_gift'), silver: state.silver - safeAmt, npcs },
     `มอบของกำนัลมูลค่า ${formatCurrency(safeAmt, { compact: true })} ผูกไมตรีแน่นแฟ้นยิ่งขึ้น`,
     'clan',
     'มอบของกำนัล',
@@ -1479,11 +1553,13 @@ export function joinUnderworld(
   const gate = checkAgeGate(state.character.age, 'underworld');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเข้าสายนอกคอก (${gate.reason})`);
   if (role === 'none') return fail(state, 'เลือกเส้นทางใต้ดินให้ชัดเจน');
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'underworld_action') < 1) {
+    return fail(state, 'ปีนี้เจ้าเคลื่อนไหวในโลกใต้ดินไปแล้ว ลองปีหน้า');
+  }
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'underworld_action'),
       underworld: { ...state.underworld, role, notoriety: clamp(state.underworld.notoriety + 12, 0, 100) },
       stats: clampStats({ ...state.stats, karma: state.stats.karma - (role === 'beggar_guild' ? 0 : 12) }),
     },
@@ -1496,14 +1572,16 @@ export function joinUnderworld(
 }
 
 export function recruitFollowers(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'recruit_followers') < 1) {
+    return fail(state, 'ปีนี้เจ้าซ่องสุมกำลังพลไปแล้ว ลองปีหน้า');
+  }
   const cost = 5000;
   if (state.silver < cost) return fail(state, `ต้องมีเงินปลุกระดมพล ${formatCurrency(cost, { compact: true })}`);
   const gained = rangeInt(40, 90, rng) + Math.round(state.stats.charisma * 0.8);
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'recruit_followers'),
       silver: state.silver - cost,
       underworld: {
         ...state.underworld,
@@ -1520,14 +1598,16 @@ export function recruitFollowers(state: GameState, rng: RngFn = Math.random): Ac
 }
 
 export function gatherSupplies(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'gather_supplies') < 1) {
+    return fail(state, 'ปีนี้เจ้าสะสมเสบียงอาวุธไปแล้ว ลองปีหน้า');
+  }
   const cost = 4000;
   if (state.silver < cost) return fail(state, `ต้องมีเงินกว้านซื้อเสบียง ${formatCurrency(cost, { compact: true })}`);
   const gained = rangeInt(50, 100, rng);
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'gather_supplies'),
       silver: state.silver - cost,
       underworld: { ...state.underworld, supplies: state.underworld.supplies + gained },
     },
@@ -1540,12 +1620,14 @@ export function gatherSupplies(state: GameState, rng: RngFn = Math.random): Acti
 }
 
 export function winPeopleSupport(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'win_support') < 1) {
+    return fail(state, 'ปีนี้เจ้าแจกเสบียงครองใจราษฎรไปแล้ว ลองปีหน้า');
+  }
   const gain = rangeInt(8, 15, rng);
   return okResult(
     {
       ...state,
-      ap: state.ap - 1,
+      yearlyActionCounts: markActivityUsed(state, 'win_support'),
       underworld: {
         ...state.underworld,
         peopleSupport: clamp(state.underworld.peopleSupport + gain, 0, 100),
@@ -1610,7 +1692,9 @@ export function establishPlayerDynasty(
 export function launchRebellionStage(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'rebellion');
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยก่อการกบฏ (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'launch_rebellion') < 1) {
+    return fail(state, 'ปีนี้เจ้าสั่งเคลื่อนทัพกบฏไปแล้ว ลองปีหน้า');
+  }
   const u = state.underworld;
   if (u.followers < 150 || u.supplies < 100 || u.peopleSupport < 35) {
     return fail(state, 'ต้องมีกำลังพล >= 150, เสบียง >= 100 และใจราษฎร >= 35% จึงชูธงกบฏได้');
@@ -1625,7 +1709,7 @@ export function launchRebellionStage(state: GameState, rng: RngFn = Math.random)
 
   const updated: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'launch_rebellion'),
     dynasty: { ...state.dynasty, stability: clamp(state.dynasty.stability - 12, 5, 100) },
     underworld: {
       ...u,
@@ -1693,7 +1777,9 @@ export function dismissAchievementToasts(state: GameState): GameState {
 // ==================== INFANT / CHILD / SOCIAL ACTIONS ====================
 
 export function babyComfortParents(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'baby_comfort') < 1) {
+    return fail(state, 'ปีนี้เจ้าอ้อนบิดามารดาไปแล้ว ลองกิจกรรมอื่นหรือโตขึ้นอีกปี');
+  }
   const isBaby = state.character.age <= 3;
   const gainFilial = rangeInt(3, 6, rng);
   const gainMind = rangeInt(4, 7, rng);
@@ -1704,7 +1790,7 @@ export function babyComfortParents(state: GameState, rng: RngFn = Math.random): 
   );
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'baby_comfort'),
     stats: clampStats({
       ...state.stats,
       filial: state.stats.filial + gainFilial,
@@ -1726,13 +1812,15 @@ export function babyComfortParents(state: GameState, rng: RngFn = Math.random): 
 }
 
 export function babyLearnSteps(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'baby_steps') < 1) {
+    return fail(state, 'ปีนี้เจ้าฝึกก้าวเดินและเรียนรู้ไปแล้ว ลองโตขึ้นอีกปี');
+  }
   const isBaby = state.character.age <= 3;
   const hpGain = rangeInt(2, 5, rng);
   const intGain = rangeInt(1, 3, rng);
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'baby_steps'),
     stats: clampStats({
       ...state.stats,
       health: state.stats.health + hpGain,
@@ -1755,12 +1843,14 @@ export function babyLearnSteps(state: GameState, rng: RngFn = Math.random): Acti
 export function childPlayVillage(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'village_play');
   if (!gate.unlocked) return fail(state, `ยังเล็กเกินไปที่จะออกไปวิ่งเล่น (${gate.reason})`);
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (getActivityRemaining(state, 'child_play') < 1) {
+    return fail(state, 'ปีนี้เจ้าวิ่งเล่นครบโควตาแล้ว');
+  }
   const hpGain = rangeInt(2, 5, rng);
   const martialGain = rangeInt(1, 3, rng);
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'child_play'),
     stats: clampStats({
       ...state.stats,
       health: state.stats.health + hpGain,
@@ -1779,7 +1869,12 @@ export function childPlayVillage(state: GameState, rng: RngFn = Math.random): Ac
 }
 
 export function spendTimeWithAllFamily(state: GameState, rng: RngFn = Math.random): ActionResult {
-  if (state.ap < 1) return fail(state, 'แรงกายปีนี้หมดแล้ว');
+  if (state.character.age < 4) {
+    return fail(state, 'เจ้ายังอยู่ในวัยทารก ลองยิ้มอ้อนหรือร้องไห้เรียกให้ผู้ใหญ่มาอุ้มแทน (เปิดเมื่ออายุ 4 ปี)');
+  }
+  if (getActivityRemaining(state, 'family_time') < 1) {
+    return fail(state, 'ปีนี้เจ้าจัดสำรับรวมญาติไปแล้ว');
+  }
   const aliveFamily = state.npcs.filter(
     (n) =>
       n.alive &&
@@ -1797,7 +1892,7 @@ export function spendTimeWithAllFamily(state: GameState, rng: RngFn = Math.rando
   );
   const next: GameState = {
     ...state,
-    ap: state.ap - 1,
+    yearlyActionCounts: markActivityUsed(state, 'family_time'),
     stats: clampStats({
       ...state.stats,
       mind: state.stats.mind + 6,
@@ -1810,6 +1905,1008 @@ export function spendTimeWithAllFamily(state: GameState, rng: RngFn = Math.rando
     `เจ้าจัดสำรับอาหารนั่งล้อมวงพูดคุยกับคนในเรือนอย่างอบอุ่น ความสัมพันธ์ทุกคนดีขึ้น`,
     'clan',
     'ใช้เวลากับครอบครัว',
+    'good',
+    rng,
+  );
+}
+
+// ==================== INDIVIDUAL NPC INTERACTIONS ====================
+
+export function infantBondWithNpc(
+  state: GameState,
+  npcId: string,
+  mode: 'smile' | 'cry',
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (state.character.age > 3) {
+    return fail(state, 'เจ้าพ้นวัยทารกแล้ว ลองพูดคุยหรือใช้เวลาร่วมกันแทน');
+  }
+  if (getActivityRemaining(state, 'npc_baby_bond') < 1) {
+    return fail(state, 'ปีนี้เจ้าอ้อนคนในเรือนครบโควตาแล้ว ลองปีหน้า');
+  }
+  const npc = state.npcs.find((n) => n.id === npcId && n.alive);
+  if (!npc) return fail(state, 'ไม่พบบุคคลผู้นี้แล้ว');
+
+  const isParent = npc.relation === 'father' || npc.relation === 'mother';
+  const relGain = mode === 'smile' ? rangeInt(7, 12, rng) : rangeInt(4, 8, rng);
+  const mindGain = mode === 'smile' ? rangeInt(3, 5, rng) : rangeInt(2, 4, rng);
+  const filialGain = isParent ? (mode === 'smile' ? rangeInt(2, 4, rng) : 1) : 0;
+  const healthGain = mode === 'cry' && rng() < 0.45 ? 1 : 0;
+
+  const text =
+    mode === 'smile'
+      ? pick(
+          [
+            `เจ้าแย้มยิ้มไร้เดียงสาแล้วยื่นแขนน้อยๆ ซุกเข้าหาอ้อมอกของ${npc.name} จนอีกฝ่ายใจละลาย โอบกอดเจ้าไว้แน่นไม่ยอมวาง`,
+            `เสียงหัวเราะคิกคักและดวงตาใสแจ๋วของเจ้าทำให้${npc.name}ลืมความเหน็ดเหนื่อยไปสิ้น ลูบศีรษะเจ้าอย่างทะนุถนอม`,
+          ],
+          rng,
+        )
+      : pick(
+          [
+            `เจ้าส่งเสียงร้องอ้อแอ้เรียกหาจน${npc.name}รีบสาวเท้าเข้ามาอุ้มขึ้นแนบอก กล่อมเบาๆ ด้วยน้ำเสียงอบอุ่น`,
+            `เจ้าเบะปากสะอื้นไห้เบาๆ ทำให้${npc.name}ตกใจรีบเข้ามาปลอบขวัญ พัดวีและเช็ดน้ำตาให้เจ้าอย่างอ่อนโยน`,
+          ],
+          rng,
+        );
+
+  const npcs = state.npcs.map((n) =>
+    n.id === npcId ? { ...n, affinity: clamp(n.affinity + relGain, -100, 100) } : n,
+  );
+
+  const next: GameState = {
+    ...state,
+    yearlyActionCounts: markActivityUsed(state, 'npc_baby_bond'),
+    stats: clampStats({
+      ...state.stats,
+      mind: state.stats.mind + mindGain,
+      filial: state.stats.filial + filialGain,
+      health: state.stats.health + healthGain,
+    }),
+    npcs,
+  };
+  return okResult(
+    next,
+    `${text} (ความสัมพันธ์กับ${npc.name} +${relGain})`,
+    'clan',
+    mode === 'smile' ? `ยิ้มอ้อน${npc.name}` : `ร้องเรียก${npc.name}`,
+    'good',
+    rng,
+  );
+}
+
+export function talkToNpc(
+  state: GameState,
+  npcId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (state.character.age < 4) {
+    return fail(state, 'เจ้ายังอยู่ในวัยทารก พูดจาไม่ชัดคำ (เปิดเมื่ออายุ 4 ปี)');
+  }
+  if (getActivityRemaining(state, 'npc_chat') < 1) {
+    return fail(state, 'ปีนี้เจ้าสนทนาไถ่ถามสารทุกข์สุกดิบครบโควตาแล้ว ลองปีหน้า');
+  }
+  const npc = state.npcs.find((n) => n.id === npcId && n.alive);
+  if (!npc) return fail(state, 'ไม่พบบุคคลผู้นี้แล้ว');
+
+  const isHostile = npc.affinity < -20 || npc.relation === 'rival';
+  const relGain = isHostile ? rangeInt(2, 5, rng) : rangeInt(4, 9, rng);
+  const mindGain = isHostile ? 1 : rangeInt(2, 4, rng);
+  const filialGain = npc.relation === 'father' || npc.relation === 'mother' ? rangeInt(1, 3, rng) : 0;
+
+  const linesByRel: Record<string, string[]> = {
+    father: [
+      `บิดาวางพู่กันลงแล้วเล่าเรื่องสมัยหนุ่มให้ฟัง พร้อมตบบ่าเจ้าเบาๆ ด้วยความภูมิใจ`,
+      `เจ้าเอ่ยปากชมฝีมือเขียนอักษรของบิดา ท่านยิ้มกว้างจนตาหยีแล้วสอนคติเตือนใจให้หนึ่งบท`,
+    ],
+    mother: [
+      `มารดาช่วยปัดฝุ่นบนไหล่เจ้าพลางถามไถ่เรื่องข้าวปลาอาหารด้วยน้ำเสียงอ่อนโยน`,
+      `เจ้าหยอกล้อมารดาจนท่านหัวเราะคิกคัก ก่อนจะแอบยัดขนมเปี๊ยะอุ่นๆ ใส่มือเจ้า`,
+    ],
+    spouse: [
+      `เจ้าและ${npc.name}นั่งคุยใต้ชายคาแลกเปลี่ยนความในใจ สายลมเย็นพัดพาความอบอุ่นเข้ามาเต็มเรือน`,
+      `เจ้าเอ่ยคำชื่นชมความใส่ใจของ${npc.name} จนอีกฝ่ายแก้มแดงระเรื่อด้วยความปลื้มปิติ`,
+    ],
+    concubine: [
+      `เจ้าสนทนาอย่างนุ่มนวลกับ${npc.name} ทำให้นางรู้สึกว่ายังอยู่ในสายตาและไม่น้อยใจ`,
+    ],
+    child: [
+      `${npc.name}เล่าเรื่องสนุกๆ ให้ฟังไม่หยุด เจ้าคอยพยักหน้าและชี้แนะด้วยความเมตตา`,
+      `เจ้ายิ้มให้กำลังใจ${npc.name} บุตรของเจ้าแววตาเป็นประกายด้วยความเชื่อมั่น`,
+    ],
+    sibling: [
+      `เจ้ากับ${npc.name}หยอกล้อรื้อฟื้นความหลังวัยเยาว์ เสียงหัวเราะดังก้องไปทั่วลานบ้าน`,
+    ],
+    default: [
+      `เจ้าประสานมือคารวะและสนทนาแลกเปลี่ยนข่าวสารบ้านเมืองกับ${npc.name} อย่างออกรส`,
+      `คำพูดอันชาญฉลาดและนอบน้อมของเจ้าทำให้${npc.name}รู้สึกประทับใจมิใช่น้อย`,
+    ],
+  };
+
+  const pool = linesByRel[npc.relation] ?? linesByRel.default;
+  const text = pick(pool, rng);
+
+  const npcs = state.npcs.map((n) =>
+    n.id === npcId
+      ? {
+          ...n,
+          affinity: clamp(n.affinity + relGain, -100, 100),
+          jealousy: n.jealousy !== undefined ? clamp(n.jealousy - 3, 0, 100) : n.jealousy,
+        }
+      : n,
+  );
+
+  const next: GameState = {
+    ...state,
+    yearlyActionCounts: markActivityUsed(state, 'npc_chat'),
+    stats: clampStats({
+      ...state.stats,
+      mind: state.stats.mind + mindGain,
+      filial: state.stats.filial + filialGain,
+      charisma: state.stats.charisma + (rng() < 0.35 ? 1 : 0),
+    }),
+    npcs,
+  };
+  return okResult(next, `${text} (ความสัมพันธ์กับ${npc.name} +${relGain})`, 'clan', `สนทนากับ${npc.name}`, 'good', rng);
+}
+
+export function spendTimeWithNpc(
+  state: GameState,
+  npcId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (state.character.age < 4) {
+    return fail(state, 'เจ้ายังอยู่ในวัยทารก ต้องรอโตกว่านี้จึงชวนจิบชาหรือเดินเล่นได้ (เปิดเมื่ออายุ 4 ปี)');
+  }
+  if (getActivityRemaining(state, 'npc_time') < 1) {
+    return fail(state, 'ปีนี้เจ้าปลีกตัวไปใช้เวลาร่วมกันครบโควตาแล้ว');
+  }
+  const npc = state.npcs.find((n) => n.id === npcId && n.alive);
+  if (!npc) return fail(state, 'ไม่พบบุคคลผู้นี้แล้ว');
+
+  const relGain = rangeInt(7, 13, rng);
+  const mindGain = rangeInt(4, 7, rng);
+  const filialGain = npc.relation === 'father' || npc.relation === 'mother' ? rangeInt(2, 5, rng) : 0;
+  const scenes = [
+    `เจ้าชวน${npc.name}จิบชาร้อนกลางศาลาสระบัว ชมปลาคราฟแหวกว่ายและพูดคุยอย่างสงบใจ`,
+    `เจ้าเดินเล่นตลาดโคมไฟยามค่ำเคียงข้าง${npc.name} เสียงขลุ่ยแว่วมาแต่ไกล ทำให้ความสัมพันธ์แน่นแฟ้นขึ้นมาก`,
+    `เจ้ากับ${npc.name}ช่วยกันปรุงน้ำแกงและนั่งล้อมสำรับอาหารอย่างเรียบง่ายแต่มากด้วยความสุข`,
+  ];
+
+  const npcs = state.npcs.map((n) =>
+    n.id === npcId
+      ? {
+          ...n,
+          affinity: clamp(n.affinity + relGain, -100, 100),
+          jealousy: n.jealousy !== undefined ? clamp(n.jealousy - 8, 0, 100) : n.jealousy,
+        }
+      : n,
+  );
+
+  const next: GameState = {
+    ...state,
+    yearlyActionCounts: markActivityUsed(state, 'npc_time'),
+    stats: clampStats({
+      ...state.stats,
+      mind: state.stats.mind + mindGain,
+      filial: state.stats.filial + filialGain,
+      health: state.stats.health + (rng() < 0.4 ? 1 : 0),
+    }),
+    npcs,
+  };
+  return okResult(
+    next,
+    `${pick(scenes, rng)} (ความสัมพันธ์กับ${npc.name} +${relGain})`,
+    'clan',
+    `ใช้เวลาร่วมกับ${npc.name}`,
+    'good',
+    rng,
+  );
+}
+
+export function askSupportFromNpc(
+  state: GameState,
+  npcId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (state.character.age < 6) {
+    return fail(state, 'เจ้ายังเล็กเกินกว่าจะขอเบี้ยอัฐหรือความช่วยเหลือ (เปิดเมื่ออายุ 6 ปี)');
+  }
+  if (getActivityRemaining(state, 'npc_support') < 1) {
+    return fail(state, 'ปีนี้เจ้าเอ่ยปากขอความอนุเคราะห์ไปแล้ว อย่าทำให้ผู้อื่นลำบากใจ');
+  }
+  const npc = state.npcs.find((n) => n.id === npcId && n.alive);
+  if (!npc) return fail(state, 'ไม่พบบุคคลผู้นี้แล้ว');
+
+  const chance = clamp(0.35 + (npc.affinity + 20) / 140, 0.15, 0.92);
+  const success = rng() < chance;
+  const age = state.character.age;
+
+  if (success) {
+    const gift =
+      age <= 11
+        ? rangeInt(250, 900, rng)
+        : age <= 17
+          ? rangeInt(800, 2200, rng)
+          : rangeInt(1500, 4500, rng);
+    const next: GameState = {
+      ...state,
+      silver: state.silver + gift,
+      yearlyActionCounts: markActivityUsed(state, 'npc_support'),
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + 3,
+      }),
+      npcs: state.npcs.map((n) =>
+        n.id === npcId ? { ...n, affinity: clamp(n.affinity - 2, -100, 100) } : n,
+      ),
+    };
+    return okResult(
+      next,
+      `${npc.name}ยิ้มอ่อนโยนแล้วหยิบถุงเงิน ${formatCurrency(gift, { compact: true })} มอบให้ พร้อมกำชับให้ใช้จ่ายอย่างรู้คุณค่า`,
+      'commerce',
+      `ขอความช่วยเหลือจาก${npc.name}`,
+      'good',
+      rng,
+    );
+  }
+
+  const next: GameState = {
+    ...state,
+    yearlyActionCounts: markActivityUsed(state, 'npc_support'),
+    stats: clampStats({
+      ...state.stats,
+      mind: state.stats.mind - 4,
+    }),
+    npcs: state.npcs.map((n) =>
+      n.id === npcId ? { ...n, affinity: clamp(n.affinity - 5, -100, 100) } : n,
+    ),
+  };
+  return okResult(
+    next,
+    `${npc.name}ถอนหายใจเบาๆ กล่าวว่าช่วงนี้ตระกูลต้องประหยัด เจ้าจึงต้องกลับมามือเปล่าพร้อมบทเรียนเรื่องการพึ่งพาตนเอง`,
+    'clan',
+    `ขอความช่วยเหลือจาก${npc.name}`,
+    'bad',
+    rng,
+  );
+}
+
+export function mendRelationWithNpc(
+  state: GameState,
+  npcId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (state.character.age < 4) {
+    return fail(state, 'เจ้ายังอยู่ในวัยทารก ยังมิอาจเอ่ยปากขออภัยเป็นเรื่องเป็นราว (เปิดเมื่ออายุ 4 ปี)');
+  }
+  if (getActivityRemaining(state, 'npc_mend') < 1) {
+    return fail(state, 'ปีนี้เจ้าเอ่ยปากขออภัยไปแล้ว ให้เวลาช่วยเยียวยาใจก่อน');
+  }
+  const npc = state.npcs.find((n) => n.id === npcId && n.alive);
+  if (!npc) return fail(state, 'ไม่พบบุคคลผู้นี้แล้ว');
+
+  const chance = clamp(0.42 + state.stats.charisma * 0.004 + (npc.affinity + 60) * 0.002, 0.25, 0.88);
+  const ok = rng() < chance;
+  if (ok) {
+    const gain = rangeInt(10, 18, rng);
+    const next: GameState = {
+      ...state,
+      yearlyActionCounts: markActivityUsed(state, 'npc_mend'),
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + 4,
+        karma: state.stats.karma + 2,
+      }),
+      npcs: state.npcs.map((n) =>
+        n.id === npcId
+          ? {
+              ...n,
+              affinity: clamp(n.affinity + gain, -100, 100),
+              jealousy: n.jealousy !== undefined ? clamp(n.jealousy - 20, 0, 100) : n.jealousy,
+            }
+          : n,
+      ),
+    };
+    return okResult(
+      next,
+      `เจ้าน้อมกายขออภัยอย่างจริงใจต่อหน้า${npc.name} อารมณ์ขุ่นเคืองที่ค้างคาใจค่อยๆ คลายลง (ความสัมพันธ์ +${gain})`,
+      'clan',
+      `ปรับความเข้าใจกับ${npc.name}`,
+      'good',
+      rng,
+    );
+  }
+
+  const next: GameState = {
+    ...state,
+    yearlyActionCounts: markActivityUsed(state, 'npc_mend'),
+    stats: clampStats({ ...state.stats, mind: state.stats.mind - 3 }),
+    npcs: state.npcs.map((n) =>
+      n.id === npcId ? { ...n, affinity: clamp(n.affinity - 3, -100, 100) } : n,
+    ),
+  };
+  return okResult(
+    next,
+    `${npc.name}ยังคงเบือนหน้าหนีและเอ่ยว่า "คำพูดนั้นเอ่ยไปแล้วไม่อาจเก็บคืน" บรรยากาศยังคงตึงเครียด`,
+    'clan',
+    `ปรับความเข้าใจกับ${npc.name}`,
+    'bad',
+    rng,
+  );
+}
+
+// ==================== CAREER / OFFICE DAILY ACTIONS ====================
+
+export { getAnnualLivingCost } from './yearEngine';
+
+export function workHardAtOffice(state: GameState, rng: RngFn = Math.random): ActionResult {
+  const isOfficial = state.court.officeRank !== 0;
+  const isSect = Boolean(state.jianghu.sectId);
+  if (!isOfficial && !isSect) {
+    return fail(state, 'เจ้ายังไม่ได้รับราชการหรือเข้าสังกัดสำนักยุทธ์ใด');
+  }
+  if (getActivityRemaining(state, 'work_hard') < 1) {
+    return fail(state, 'ปีนี้เจ้าทุ่มเทงานประจำตำแหน่งครบโควตาแล้ว ลองปีหน้า');
+  }
+
+  if (isOfficial) {
+    const meritGain = rangeInt(10, 18, rng);
+    const favorGain = rangeInt(2, 6, rng);
+    const bonus = rangeInt(1200, 3200, rng);
+    const court = {
+      ...state.court,
+      merit: state.court.merit + meritGain,
+      emperorFavor: clamp(state.court.emperorFavor + favorGain, 0, 100),
+    };
+    const stats = clampStats({
+      ...state.stats,
+      reputation: state.stats.reputation + rangeInt(2, 5, rng),
+      mind: state.stats.mind - 3,
+    });
+    return okResult(
+      {
+        ...state,
+        silver: state.silver + bonus,
+        court,
+        stats,
+        yearlyActionCounts: markActivityUsed(state, 'work_hard'),
+      },
+      `เจ้าตรากตรำสะสางฎีกาและบัญชีหลวงจนดึกดื่น ผลงาน +${meritGain}, ความโปรดปราน +${favorGain} และได้รับเบี้ยรางวัล ${formatCurrency(bonus)}`,
+      'court',
+      'ตั้งใจรับราชการ',
+      'good',
+      rng,
+    );
+  }
+
+  const qiGain = rangeInt(10, 18, rng);
+  const meritGain = rangeInt(8, 15, rng);
+  const bonus = rangeInt(800, 2000, rng);
+  const sectName = state.jianghu.sectId ? SECTS[state.jianghu.sectId].name : 'สำนัก';
+  return okResult(
+    {
+      ...state,
+      silver: state.silver + bonus,
+      jianghu: {
+        ...state.jianghu,
+        qiProgress: clamp(state.jianghu.qiProgress + qiGain, 0, 100),
+        sectMerit: state.jianghu.sectMerit + meritGain,
+        jianghuFame: clamp(state.jianghu.jianghuFame + 3, 0, 100),
+      },
+      stats: clampStats({ ...state.stats, mind: state.stats.mind - 2 }),
+      yearlyActionCounts: markActivityUsed(state, 'work_hard'),
+    },
+    `เจ้าทุ่มเทดูแลภารกิจของ「${sectName}」จนศิษย์พี่ชื่นชม ลมปราณ +${qiGain}%, ความดีความชอบ +${meritGain} และรับส่วนแบ่ง ${formatCurrency(bonus)}`,
+    'jianghu',
+    'ขยันรับใช้สำนัก',
+    'good',
+    rng,
+  );
+}
+
+export function slackOffAtOffice(state: GameState, rng: RngFn = Math.random): ActionResult {
+  const isOfficial = state.court.officeRank !== 0;
+  const isSect = Boolean(state.jianghu.sectId);
+  if (!isOfficial && !isSect) {
+    return fail(state, 'เจ้ายังไม่มีตำแหน่งงานให้แอบอู้พักผ่อน');
+  }
+  if (getActivityRemaining(state, 'work_slack') < 1) {
+    return fail(state, 'ปีนี้เจ้าแอบอู้พักผ่อนไปแล้ว หากบ่อยเกินไปจะถูกจับได้!');
+  }
+
+  const caught = rng() < 0.34;
+  if (isOfficial) {
+    const court = {
+      ...state.court,
+      emperorFavor: clamp(state.court.emperorFavor - (caught ? 6 : 0), 0, 100),
+      merit: Math.max(0, state.court.merit - (caught ? 5 : 0)),
+    };
+    const stats = clampStats({ ...state.stats, mind: state.stats.mind + (caught ? 3 : 8) });
+    return okResult(
+      { ...state, court, stats, yearlyActionCounts: markActivityUsed(state, 'work_slack') },
+      caught
+        ? 'แอบงีบในหอเอกสารแล้วถูกเสนาบดีเดินมาเจอเข้า! โดนตำหนิจนความโปรดปราน -6 และผลงาน -5'
+        : 'เจ้าแอบหนีบหนังสือไปงีบหลับหลังม่านไหมในหอเอกสาร จิบชาหอมสบายใจ ขวัญกำลังใจ +8',
+      'court',
+      'แอบอู้พักผ่อน',
+      caught ? 'bad' : 'good',
+      rng,
+    );
+  }
+
+  const jianghu = {
+    ...state.jianghu,
+    sectMerit: Math.max(0, state.jianghu.sectMerit - (caught ? 4 : 0)),
+  };
+  const stats = clampStats({ ...state.stats, mind: state.stats.mind + (caught ? 3 : 8) });
+  return okResult(
+    { ...state, jianghu, stats, yearlyActionCounts: markActivityUsed(state, 'work_slack') },
+    caught
+      ? 'อู้ฝึกไปจิบน้ำชาใต้ต้นไผ่แล้วถูกผู้อาวุโสจับได้! ถูกลดความดีความชอบ -4'
+      : 'เจ้าแอบหลบไปนอนชมเมฆริมผาและจิบชาหอมอย่างสำราญใจ ขวัญกำลังใจ +8',
+    'jianghu',
+    'อู้ฝึกพักใจ',
+    caught ? 'bad' : 'good',
+    rng,
+  );
+}
+
+export function askRaiseAtOffice(state: GameState, rng: RngFn = Math.random): ActionResult {
+  if (state.court.officeRank === 0) {
+    return fail(state, 'ต้องรับราชการเสียก่อนจึงจะทูลขอเพิ่มเบี้ยหวัดได้');
+  }
+  if (getActivityRemaining(state, 'work_raise') < 1) {
+    return fail(state, 'ปีนี้เจ้าทูลขอเพิ่มเบี้ยหวัดไปแล้ว ลองปีหน้า');
+  }
+
+  const score = state.court.emperorFavor * 0.6 + state.court.merit * 0.35 + rng() * 35;
+  if (score >= 52) {
+    const bonus = Math.round(rangeInt(3000, 9000, rng) + Math.max(0, state.court.merit * 40));
+    return okResult(
+      {
+        ...state,
+        silver: state.silver + bonus,
+        stats: clampStats({ ...state.stats, mind: state.stats.mind + 5 }),
+        yearlyActionCounts: markActivityUsed(state, 'work_raise'),
+      },
+      `ราชสำนักเห็นแก่ความเหน็ดเหนื่อย พระราชทานเบี้ยหวัดพิเศษเพิ่ม ${formatCurrency(bonus)}!`,
+      'court',
+      'ทูลขอเพิ่มเบี้ยหวัด',
+      'good',
+      rng,
+    );
+  }
+
+  return okResult(
+    {
+      ...state,
+      court: { ...state.court, emperorFavor: clamp(state.court.emperorFavor - 3, 0, 100) },
+      stats: clampStats({ ...state.stats, mind: state.stats.mind - 4 }),
+      yearlyActionCounts: markActivityUsed(state, 'work_raise'),
+    },
+    'ท้องพระโรงเอ่ยเตือนว่า "ท้องพระคลังยามนี้ตึงมือ จงสร้างผลงานเพิ่มก่อน" (ความโปรดปราน -3)',
+    'court',
+    'ทูลขอเพิ่มเบี้ยหวัด',
+    'bad',
+    rng,
+  );
+}
+
+export function resignOffice(state: GameState, rng: RngFn = Math.random): ActionResult {
+  if (state.court.officeRank === 0) {
+    return fail(state, 'เจ้าไม่ได้ดำรงตำแหน่งขุนนางอยู่');
+  }
+  const prevTitle = state.court.officeTitle;
+  return okResult(
+    {
+      ...state,
+      court: {
+        ...state.court,
+        officeRank: 0,
+        officeTitle: 'ราษฎรสามัญ',
+        track: 'none',
+        annualCase: null,
+        annualCaseResolved: false,
+      },
+      stats: clampStats({ ...state.stats, mind: state.stats.mind + 8, reputation: state.stats.reputation + 2 }),
+    },
+    `เจ้าถอดหมวกขุนนางวางบนโต๊ะ ถวายฎีกาลาออกจากตำแหน่ง「${prevTitle}」อย่างสง่างาม กลับคืนสู่ชีวิตอิสระ`,
+    'court',
+    'ลาออกจากตำแหน่ง',
+    'neutral',
+    rng,
+  );
+}
+
+// ==================== SAVINGS BANK (หอเงินตรา) & LUXURY COLLECTIBLES ====================
+
+export interface LuxuryItemDef {
+  id: string;
+  name: string;
+  hanzi: string;
+  category: 'mount' | 'treasure' | 'estate';
+  price: Currency;
+  charismaBonus: number;
+  reputationBonus: number;
+  desc: string;
+}
+
+export const LUXURY_ITEMS: LuxuryItemDef[] = [
+  {
+    id: 'lux_ferghana_horse',
+    name: 'ม้าเหงื่อโลหิตแดนตะวันตก',
+    hanzi: '汗血馬',
+    category: 'mount',
+    price: 45000,
+    charismaBonus: 6,
+    reputationBonus: 8,
+    desc: 'อาชาศึกขนแดงชาดฝีเท้าปานลมกรด สัญลักษณ์แห่งเกียรติยศของขุนพลและผู้ดี',
+  },
+  {
+    id: 'lux_sandalwood_sedan',
+    name: 'เกี้ยวไม้จันทร์หอมแปดคนหาม',
+    hanzi: '檀香轎',
+    category: 'mount',
+    price: 65000,
+    charismaBonus: 9,
+    reputationBonus: 10,
+    desc: 'เกี้ยวแกะสลักมังกรเมฆาส่งกลิ่นหอมจรุง ผู้คนทั่วถนนหลวงล้วนหลีกทางให้',
+  },
+  {
+    id: 'lux_jade_guqin',
+    name: 'กู่ฉินหยกขาวโบราณ',
+    hanzi: '白玉琴',
+    category: 'treasure',
+    price: 38000,
+    charismaBonus: 7,
+    reputationBonus: 6,
+    desc: 'เครื่องดนตรีล้ำค่าสมัยบรรพชน เสียงใสกังวานราวหยกกระทบกันกลางสายลม',
+  },
+  {
+    id: 'lux_ancestral_armor',
+    name: 'ชุดเกราะทองคำบรรพชน',
+    hanzi: '金甲胄',
+    category: 'treasure',
+    price: 88000,
+    charismaBonus: 8,
+    reputationBonus: 14,
+    desc: 'เกราะเกล็ดทองเหลืองอร่ามสลักลายพยัคฆ์ แค่แขวนในห้องโถงก็น่าเกรงขาม',
+  },
+  {
+    id: 'lux_calligraphy_scroll',
+    name: 'ม้วนอักษรพู่กันมหาปราชญ์',
+    hanzi: '古墨寶',
+    category: 'treasure',
+    price: 52000,
+    charismaBonus: 5,
+    reputationBonus: 11,
+    desc: 'ลายมือแท้จากกวีเอกยุคเก่า ยิ่งเก็บนานยิ่งทรงคุณค่าในหมู่บัณฑิต',
+  },
+  {
+    id: 'lux_private_junk',
+    name: 'เรือสำเภาใบไหมส่วนตัว',
+    hanzi: '錦帆船',
+    category: 'mount',
+    price: 120000,
+    charismaBonus: 11,
+    reputationBonus: 15,
+    desc: 'เรือสำเภาสามชั้นประดับโคมทอง เหมาะแก่การล่องเจียงหนานและต้อนรับขุนนางใหญ่',
+  },
+  {
+    id: 'lux_lotus_island_manor',
+    name: 'คฤหาสน์เกาะสระบัวส่วนตัว',
+    hanzi: '蓮島莊',
+    category: 'estate',
+    price: 185000,
+    charismaBonus: 14,
+    reputationBonus: 20,
+    desc: 'เกาะสระบัวกลางทะเลสาบเงียบสงบ ศาลาหยกขาวตั้งตระหง่านเหนือหมอกเช้า',
+  },
+];
+
+export function depositToBank(
+  state: GameState,
+  amount: Currency,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (getActivityRemaining(state, 'bank_tx') < 1) {
+    return fail(state, 'ปีนี้เจ้าทำธุรกรรมที่หอเงินตราครบโควตาแล้ว ลองปีหน้า');
+  }
+  const safeAmt = Math.max(1000, Math.round(amount));
+  if (state.silver < safeAmt) {
+    return fail(state, `เงินสดติดตัวไม่พอฝาก (ต้องการ ${formatCurrency(safeAmt)})`);
+  }
+  const nextSavings = Math.max(0, Math.round((state.bankSavings ?? 0) + safeAmt));
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - safeAmt,
+      bankSavings: nextSavings,
+      yearlyActionCounts: markActivityUsed(state, 'bank_tx'),
+    },
+    `ฝากเงินเข้าหอเงินตรา ${formatCurrency(safeAmt)} รับดอกเบี้ย 4%/ปี (ยอดฝากรวม ${formatCurrency(nextSavings)})`,
+    'commerce',
+    'ฝากเงินหอเงินตรา',
+    'good',
+    rng,
+  );
+}
+
+export function withdrawFromBank(
+  state: GameState,
+  amount: Currency,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (getActivityRemaining(state, 'bank_tx') < 1) {
+    return fail(state, 'ปีนี้เจ้าทำธุรกรรมที่หอเงินตราครบโควตาแล้ว ลองปีหน้า');
+  }
+  const currentSavings = Math.max(0, Math.round(state.bankSavings ?? 0));
+  const safeAmt = Math.min(currentSavings, Math.max(1000, Math.round(amount)));
+  if (currentSavings <= 0 || safeAmt <= 0) {
+    return fail(state, 'ไม่มีเงินฝากคงเหลือในหอเงินตรา');
+  }
+  const nextSavings = currentSavings - safeAmt;
+  return okResult(
+    {
+      ...state,
+      silver: state.silver + safeAmt,
+      bankSavings: nextSavings,
+      yearlyActionCounts: markActivityUsed(state, 'bank_tx'),
+    },
+    `ถอนเงินจากหอเงินตรา ${formatCurrency(safeAmt)} เรียบร้อย (คงเหลือฝาก ${formatCurrency(nextSavings)})`,
+    'commerce',
+    'ถอนเงินหอเงินตรา',
+    'neutral',
+    rng,
+  );
+}
+
+export function buyLuxuryItem(
+  state: GameState,
+  itemId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const item = LUXURY_ITEMS.find((x) => x.id === itemId);
+  if (!item) return fail(state, 'ไม่พบของสะสมชิ้นนี้');
+  const owned = state.ownedLuxuries ?? [];
+  if (owned.includes(itemId)) return fail(state, `เจ้าครอบครอง「${item.name}」อยู่แล้ว`);
+  if (getActivityRemaining(state, 'luxury_buy') < 1) {
+    return fail(state, 'ปีนี้เจ้าเลือกซื้อของสะสมล้ำค่าครบโควตาแล้ว ลองปีหน้า');
+  }
+  if (state.silver < item.price) {
+    return fail(state, `เงินสดไม่พอซื้อ (ต้องการ ${formatCurrency(item.price)})`);
+  }
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - item.price,
+      ownedLuxuries: [...owned, itemId],
+      stats: clampStats({
+        ...state.stats,
+        charisma: state.stats.charisma + item.charismaBonus,
+        reputation: state.stats.reputation + item.reputationBonus,
+        mind: state.stats.mind + 5,
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'luxury_buy'),
+    },
+    `ได้ครอบครอง「${item.name}」 (${formatCurrency(item.price)})! บารมี +${item.charismaBonus}, เกียรติยศ +${item.reputationBonus}`,
+    'commerce',
+    'ซื้อของสะสมคหบดี',
+    'good',
+    rng,
+  );
+}
+
+// ==================== ROUND 5: LEISURE, TEMPLE, RENAME, PETS & ADOPTION ====================
+
+export interface PetCatalogItem {
+  kind: 'cat' | 'dog' | 'bird' | 'rabbit';
+  label: string;
+  price: Currency;
+  desc: string;
+}
+
+export const PET_CATALOG: PetCatalogItem[] = [
+  {
+    kind: 'cat',
+    label: 'แมวส้มจวน',
+    price: 1500,
+    desc: 'แมวอ้วนขนส้มจอมขี้อ้อน ช่วยจับหนูในคลังและเยียวยาจิตใจยามเหน็ดเหนื่อย',
+  },
+  {
+    kind: 'dog',
+    label: 'สุนัขเฝ้าเรือน',
+    price: 2000,
+    desc: 'สหายสี่ขาซื่อสัตย์ เห่าเตือนภัยยามดึกและคอยต้อนรับหน้าประตูจวนเสมอ',
+  },
+  {
+    kind: 'bird',
+    label: 'นกขุนทอง',
+    price: 2500,
+    desc: 'นกน้อยเสียงใสพูดเลียนคำทักทายได้ สร้างสีสันในศาลาสวนหลังบ้าน',
+  },
+  {
+    kind: 'rabbit',
+    label: 'กระต่ายหยก',
+    price: 1200,
+    desc: 'กระต่ายขนขาวนุ่มดุจหิมะ เป็นที่รักยิ่งของเด็กๆ และผู้คนในเรือนใน',
+  },
+];
+
+export function visitTavern(state: GameState, rng: RngFn = Math.random): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'tavern');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเข้าโรงเตี๊ยม (${gate.reason})`);
+  if (getActivityRemaining(state, 'tavern_visit') < 1) {
+    return fail(state, 'ปีนี้เจ้าแวะโรงเตี๊ยมบ่อยแล้ว ระวังสุราทำร้ายสุขภาพ');
+  }
+  const cost = 800;
+  if (state.silver < cost) {
+    return fail(state, `ทรัพย์ไม่พอค่าอาหารสุรา (ต้องการ ${formatCurrency(cost)})`);
+  }
+  const scene = pick(
+    [
+      'เจ้าจิบสุราดอกเหมยอุ่นๆ เคล้ากับเนื้อตุ๋นเครื่องเทศ ฟังนักเล่านิทานขับขานตำนานยุทธภพอย่างเพลิดเพลิน',
+      'เสียงดีดผีผาแว่วก้องทั่วหอสุรา เจ้าได้แลกเปลี่ยนข่าวสารบ้านเมืองกับสหายแปลกหน้าจนจิตใจปลอดโปร่ง',
+    ],
+    rng,
+  );
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - cost,
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + rangeInt(6, 10, rng),
+        charisma: state.stats.charisma + (rng() < 0.45 ? 2 : 1),
+        health: state.stats.health - (rng() < 0.25 ? 2 : 0),
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'tavern_visit'),
+    },
+    `${scene} (ค่าใช้จ่าย ${formatCurrency(cost)})`,
+    'life',
+    'โรงเตี๊ยมและหอสุรา',
+    'good',
+    rng,
+  );
+}
+
+export function visitOpera(state: GameState, rng: RngFn = Math.random): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'opera');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยชมโรงงิ้ว (${gate.reason})`);
+  if (getActivityRemaining(state, 'opera_visit') < 1) {
+    return fail(state, 'ปีนี้เจ้าชมโรงงิ้วครบโควตาแล้ว ลองปีหน้า');
+  }
+  const cost = 600;
+  if (state.silver < cost) {
+    return fail(state, `ทรัพย์ไม่พอซื้อตั๋วโรงงิ้ว (ต้องการ ${formatCurrency(cost)})`);
+  }
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - cost,
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + rangeInt(5, 9, rng),
+        intellect: state.stats.intellect + 1,
+        charisma: state.stats.charisma + 2,
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'opera_visit'),
+    },
+    `เจ้านั่งจิบชาชมงิ้วชุดใหญ่บนระเบียงไม้ เรื่องราววีรบุรุษและบทกวีช่วยเติมเต็มขวัญกำลังใจและรสนิยม (${formatCurrency(cost)})`,
+    'life',
+    'ชมโรงงิ้ว',
+    'good',
+    rng,
+  );
+}
+
+export function visitTemple(
+  state: GameState,
+  mode: 'pray' | 'meditate',
+  rng: RngFn = Math.random,
+): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'temple');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเข้าวัดสงบจิต (${gate.reason})`);
+  if (getActivityRemaining(state, 'temple_visit') < 1) {
+    return fail(state, 'ปีนี้เจ้าเดินทางไปสักการะที่วัดครบโควตาแล้ว ลองปีหน้า');
+  }
+  const cost = mode === 'pray' ? 500 : 0;
+  if (state.silver < cost) {
+    return fail(state, `ทรัพย์ไม่พอทำบุญจุดธูป (ต้องการ ${formatCurrency(cost)})`);
+  }
+
+  if (mode === 'pray') {
+    return okResult(
+      {
+        ...state,
+        silver: state.silver - cost,
+        character: { ...state.character, totalCharityGiven: state.character.totalCharityGiven + cost },
+        stats: clampStats({
+          ...state.stats,
+          karma: state.stats.karma + rangeInt(4, 8, rng),
+          mind: state.stats.mind + rangeInt(4, 7, rng),
+          filial: state.stats.filial + 2,
+        }),
+        yearlyActionCounts: markActivityUsed(state, 'temple_visit'),
+      },
+      'เจ้าจุดธูปขอพรให้วงศ์ตระกูลอยู่เย็นเป็นสุข กลิ่นควันธูปบางเบาทำให้จิตใจสงบและสั่งสมบุญกุศล',
+      'life',
+      'ไหว้พระขอพร',
+      'good',
+      rng,
+    );
+  }
+
+  return okResult(
+    {
+      ...state,
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + rangeInt(7, 12, rng),
+        health: state.stats.health + 2,
+        karma: state.stats.karma + 2,
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'temple_visit'),
+    },
+    'เจ้านั่งสงบจิตใต้ต้นโพธิ์ใหญ่กลางลานวัด ฟังเสียงระฆังทองเหลืองจนคลายความกังวลไปสิ้น',
+    'life',
+    'นั่งสมาธิสงบใจ',
+    'good',
+    rng,
+  );
+}
+
+export function renameCharacter(
+  state: GameState,
+  newSurname: string,
+  newGivenName: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'rename');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเปลี่ยนชื่อ-นามสกุล (${gate.reason})`);
+  if (getActivityRemaining(state, 'rename_char') < 1) {
+    return fail(state, 'ปีนี้เจ้าจดทะเบียนเปลี่ยนชื่อไปแล้ว ลองปีหน้า');
+  }
+  const surname = newSurname.trim();
+  const givenName = newGivenName.trim();
+  if (!surname || !givenName) {
+    return fail(state, 'กรุณากรอกทั้งแซ่และชื่อให้ครบถ้วน');
+  }
+  const cost = 1000;
+  if (state.silver < cost) {
+    return fail(state, `ค่าธรรมเนียมคัดทะเบียนไม่พอ (ต้องการ ${formatCurrency(cost)})`);
+  }
+  const fullName = `${surname}${givenName}`;
+  const oldName = state.character.fullName;
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - cost,
+      familyName: surname,
+      character: {
+        ...state.character,
+        surname,
+        givenName,
+        fullName,
+      },
+      yearlyActionCounts: markActivityUsed(state, 'rename_char'),
+    },
+    `เปลี่ยนชื่อจาก「${oldName}」เป็น「${fullName}」และสลักลงทะเบียนตระกูลเรียบร้อยแล้ว (${formatCurrency(cost)})`,
+    'life',
+    'เปลี่ยนชื่อ-นามสกุล',
+    'neutral',
+    rng,
+  );
+}
+
+export function adoptPet(
+  state: GameState,
+  kind: 'cat' | 'dog' | 'bird' | 'rabbit',
+  name: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'pet');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยเลี้ยงสัตว์ (${gate.reason})`);
+  const existing = state.pets ?? [];
+  if (existing.length >= 3) {
+    return fail(state, 'ในจวนมีสัตว์เลี้ยงครบ 3 ตัวแล้ว ดูแลเท่าที่มีให้ทั่วถึงก่อน');
+  }
+  const def = PET_CATALOG.find((p) => p.kind === kind);
+  if (!def) return fail(state, 'ไม่พบชนิดสัตว์เลี้ยงนี้');
+  if (state.silver < def.price) {
+    return fail(state, `ทรัพย์ไม่พอรับเลี้ยง${def.label} (ต้องการ ${formatCurrency(def.price)})`);
+  }
+  const cleanName = name.trim() || def.label;
+  const pet = {
+    id: uid('pet', rng),
+    kind,
+    name: cleanName,
+    age: 0,
+    affinity: 65,
+  };
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - def.price,
+      pets: [...existing, pet],
+      stats: clampStats({ ...state.stats, mind: state.stats.mind + 6 }),
+    },
+    `รับเลี้ยง${def.label}ชื่อ「${cleanName}」เข้าจวนแล้ว! เสียงร้องและท่วงท่าน่ารักช่วยให้เรือนมีชีวิตชีวาขึ้นมาก`,
+    'clan',
+    `รับเลี้ยง${cleanName}`,
+    'good',
+    rng,
+  );
+}
+
+export function careForPet(
+  state: GameState,
+  petId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  if (getActivityRemaining(state, 'pet_care') < 1) {
+    return fail(state, 'ปีนี้เจ้าเล่นและดูแลสัตว์เลี้ยงครบโควตาแล้ว ลองปีหน้า');
+  }
+  const pets = state.pets ?? [];
+  const target = pets.find((p) => p.id === petId);
+  if (!target) return fail(state, 'ไม่พบสัตว์เลี้ยงตัวนี้ในจวน');
+  const updatedPets = pets.map((p) =>
+    p.id === petId ? { ...p, affinity: clamp(p.affinity + rangeInt(8, 15, rng), 0, 100) } : p,
+  );
+  return okResult(
+    {
+      ...state,
+      pets: updatedPets,
+      stats: clampStats({
+        ...state.stats,
+        mind: state.stats.mind + rangeInt(4, 8, rng),
+        health: state.stats.health + (rng() < 0.4 ? 1 : 0),
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'pet_care'),
+    },
+    `เจ้าป้อนอาหารและลูบขนเล่นกับ「${target.name}」อย่างเอ็นดู ขวัญกำลังใจสดใสขึ้นมาก`,
+    'clan',
+    `ดูแล${target.name}`,
+    'good',
+    rng,
+  );
+}
+
+export function adoptChild(state: GameState, rng: RngFn = Math.random): ActionResult {
+  const gate = checkAgeGate(state.character.age, 'adopt_child');
+  if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยรับบุตรบุญธรรม (${gate.reason})`);
+  if (getActivityRemaining(state, 'adopt_child') < 1) {
+    return fail(state, 'ปีนี้เจ้ารับบุตรบุญธรรมเข้าสกุลไปแล้ว ลองปีหน้า');
+  }
+  const cost = 3000;
+  if (state.silver < cost) {
+    return fail(state, `ทรัพย์ไม่พอจัดพิธีรับบุตรบุญธรรม (ต้องการ ${formatCurrency(cost)})`);
+  }
+  const child = createChildNpc(state, null, undefined, rng);
+  const adoptedChild = {
+    ...child,
+    age: rangeInt(2, 8, rng),
+    roleTitle: child.gender === 'male' ? 'บุตรบุญธรรมแห่งสกุล' : 'ธิดาบุญธรรมแห่งสกุล',
+    memoryFlags: Array.from(new Set([...child.memoryFlags, 'saved_life'])),
+  };
+  const nextNpcs = normalizeWillShares([...state.npcs, adoptedChild]);
+  return okResult(
+    {
+      ...state,
+      silver: state.silver - cost,
+      npcs: nextNpcs,
+      clanPrestige: clamp(state.clanPrestige + 3, 0, 100),
+      stats: clampStats({
+        ...state.stats,
+        karma: state.stats.karma + 6,
+        mind: state.stats.mind + 6,
+      }),
+      yearlyActionCounts: markActivityUsed(state, 'adopt_child'),
+    },
+    `รับอุปการะ「${adoptedChild.name}」วัย ${adoptedChild.age} ปี เข้าเป็น${adoptedChild.roleTitle} สกุล${state.familyName} (${formatCurrency(cost)})`,
+    'clan',
+    'รับบุตรบุญธรรม',
     'good',
     rng,
   );

@@ -25,7 +25,13 @@ export type AgeGateKey =
   | 'will'
   | 'charity'
   | 'underworld'
-  | 'rebellion';
+  | 'rebellion'
+  | 'adopt_child'
+  | 'tavern'
+  | 'opera'
+  | 'temple'
+  | 'rename'
+  | 'pet';
 
 export interface AgeGateRule {
   minAge: number;
@@ -59,6 +65,12 @@ export const AGE_GATES: Record<AgeGateKey, AgeGateRule> = {
   will: { minAge: 18, label: 'จัดทำพินัยกรรม', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
   underworld: { minAge: 16, label: 'เส้นทางนอกคอก', lockReason: 'เปิดเมื่ออายุ 16 ปี' },
   rebellion: { minAge: 18, label: 'ก่อกบฏชิงแผ่นดิน', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
+  adopt_child: { minAge: 20, label: 'รับบุตรบุญธรรม', lockReason: 'เปิดเมื่ออายุ 20 ปี' },
+  tavern: { minAge: 16, label: 'โรงเตี๊ยม/สุราอาหาร', lockReason: 'เปิดเมื่ออายุ 16 ปี' },
+  opera: { minAge: 12, label: 'ชมโรงงิ้ว', lockReason: 'เปิดเมื่ออายุ 12 ปี' },
+  temple: { minAge: 6, label: 'เข้าวัดสงบจิต', lockReason: 'เปิดเมื่ออายุ 6 ปี' },
+  rename: { minAge: 18, label: 'เปลี่ยนชื่อ-นามสกุล', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
+  pet: { minAge: 6, label: 'สัตว์เลี้ยง', lockReason: 'เปิดเมื่ออายุ 6 ปี' },
 };
 
 export interface AgeGateStatus {
@@ -186,4 +198,87 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
     },
   );
   return quests;
+}
+
+// ==================== PER-ACTIVITY YEARLY LIMITS ====================
+
+export const ACTIVITY_LIMITS = {
+  baby_comfort: 1,
+  baby_steps: 1,
+  child_play: 2,
+  study_books: 2,
+  practice_martial: 2,
+  cultivate_qi: 1,
+  learn_manual: 2,
+  travel_region: 1,
+  duel: 1,
+  dice_hall: 2,
+  charity: 1,
+  caravan: 2,
+  open_business: 2,
+  upgrade_business: 2,
+  marry: 1,
+  concubine: 1,
+  have_child: 1,
+  educate_child: 1,
+  discipline_child: 1,
+  family_time: 1,
+  reconcile: 1,
+  send_gift: 3,
+  npc_chat: 3,
+  npc_time: 2,
+  npc_support: 1,
+  npc_mend: 1,
+  npc_baby_bond: 2,
+  exam: 1,
+  court_case: 1,
+  memorial: 1,
+  frame_rival: 1,
+  bribe: 1,
+  work_hard: 2,
+  work_slack: 1,
+  work_raise: 1,
+  bank_tx: 3,
+  luxury_buy: 2,
+  career_minigame: 1,
+  tavern_visit: 2,
+  opera_visit: 2,
+  temple_visit: 2,
+  pet_care: 2,
+  rename_char: 1,
+  adopt_child: 1,
+  inner_palace: 1,
+  sect_join: 1,
+  sect_challenge: 1,
+  pay_grudge: 1,
+  underworld_action: 1,
+  recruit_followers: 1,
+  gather_supplies: 1,
+  win_support: 1,
+  launch_rebellion: 1,
+} as const;
+
+export type ActivityLimitKey = keyof typeof ACTIVITY_LIMITS;
+
+export function getActivityLimit(key: ActivityLimitKey): number {
+  return ACTIVITY_LIMITS[key];
+}
+
+export function getActivityUsed(state: GameState, key: ActivityLimitKey): number {
+  return state.yearlyActionCounts?.[key] ?? 0;
+}
+
+export function getActivityRemaining(state: GameState, key: ActivityLimitKey): number {
+  return Math.max(0, getActivityLimit(key) - getActivityUsed(state, key));
+}
+
+export function markActivityUsed(
+  state: GameState,
+  key: ActivityLimitKey,
+): Record<string, number> {
+  const prev = state.yearlyActionCounts ?? {};
+  return {
+    ...prev,
+    [key]: (prev[key] ?? 0) + 1,
+  };
 }

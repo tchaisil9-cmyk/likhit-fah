@@ -34,3 +34,8 @@ export {
   SceneBanner,
   type SceneBannerProps,
 } from './SceneBanner';
+
+export {
+  CurrencyPill,
+  type CurrencyPillProps,
+} from './CurrencyPill';

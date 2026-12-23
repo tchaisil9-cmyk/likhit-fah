@@ -16,11 +16,14 @@ import {
   checkAgeGate,
   childPlayVillage,
   cultivateQi,
+  getActivityLimit,
+  getActivityRemaining,
   getLifeStageThaiLabel,
   giveCharity,
   practiceMartial,
   studyBooks,
   type ActionResult,
+  type ActivityLimitKey,
 } from '../../engine';
 import type { GameState } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
@@ -34,9 +37,9 @@ export interface YearlyActionModalProps {
 
 interface YearlyChoice {
   id: string;
+  limitKey: ActivityLimitKey;
   label: string;
   hint: string;
-  costAp: number;
   costSilver?: number;
   disabled: boolean;
   disabledReason?: string;
@@ -44,30 +47,37 @@ interface YearlyChoice {
   run: () => ActionResult;
 }
 
+function makeQuotaInfo(state: GameState, key: ActivityLimitKey) {
+  const remaining = getActivityRemaining(state, key);
+  const limit = getActivityLimit(key);
+  return { remaining, limit, exhausted: remaining <= 0 };
+}
+
 function buildChoices(state: GameState): YearlyChoice[] {
   const { age } = state.character;
-  const ap = state.ap;
   const candidates: YearlyChoice[] = [];
 
   if (age <= 3) {
+    const qComfort = makeQuotaInfo(state, 'baby_comfort');
+    const qSteps = makeQuotaInfo(state, 'baby_steps');
     candidates.push(
       {
         id: 'baby_comfort',
+        limitKey: 'baby_comfort',
         label: 'ยิ้มอ้อนบิดามารดา',
         hint: 'วัยทารก · เพิ่มความกตัญญูและความเอ็นดู',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: qComfort.exhausted,
+        disabledReason: qComfort.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <Smile size={18} />,
         run: () => babyComfortParents(state),
       },
       {
         id: 'baby_steps',
+        limitKey: 'baby_steps',
         label: 'หัดพูดและหัดเดิน',
         hint: 'วัยทารก · เพิ่มพลานามัยและปัญญา',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: qSteps.exhausted,
+        disabledReason: qSteps.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <Baby size={18} />,
         run: () => babyLearnSteps(state),
       },
@@ -85,49 +95,53 @@ function buildChoices(state: GameState): YearlyChoice[] {
   // Childhood (4–11)
   if (age <= 11) {
     if (gStudy.unlocked) {
+      const q = makeQuotaInfo(state, 'study_books');
       candidates.push({
         id: 'study',
+        limitKey: 'study_books',
         label: 'อ่านตำราและคัดอักษร',
         hint: 'เสริมปัญญาเพื่อเตรียมสอบจอหงวน',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: q.exhausted,
+        disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <BookOpen size={18} />,
         run: () => studyBooks(state),
       });
     }
     if (gPlay.unlocked) {
+      const q = makeQuotaInfo(state, 'child_play');
       candidates.push({
         id: 'play',
+        limitKey: 'child_play',
         label: 'วิ่งเล่นในหมู่บ้าน',
         hint: 'เสริมพลานามัยและขวัญใจ',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: q.exhausted,
+        disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <Footprints size={18} />,
         run: () => childPlayVillage(state),
       });
     }
     if (gListen.unlocked) {
+      const q = makeQuotaInfo(state, 'baby_steps');
       candidates.push({
         id: 'listen',
+        limitKey: 'baby_steps',
         label: 'คัดลายมือและฟังนิทาน',
         hint: 'เพิ่มปัญญาและขวัญใจ',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: q.exhausted,
+        disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <BookOpen size={18} />,
         run: () => babyLearnSteps(state),
       });
     }
     if (candidates.length < 3) {
+      const q = makeQuotaInfo(state, 'baby_comfort');
       candidates.push({
         id: 'comfort',
+        limitKey: 'baby_comfort',
         label: 'อ้อนบิดามารดา',
         hint: 'เพิ่มความกตัญญูและความเอ็นดู',
-        costAp: 1,
-        disabled: ap < 1,
-        disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+        disabled: q.exhausted,
+        disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
         icon: <Smile size={18} />,
         run: () => babyComfortParents(state),
       });
@@ -137,50 +151,54 @@ function buildChoices(state: GameState): YearlyChoice[] {
 
   // Teen / Adult / Elder (12+)
   if (gStudy.unlocked) {
+    const q = makeQuotaInfo(state, 'study_books');
     candidates.push({
       id: 'study',
+      limitKey: 'study_books',
       label: 'อ่านตำราศึกษาวิชา',
       hint: 'เพิ่มปัญญาและเตรียมก้าวหน้าในราชสำนัก',
-      costAp: 1,
-      disabled: ap < 1,
-      disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+      disabled: q.exhausted,
+      disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
       icon: <BookOpen size={18} />,
       run: () => studyBooks(state),
     });
   }
   if (gMartial.unlocked) {
+    const q = makeQuotaInfo(state, 'practice_martial');
     candidates.push({
       id: 'martial',
+      limitKey: 'practice_martial',
       label: 'ฝึกวรยุทธ์',
       hint: 'เพิ่มวรยุทธ์และพลานามัย',
-      costAp: 1,
-      disabled: ap < 1,
-      disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+      disabled: q.exhausted,
+      disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
       icon: <Swords size={18} />,
       run: () => practiceMartial(state),
     });
   }
   if (gQi.unlocked) {
+    const q = makeQuotaInfo(state, 'cultivate_qi');
     candidates.push({
       id: 'qi',
+      limitKey: 'cultivate_qi',
       label: 'เดินลมปราณ',
       hint: 'บ่มเพาะตบะและฟื้นฟูขวัญใจ',
-      costAp: 1,
-      disabled: ap < 1,
-      disabledReason: ap < 1 ? 'แรงกายไม่พอ' : undefined,
+      disabled: q.exhausted,
+      disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : undefined,
       icon: <Wind size={18} />,
       run: () => cultivateQi(state),
     });
   }
   if (candidates.length < 3 && gCharity.unlocked) {
+    const q = makeQuotaInfo(state, 'charity');
     candidates.push({
       id: 'charity',
+      limitKey: 'charity',
       label: 'ทำทานช่วยเหลือผู้ยากไร้',
       hint: 'สร้างกุศล เพิ่มธรรมะและเกียรติยศ',
-      costAp: 1,
       costSilver: 1000,
-      disabled: ap < 1 || state.silver < 1000,
-      disabledReason: ap < 1 ? 'แรงกายไม่พอ' : state.silver < 1000 ? 'เงินไม่พอ' : undefined,
+      disabled: q.exhausted || state.silver < 1000,
+      disabledReason: q.exhausted ? 'ครบปีนี้แล้ว' : state.silver < 1000 ? 'เงินไม่พอ' : undefined,
       icon: <HeartHandshake size={18} />,
       run: () => giveCharity(state, 1000),
     });
@@ -243,7 +261,7 @@ export const YearlyActionModal: React.FC<YearlyActionModalProps> = ({
                 กิจกรรมประจำปี · {stageLabel}
               </h2>
               <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
-                ปีที่ {state.dynasty.reignYear} · อายุ {age} ปี · แรงกาย {state.ap}/{state.maxAp}
+                ปีที่ {state.dynasty.reignYear} · อายุ {age} ปี
               </div>
             </div>
           </div>
@@ -255,42 +273,46 @@ export const YearlyActionModal: React.FC<YearlyActionModalProps> = ({
         </p>
 
         <div className="tm-event-choice-list">
-          {choices.map((choice, idx) => (
-            <button
-              key={choice.id}
-              type="button"
-              className="tm-event-choice-btn"
-              disabled={choice.disabled}
-              onClick={() => onSelectAction(choice.run())}
-            >
-              <div className="tm-row" style={{ alignItems: 'flex-start', width: '100%' }}>
-                <span className="tm-choice-hotkey">{idx + 1}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="tm-row" style={{ gap: '0.4rem', fontWeight: 700, fontSize: '0.93rem' }}>
-                    {choice.icon}
-                    <span>{choice.label}</span>
-                  </div>
-                  <div className="tm-muted" style={{ fontSize: '0.78rem', marginTop: '0.16rem' }}>
-                    {choice.hint}
-                  </div>
-                  <div className="tm-row tm-wrap" style={{ gap: '0.32rem', marginTop: '0.32rem' }}>
-                    <span className="tm-badge tm-badge-indigo">
-                      <Zap size={11} />
-                      ใช้ {choice.costAp} แรงกาย
-                    </span>
-                    {choice.costSilver !== undefined && choice.costSilver > 0 && (
-                      <span className="tm-badge tm-badge-gold">
-                        {formatCurrency(choice.costSilver, { compact: true })}
+          {choices.map((choice, idx) => {
+            const rem = getActivityRemaining(state, choice.limitKey);
+            const lim = getActivityLimit(choice.limitKey);
+            return (
+              <button
+                key={choice.id}
+                type="button"
+                className="tm-event-choice-btn"
+                disabled={choice.disabled}
+                onClick={() => onSelectAction(choice.run())}
+              >
+                <div className="tm-row" style={{ alignItems: 'flex-start', width: '100%' }}>
+                  <span className="tm-choice-hotkey">{idx + 1}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="tm-row" style={{ gap: '0.4rem', fontWeight: 700, fontSize: '0.93rem' }}>
+                      {choice.icon}
+                      <span>{choice.label}</span>
+                    </div>
+                    <div className="tm-muted" style={{ fontSize: '0.78rem', marginTop: '0.16rem' }}>
+                      {choice.hint}
+                    </div>
+                    <div className="tm-row tm-wrap" style={{ gap: '0.32rem', marginTop: '0.32rem' }}>
+                      <span className={`tm-badge ${rem > 0 ? 'tm-badge-indigo' : 'tm-badge-cinnabar'}`}>
+                        <Zap size={11} />
+                        {rem > 0 ? `เหลือ ${rem}/${lim}` : 'ครบปีนี้แล้ว'}
                       </span>
-                    )}
-                    {choice.disabled && choice.disabledReason && (
-                      <span className="tm-badge tm-badge-cinnabar">{choice.disabledReason}</span>
-                    )}
+                      {choice.costSilver !== undefined && choice.costSilver > 0 && (
+                        <span className="tm-badge tm-badge-gold">
+                          {formatCurrency(choice.costSilver, { compact: true })}
+                        </span>
+                      )}
+                      {choice.disabled && choice.disabledReason && choice.disabledReason !== 'ครบปีนี้แล้ว' && (
+                        <span className="tm-badge tm-badge-cinnabar">{choice.disabledReason}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
 
         <button

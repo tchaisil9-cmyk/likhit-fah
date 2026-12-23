@@ -29,7 +29,7 @@ import {
   BicepsFlexed,
   Compass,
 } from 'lucide-react';
-import { ChinesePortrait, SceneBanner, StatBar, WarningBanner } from '../common';
+import { ChinesePortrait, CurrencyPill, SceneBanner, StatBar, WarningBanner } from '../common';
 import { JournalTimeline } from '../tabs/FateTab';
 import { LifeTab } from '../tabs/LifeTab';
 import { WorkTab } from '../tabs/WorkTab';
@@ -39,13 +39,15 @@ import { JianghuTab } from '../tabs/JianghuTab';
 import { ClanTab } from '../tabs/ClanTab';
 import { WealthTab } from '../tabs/WealthTab';
 import { QuestsModal } from '../modals/QuestsModal';
+import { CharacterDetailModal } from '../modals/CharacterDetailModal';
 import { ERA_MOOD_META, QI_REALM_MAP, REGIONS, SEASON_META } from '../../data';
 import {
   checkAgeGate,
   computeDangerWarnings,
+  getActivityLimit,
+  getActivityRemaining,
   getKarmaLabel,
   getLifeStageThaiLabel,
-  getTotalNetWorth,
   resolveExpression,
   resolveWardrobe,
   travelRegion,
@@ -73,6 +75,7 @@ export interface GameShellProps {
   onToggleMusic: () => void;
   onToggleReducedMotion: () => void;
   onOpenDrawer: (section?: 'menu' | 'ancestors' | 'achievements' | 'slots' | 'appearance') => void;
+  onToggleRoutine?: (habitId: string) => void;
 }
 
 const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
@@ -105,12 +108,14 @@ export const GameShell: React.FC<GameShellProps> = ({
   onToggleMusic,
   onToggleReducedMotion,
   onOpenDrawer,
+  onToggleRoutine,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [desktopRightTab, setDesktopRightTab] = useState<'court' | 'jianghu' | 'clan' | 'wealth'>('court');
   const [statsExpanded, setStatsExpanded] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
   const [travelSheetOpen, setTravelSheetOpen] = useState(false);
+  const [charDetailOpen, setCharDetailOpen] = useState(false);
 
   const warnings = computeDangerWarnings(state);
   const region = REGIONS[state.character.regionId];
@@ -120,9 +125,33 @@ export const GameShell: React.FC<GameShellProps> = ({
   const wardrobe = resolveWardrobe(state);
   const hasSevereCondition = state.character.conditions.some((c) => c.severity >= 2);
   const expression = resolveExpression(state.stats, hasSevereCondition);
-  const canUndo = Boolean(state.undoSnapshot);
-  const netWorth = getTotalNetWorth(state);
+  const undoCount = state.undoHistory?.length ?? (state.undoSnapshot ? 1 : 0);
+  const canUndo = undoCount > 0;
   const stageLabel = getLifeStageThaiLabel(state.character.age);
+
+  const tickerItems = React.useMemo(() => {
+    const items: string[] = [
+      `📜 ${state.dynasty.name} รัชศก${state.dynasty.emperorTitle} ปีที่ ${state.dynasty.reignYear} · ${moodMeta.label}`,
+      `🌾 ราคาข้าวสาร${state.dynasty.grainPriceMod >= 1.35 ? 'พุ่งสูง' : state.dynasty.grainPriceMod <= 0.85 ? 'ถูกลง' : 'ทรงตัว'} (${Math.round(state.dynasty.grainPriceMod * 100)}%)`,
+      `📍 พำนัก ณ ${region.name} · ความมั่นคงราชสำนัก ${state.dynasty.stability}%`,
+      `⭐ เกียรติยศ ${state.stats.reputation} · ${getKarmaLabel(state.stats.karma)}`,
+    ];
+    for (const r of state.marketRumors.slice(0, 2)) {
+      items.push(`🏮 ข่าวลือตลาด: ${r.headline}`);
+    }
+    return items;
+  }, [
+    moodMeta.label,
+    region.name,
+    state.dynasty.emperorTitle,
+    state.dynasty.grainPriceMod,
+    state.dynasty.name,
+    state.dynasty.reignYear,
+    state.dynasty.stability,
+    state.marketRumors,
+    state.stats.karma,
+    state.stats.reputation,
+  ]);
   const genderLabel = state.character.gender === 'male' ? 'ชาย' : 'หญิง';
   const roleShort =
     state.court.officeRank !== 0
@@ -143,14 +172,14 @@ export const GameShell: React.FC<GameShellProps> = ({
         target?.isContentEditable;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isInput) {
-        if (canUndo && !modalOpen && !questsOpen && !travelSheetOpen) {
+        if (canUndo && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen) {
           e.preventDefault();
           onUndoYear();
         }
         return;
       }
 
-      if (isInput || modalOpen || questsOpen || travelSheetOpen) return;
+      if (isInput || modalOpen || questsOpen || travelSheetOpen || charDetailOpen) return;
 
       const lower = e.key.toLowerCase();
       if (lower === 'm') {
@@ -167,7 +196,7 @@ export const GameShell: React.FC<GameShellProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, modalOpen, questsOpen, travelSheetOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
+  }, [canUndo, modalOpen, questsOpen, travelSheetOpen, charDetailOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
 
   const renderDesktopRightPanel = () => {
     switch (desktopRightTab) {
@@ -237,47 +266,69 @@ export const GameShell: React.FC<GameShellProps> = ({
           </div>
         </header>
 
-        {/* Atmospheric Character Banner (Circular Avatar + Wealth Big Right) */}
+        {/* Atmospheric Character Banner (Circular Avatar + Cash Big Right) */}
         <div className={`tm-char-banner era-${state.dynasty.mood}`}>
-          <div className="tm-char-avatar-ring">
-            <ChinesePortrait
-              dna={state.appearance}
-              age={state.character.age}
-              gender={state.character.gender}
-              expression={expression}
-              wardrobe={wardrobe.preset}
-              qiRealm={state.jianghu.qiRealm}
-              disguisedAsMale={state.court.disguisedAsMale}
-              size={54}
-              theme={theme}
-              showFrame={false}
-              showQiAura={false}
-              reducedMotion={reducedMotion}
-            />
-          </div>
+          <button
+            type="button"
+            className="tm-char-banner-btn"
+            onClick={() => setCharDetailOpen(true)}
+            aria-label="เปิดข้อมูลตัวละคร"
+          >
+            <div className="tm-char-avatar-ring">
+              <ChinesePortrait
+                dna={state.appearance}
+                age={state.character.age}
+                gender={state.character.gender}
+                expression={expression}
+                wardrobe={wardrobe.preset}
+                qiRealm={state.jianghu.qiRealm}
+                disguisedAsMale={state.court.disguisedAsMale}
+                size={54}
+                theme={theme}
+                showFrame={false}
+                showQiAura={false}
+                reducedMotion={reducedMotion}
+              />
+            </div>
 
-          <div className="tm-char-info">
-            <div className="tm-char-name">
-              {state.character.fullName}
+            <div className="tm-char-info">
+              <div className="tm-char-name">
+                {state.character.fullName}
+              </div>
+              <div className="tm-char-sub">
+                {state.character.age} ปี · {genderLabel} · {roleShort} · {region.shortTitle}
+              </div>
             </div>
-            <div className="tm-char-sub">
-              {state.character.age} ปี · {genderLabel} · {roleShort} · {region.shortTitle}
-            </div>
-          </div>
+          </button>
 
-          <div className="tm-char-wealth">
-            <div className="tm-char-wealth-val">
-              {formatCurrency(netWorth, { compact: true })}
-            </div>
-            <div className="tm-char-wealth-sub">
-              แรงกาย {state.ap}/{state.maxAp}
-            </div>
+          <CurrencyPill
+            amount={state.silver}
+            sublabel={`ปีที่ ${state.dynasty.reignYear} · ${seasonMeta.label}`}
+          />
+        </div>
+
+        {/* Golden-Amber Live World News Ticker Strip */}
+        <div
+          className={`tm-ticker-strip ${reducedMotion ? 'is-static' : ''}`}
+          role="region"
+          aria-label="ข่าวสารแผ่นดิน"
+        >
+          <div className="tm-ticker-track">
+            {tickerItems.map((txt, idx) => (
+              <span key={`t1-${idx}`} className="tm-ticker-item">{txt}</span>
+            ))}
+            {!reducedMotion && tickerItems.map((txt, idx) => (
+              <span key={`t2-${idx}`} className="tm-ticker-item" aria-hidden="true">{txt}</span>
+            ))}
           </div>
         </div>
       </div>
 
       {/* Main Mobile Content */}
-      <main className={`tm-mobile-main ${activeTab === 'life' ? 'has-floating-cta' : ''}`}>
+      <main
+        key={activeTab}
+        className={`tm-mobile-main ${activeTab === 'life' ? 'has-floating-cta' : ''} ${reducedMotion ? '' : 'anim-tab-stage'}`}
+      >
         {activeTab === 'life' && (
           <LifeTab
             state={state}
@@ -291,7 +342,12 @@ export const GameShell: React.FC<GameShellProps> = ({
           />
         )}
         {activeTab === 'work' && (
-          <WorkTab state={state} reducedMotion={reducedMotion} onAction={onAction} />
+          <WorkTab
+            state={state}
+            reducedMotion={reducedMotion}
+            onAction={onAction}
+            onOpenTab={setActiveTab}
+          />
         )}
         {activeTab === 'wealth' && (
           <WealthTab state={state} onAction={onAction} />
@@ -302,9 +358,11 @@ export const GameShell: React.FC<GameShellProps> = ({
         {activeTab === 'activities' && (
           <ActivitiesTab
             state={state}
+            reducedMotion={reducedMotion}
             onAction={onAction}
             onOpenTravel={() => setTravelSheetOpen(true)}
             onOpenCustomize={() => onOpenDrawer('appearance')}
+            onToggleRoutine={onToggleRoutine}
           />
         )}
       </main>
@@ -319,10 +377,13 @@ export const GameShell: React.FC<GameShellProps> = ({
                 className="tm-undo-square-btn"
                 disabled={!canUndo}
                 onClick={onUndoYear}
-                title={canUndo ? 'ย้อนชะตา 1 ปี' : 'ยังไม่มีย้อนหลัง'}
-                aria-label="ย้อนชะตา 1 ปี"
+                title={canUndo ? `ย้อนชะตาได้ ${undoCount} ปี` : 'ยังไม่มีย้อนหลัง'}
+                aria-label={canUndo ? `ย้อนชะตาได้ ${undoCount} ปี` : 'ย้อนชะตา 1 ปี'}
               >
                 <Undo2 size={20} />
+                {canUndo && undoCount > 0 && (
+                  <span className="tm-undo-count-pill">{undoCount}</span>
+                )}
               </button>
               <button
                 type="button"
@@ -337,37 +398,75 @@ export const GameShell: React.FC<GameShellProps> = ({
         )}
 
         <div className="tm-mini-stats-bar">
-          {statsExpanded && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'space-between', fontSize: '0.72rem', paddingBottom: '0.2rem' }}>
-              <span>เกียรติยศ: <strong>{state.stats.reputation}</strong></span>
-              <span>กตัญญู: <strong>{state.stats.filial}</strong></span>
-              <span>กรรม: <strong>{getKarmaLabel(state.stats.karma)}</strong></span>
-              <span>{seasonMeta.label} · {moodMeta.label}</span>
-            </div>
-          )}
-          <div className="tm-mini-stats-row">
-            <div className="tm-mini-stats-grid">
-              {miniStats.map((ms) => (
-                <div key={ms.label} className="tm-mini-stat-item" title={`${ms.label}: ${ms.val}`}>
-                  {ms.icon}
-                  <div className="tm-mini-stat-track">
+          {statsExpanded ? (
+            <div className="tm-mini-stats-expanded">
+              {[
+                { label: 'ขวัญใจ', val: state.stats.mind, color: '#e0a92d', icon: <Smile size={14} color="#c28e15" /> },
+                { label: 'พลานามัย', val: state.stats.health, color: '#2b9c6e', icon: <BicepsFlexed size={14} color="#2b9c6e" /> },
+                { label: 'ปัญญา', val: state.stats.intellect, color: '#4576b5', icon: <Brain size={14} color="#4576b5" /> },
+                { label: 'รูปโฉม', val: state.stats.charisma, color: '#d46a88', icon: <Sparkles size={14} color="#c95778" /> },
+                { label: 'วรยุทธ์', val: state.stats.martial, color: '#c44536', icon: <Swords size={14} color="#b53728" /> },
+                {
+                  label: 'เกียรติยศ',
+                  val: Math.max(0, Math.min(100, Math.round((state.stats.reputation + 100) / 2))),
+                  displayVal: String(state.stats.reputation),
+                  color: '#2e7d67',
+                  icon: <Award size={14} color="#2e7d67" />,
+                },
+              ].map((bar) => (
+                <div key={bar.label} className="tm-mini-exp-row">
+                  <span className="tm-mini-exp-label">
+                    {bar.icon}
+                    <span>{bar.label}</span>
+                  </span>
+                  <div className="tm-mini-exp-track">
                     <div
                       className="tm-mini-stat-fill"
-                      style={{ width: `${Math.max(0, Math.min(100, ms.val))}%`, background: ms.color }}
+                      style={{ width: `${Math.max(0, Math.min(100, bar.val))}%`, background: bar.color }}
                     />
                   </div>
+                  <strong className="tm-mini-exp-val">{bar.displayVal ?? bar.val}</strong>
                 </div>
               ))}
+              <div className="tm-row-between" style={{ fontSize: '0.72rem', paddingTop: '0.15rem' }}>
+                <span className="tm-muted">
+                  กตัญญู {state.stats.filial} · {getKarmaLabel(state.stats.karma)}
+                </span>
+                <button
+                  type="button"
+                  className="tm-mini-collapse-btn"
+                  onClick={() => setStatsExpanded(false)}
+                >
+                  <span>แตะเพื่อพับ</span>
+                  <ChevronDown size={14} />
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="tm-mini-expand-btn"
-              onClick={() => setStatsExpanded((v) => !v)}
-              aria-label={statsExpanded ? 'ย่อแถบค่าสถานะ' : 'ขยายแถบค่าสถานะ'}
-            >
-              {statsExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-            </button>
-          </div>
+          ) : (
+            <div className="tm-mini-stats-row">
+              <div className="tm-mini-stats-grid">
+                {miniStats.map((ms) => (
+                  <div key={ms.label} className="tm-mini-stat-item" title={`${ms.label}: ${ms.val}`}>
+                    {ms.icon}
+                    <div className="tm-mini-stat-track">
+                      <div
+                        className="tm-mini-stat-fill"
+                        style={{ width: `${Math.max(0, Math.min(100, ms.val))}%`, background: ms.color }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="tm-mini-expand-btn"
+                onClick={() => setStatsExpanded(true)}
+                aria-label="ขยายแถบค่าสถานะ"
+              >
+                <ChevronUp size={16} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -406,13 +505,15 @@ export const GameShell: React.FC<GameShellProps> = ({
             <div className="tm-stack" style={{ gap: '0.45rem' }}>
               {REGION_LIST.filter((r) => r.id !== state.character.regionId).map((r) => {
                 const cost = getTravelCost(state, r.id);
+                const remTravel = getActivityRemaining(state, 'travel_region');
+                const limTravel = getActivityLimit('travel_region');
                 return (
                   <button
                     key={r.id}
                     type="button"
                     className="tm-action-card"
                     style={{ width: '100%' }}
-                    disabled={!gTravel.unlocked || state.ap < 1 || state.silver < cost}
+                    disabled={!gTravel.unlocked || remTravel <= 0 || state.silver < cost}
                     onClick={() => {
                       onAction(travelRegion(state, r.id));
                       setTravelSheetOpen(false);
@@ -423,7 +524,7 @@ export const GameShell: React.FC<GameShellProps> = ({
                       {r.name}
                     </span>
                     <span className="tm-action-card-meta">
-                      1 แรงกาย · {formatCurrency(cost, { compact: true })} · ภัย {r.hazardLevel}%
+                      {remTravel > 0 ? `เหลือ ${remTravel}/${limTravel}` : 'ครบปีนี้แล้ว'} · {formatCurrency(cost, { compact: true })} · ภัย {r.hazardLevel}%
                     </span>
                   </button>
                 );
@@ -436,39 +537,52 @@ export const GameShell: React.FC<GameShellProps> = ({
       {/* Quests Modal */}
       <QuestsModal open={questsOpen} state={state} onClose={() => setQuestsOpen(false)} />
 
+      {/* Character Detail Modal */}
+      <CharacterDetailModal
+        open={charDetailOpen}
+        state={state}
+        theme={theme}
+        reducedMotion={reducedMotion}
+        onClose={() => setCharDetailOpen(false)}
+        onOpenAppearance={() => onOpenDrawer('appearance')}
+      />
+
       {/* ==================== DESKTOP 3-COLUMN 'โต๊ะหนังสือขุนนาง' (>=1024px) ==================== */}
       <div className="tm-desktop-layout">
         {/* LEFT COLUMN */}
         <aside className="tm-desk-col tm-desk-left">
           <div className="tm-card-elevated tm-stack" style={{ alignItems: 'center', textAlign: 'center' }}>
-            <ChinesePortrait
-              dna={state.appearance}
-              age={state.character.age}
-              gender={state.character.gender}
-              expression={expression}
-              wardrobe={wardrobe.preset}
-              qiRealm={state.jianghu.qiRealm}
-              disguisedAsMale={state.court.disguisedAsMale}
-              size={184}
-              theme={theme}
-              showFrame
-              showQiAura={state.jianghu.qiRealm >= 2}
-              reducedMotion={reducedMotion}
-            />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '1.18rem' }}>{state.character.fullName}</div>
-              <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
-                {stageLabel} · อายุ {state.character.age} ปี ·{' '}
-                {state.court.officeRank !== 0 ? state.court.officeTitle : qiDef.name}
+            <button
+              type="button"
+              className="tm-char-banner-btn"
+              style={{ flexDirection: 'column', alignItems: 'center', textAlign: 'center', width: '100%' }}
+              onClick={() => setCharDetailOpen(true)}
+              aria-label="เปิดข้อมูลตัวละคร"
+            >
+              <ChinesePortrait
+                dna={state.appearance}
+                age={state.character.age}
+                gender={state.character.gender}
+                expression={expression}
+                wardrobe={wardrobe.preset}
+                qiRealm={state.jianghu.qiRealm}
+                disguisedAsMale={state.court.disguisedAsMale}
+                size={184}
+                theme={theme}
+                showFrame
+                showQiAura={state.jianghu.qiRealm >= 2}
+                reducedMotion={reducedMotion}
+              />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.18rem' }}>{state.character.fullName}</div>
+                <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
+                  {stageLabel} · อายุ {state.character.age} ปี ·{' '}
+                  {state.court.officeRank !== 0 ? state.court.officeTitle : qiDef.name}
+                </div>
               </div>
-            </div>
+            </button>
             <div className="tm-row tm-wrap" style={{ justifyContent: 'center', gap: '0.32rem' }}>
-              <span className="tm-badge tm-badge-gold">
-                {formatCurrency(netWorth, { compact: true })}
-              </span>
-              <span className="tm-badge tm-badge-jade">
-                แรงกาย {state.ap}/{state.maxAp}
-              </span>
+              <CurrencyPill amount={state.silver} />
               <button
                 type="button"
                 className="tm-quest-pill"
@@ -523,7 +637,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             {canUndo && (
               <button type="button" className="tm-btn tm-btn-gold tm-btn-block" onClick={onUndoYear}>
                 <Undo2 size={16} />
-                <span>ย้อนชะตา 1 ปี (Ctrl+Z)</span>
+                <span>ย้อนชะตา 1 ปี (ย้อนได้ {undoCount} ปี · Ctrl+Z)</span>
               </button>
             )}
             <div className="tm-row" style={{ gap: '0.3rem' }}>
@@ -583,9 +697,12 @@ export const GameShell: React.FC<GameShellProps> = ({
                 className="tm-undo-square-btn"
                 disabled={!canUndo}
                 onClick={onUndoYear}
-                title="ย้อนชะตา 1 ปี"
+                title={canUndo ? `ย้อนชะตาได้ ${undoCount} ปี` : 'ยังไม่มีย้อนหลัง'}
               >
                 <Undo2 size={20} />
+                {canUndo && undoCount > 0 && (
+                  <span className="tm-undo-count-pill">{undoCount}</span>
+                )}
               </button>
               <button type="button" className="tm-jade-age-cta" onClick={onAdvanceYear}>
                 <CalendarPlus size={19} />

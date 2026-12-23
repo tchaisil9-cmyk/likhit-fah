@@ -541,127 +541,168 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         )}
 
         {/* ==================== 4. MERCHANT HAGGLING ==================== */}
-        {session.kind === 'haggle' && (
-          <div className="tm-stack" style={{ gap: '0.7rem' }}>
-            <div className="tm-card" style={{ background: 'var(--bg-surface-muted)' }}>
-              <div className="tm-row-between" style={{ marginBottom: '0.35rem' }}>
-                <strong>
-                  {session.mode === 'buy' ? 'ซื้อ' : 'ขาย'} {session.goodsName} × {session.quantity} หน่วย
-                </strong>
-                <span className="tm-badge tm-badge-indigo">{session.regionName}</span>
-              </div>
-              <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.45rem' }}>
-                ข่าวลือตลาด: {session.rumorHint}
-              </div>
+        {session.kind === 'haggle' && (() => {
+          const isBuy = session.mode === 'buy';
+          const fairBuy = Math.round(session.marketPrice * 0.98);
+          const fairSell = Math.round(session.marketPrice * 1.02);
+          const offerHint = isBuy
+            ? offerPrice >= session.merchantPrice
+              ? 'เท่าหรือสูงกว่าราคาที่พ่อค้าเปิด — ตกลงขายให้ทันที!'
+              : offerPrice >= fairBuy
+                ? 'ใกล้เคียงหรือสูงกว่าราคากลาง — มีโอกาสสูงมากที่พ่อค้าจะยอมรับ'
+                : offerPrice >= Math.round(session.marketPrice * 0.85)
+                  ? 'ต่ำกว่าราคากลางเล็กน้อย — พ่อค้าอาจขยับราคาลงมาให้'
+                  : 'กดราคาต่ำมาก — เสี่ยงทำให้พ่อค้าหมดความอดทน'
+            : offerPrice <= session.merchantPrice
+              ? 'เท่าหรือต่ำกว่าราคาที่พ่อค้าเสนอ — ตกลงซื้อทันที!'
+              : offerPrice <= fairSell
+                ? 'ใกล้เคียงหรือต่ำกว่าราคากลาง — มีโอกาสสูงมากที่พ่อค้าจะยอมรับ'
+                : offerPrice <= Math.round(session.marketPrice * 1.15)
+                  ? 'สูงกว่าราคากลางเล็กน้อย — พ่อค้าอาจยอมเพิ่มราคาให้'
+                  : 'ตั้งราคาสูงมาก — เสี่ยงทำให้พ่อค้าหมดความอดทน';
+          const offerHintTone = isBuy
+            ? offerPrice >= fairBuy
+              ? 'var(--accent-jade)'
+              : offerPrice < Math.round(session.marketPrice * 0.85)
+                ? 'var(--danger-text)'
+                : 'var(--text-secondary)'
+            : offerPrice <= fairSell
+              ? 'var(--accent-jade)'
+              : offerPrice > Math.round(session.marketPrice * 1.15)
+                ? 'var(--danger-text)'
+                : 'var(--text-secondary)';
 
-              <div className="tm-row-between" style={{ fontSize: '0.86rem', marginBottom: '0.3rem' }}>
-                <span>ราคากลาง: {formatCurrency(session.marketPrice, { compact: true })}</span>
-                <strong style={{ color: 'var(--accent-cinnabar)' }}>
-                  พ่อค้าเสนอ: {formatCurrency(session.merchantPrice, { compact: true })}/หน่วย
-                </strong>
-              </div>
-
-              <div className="tm-stat-row">
-                <div className="tm-stat-label-line">
-                  <span>ความอดทนของพ่อค้า</span>
-                  <span className="tm-stat-value">{session.merchantPatience}%</span>
+          return (
+            <div className="tm-stack" style={{ gap: '0.7rem' }}>
+              <div className="tm-card" style={{ background: 'var(--bg-surface-muted)' }}>
+                <div className="tm-row-between" style={{ marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+                  <strong>
+                    {isBuy ? 'ซื้อ' : 'ขาย'} {session.goodsName} × {session.quantity} หน่วย
+                  </strong>
+                  <span className="tm-badge tm-badge-indigo">{session.regionName}</span>
                 </div>
-                <div className="tm-stat-track">
-                  <div
-                    className="tm-stat-fill"
-                    style={{
-                      width: `${session.merchantPatience}%`,
-                      background:
-                        session.merchantPatience < 35
-                          ? 'var(--accent-cinnabar)'
-                          : 'var(--accent-gold-bright)',
-                    }}
-                  />
+                <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.55rem' }}>
+                  ข่าวลือตลาด: {session.rumorHint}
                 </div>
-              </div>
-            </div>
 
-            <div className="tm-muted" style={{ fontSize: '0.84rem', textAlign: 'center' }}>
-              {session.feedbackText}
-            </div>
-
-            {!session.finished ? (
-              <>
-                <div className="tm-card">
-                  <div className="tm-row-between" style={{ marginBottom: '0.3rem' }}>
-                    <span>ราคาที่เจ้าเสนอ (ต่อหน่วย)</span>
-                    <strong>{formatCurrency(offerPrice, { compact: true })}</strong>
+                <div className="tm-haggle-stat-grid">
+                  <div className="tm-haggle-stat-pill">
+                    <span className="tm-muted" style={{ fontSize: '0.72rem' }}>ราคากลาง / หน่วย</span>
+                    <strong>{formatCurrency(session.marketPrice)}</strong>
                   </div>
-                  <input
-                    type="range"
-                    className="tm-range"
-                    min={Math.max(100, Math.round(session.marketPrice * 0.55))}
-                    max={Math.round(session.marketPrice * 1.6)}
-                    step={50}
-                    value={offerPrice}
-                    onChange={(e) => setOfferPrice(Number(e.target.value))}
-                  />
-                  <div className="tm-muted" style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>
-                    มูลค่ารวม {formatCurrency(offerPrice * session.quantity, { compact: true })}
+                  <div className="tm-haggle-stat-pill is-merchant">
+                    <span className="tm-muted" style={{ fontSize: '0.72rem' }}>พ่อค้าเสนอ / หน่วย</span>
+                    <strong style={{ color: 'var(--accent-cinnabar)' }}>
+                      {formatCurrency(session.merchantPrice)}
+                    </strong>
                   </div>
                 </div>
 
-                <div className="tm-action-grid">
-                  {HAGGLE_TACTICS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className="tm-action-card"
-                      onClick={() => {
-                        playSound('coin');
-                        onUpdateSession(
-                          submitHaggleOffer(
-                            session,
-                            offerPrice,
-                            gameState.stats.charisma,
-                            gameState.stats.intellect,
-                            t.id,
-                          ),
-                        );
+                <div className="tm-stat-row" style={{ marginTop: '0.55rem' }}>
+                  <div className="tm-stat-label-line">
+                    <span>ความอดทนของพ่อค้า</span>
+                    <span className="tm-stat-value">{session.merchantPatience}%</span>
+                  </div>
+                  <div className="tm-stat-track">
+                    <div
+                      className="tm-stat-fill"
+                      style={{
+                        width: `${session.merchantPatience}%`,
+                        background:
+                          session.merchantPatience < 35
+                            ? 'var(--accent-cinnabar)'
+                            : 'var(--accent-gold-bright)',
                       }}
-                    >
-                      <span className="tm-action-card-title">
-                        <Handshake size={14} />
-                        {t.label}
-                      </span>
-                      <span className="tm-action-card-meta">{t.desc}</span>
-                    </button>
-                  ))}
+                    />
+                  </div>
                 </div>
+              </div>
 
+              <div className="tm-muted" style={{ fontSize: '0.84rem', textAlign: 'center' }}>
+                {session.feedbackText}
+              </div>
+
+              {!session.finished ? (
+                <>
+                  <div className="tm-card">
+                    <div className="tm-row-between" style={{ marginBottom: '0.3rem', flexWrap: 'wrap' }}>
+                      <span>ราคาที่เจ้าเสนอ (ต่อหน่วย)</span>
+                      <strong>{formatCurrency(offerPrice)}</strong>
+                    </div>
+                    <input
+                      type="range"
+                      className="tm-range"
+                      min={Math.max(100, Math.round(session.marketPrice * 0.55))}
+                      max={Math.round(session.marketPrice * 1.6)}
+                      step={50}
+                      value={offerPrice}
+                      onChange={(e) => setOfferPrice(Number(e.target.value))}
+                    />
+                    <div style={{ fontSize: '0.76rem', color: offerHintTone, marginTop: '0.28rem', fontWeight: 600 }}>
+                      {offerHint}
+                    </div>
+                    <div className="tm-muted" style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                      มูลค่ารวม ({session.quantity} หน่วย): {formatCurrency(offerPrice * session.quantity)}
+                    </div>
+                  </div>
+
+                  <div className="tm-action-grid">
+                    {HAGGLE_TACTICS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className="tm-action-card"
+                        onClick={() => {
+                          playSound('coin');
+                          onUpdateSession(
+                            submitHaggleOffer(
+                              session,
+                              offerPrice,
+                              gameState.stats.charisma,
+                              gameState.stats.intellect,
+                              t.id,
+                            ),
+                          );
+                        }}
+                      >
+                        <span className="tm-action-card-title">
+                          <Handshake size={14} />
+                          {t.label}
+                        </span>
+                        <span className="tm-action-card-meta">{t.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-gold tm-btn-block"
+                    onClick={() => {
+                      playSound('coin');
+                      onUpdateSession(acceptMerchantPrice(session));
+                    }}
+                  >
+                    <Coins size={16} />
+                    <span>
+                      ตกลงตามราคาพ่อค้า ({formatCurrency(session.merchantPrice * session.quantity)})
+                    </span>
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  className="tm-btn tm-btn-gold tm-btn-block"
+                  className="tm-btn tm-btn-primary tm-btn-block"
                   onClick={() => {
-                    playSound('coin');
-                    onUpdateSession(acceptMerchantPrice(session));
+                    playSound('seal');
+                    onCompleteSession(session);
                   }}
                 >
-                  <Coins size={16} />
-                  <span>
-                    ตกลงตามราคาพ่อค้า ({formatCurrency(session.merchantPrice * session.quantity, { compact: true })})
-                  </span>
+                  <span>{session.dealClosed ? 'ลงบัญชีปิดการค้า' : 'เก็บสินค้ากลับเกวียน'}</span>
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="tm-btn tm-btn-primary tm-btn-block"
-                onClick={() => {
-                  playSound('seal');
-                  onCompleteSession(session);
-                }}
-              >
-                <span>{session.dealClosed ? 'ลงบัญชีปิดการค้า' : 'เก็บสินค้ากลับเกวียน'}</span>
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

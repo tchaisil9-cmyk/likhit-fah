@@ -123,7 +123,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     {choice.costAp !== undefined && choice.costAp > 0 && (
                       <span className="tm-badge tm-badge-indigo">
                         <Zap size={11} />
-                        ใช้กำลัง {choice.costAp} หน่วย
+                        เหตุการณ์สำคัญ
                       </span>
                     )}
                     {choice.statCheckSummary && (

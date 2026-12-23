@@ -452,6 +452,7 @@ export function continueAsHeir(
     silver: inheritedSilver,
     ap: maxAp,
     maxAp,
+    yearlyActionCounts: {},
     court: {
       examRank: 'none',
       track: 'none',

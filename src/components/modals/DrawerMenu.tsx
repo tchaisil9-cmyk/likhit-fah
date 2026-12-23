@@ -14,6 +14,7 @@ import {
   Upload,
   Volume2,
   VolumeX,
+  Wrench,
   X,
 } from 'lucide-react';
 import { AppearanceEditor, ChinesePortrait, SealBadge } from '../common';
@@ -54,6 +55,9 @@ export interface DrawerMenuProps {
   onToggleTheme: () => void;
   onToggleSound: () => void;
   onToggleReducedMotion: () => void;
+  devMode?: boolean;
+  onToggleDevMode?: () => void;
+  onOpenDevPanel?: () => void;
   onUpdateAppearance?: (patch: Partial<AppearanceDNA>) => void;
   onReturnToTitle?: () => void;
 }
@@ -77,6 +81,9 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onToggleTheme,
   onToggleSound,
   onToggleReducedMotion,
+  devMode = false,
+  onToggleDevMode,
+  onOpenDevPanel,
   onUpdateAppearance,
   onReturnToTitle,
 }) => {
@@ -177,6 +184,29 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                 <Sparkles size={16} />
                 <span>ลดแอนิเมชันและอนุภาค: {reducedMotion ? 'เปิดใช้งาน' : 'ปิด'}</span>
               </button>
+              {onToggleDevMode && (
+                <button
+                  type="button"
+                  className={`tm-btn tm-btn-block ${devMode ? 'tm-btn-gold' : ''}`}
+                  onClick={onToggleDevMode}
+                >
+                  <Wrench size={16} />
+                  <span>โหมดนักพัฒนา (Dev Mode): {devMode ? 'เปิดอยู่' : 'ปิด'}</span>
+                </button>
+              )}
+              {devMode && onOpenDevPanel && gameState && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-primary tm-btn-block"
+                  onClick={() => {
+                    onClose();
+                    onOpenDevPanel();
+                  }}
+                >
+                  <Wrench size={16} />
+                  <span>เปิดแผงเครื่องมือทดสอบทันที</span>
+                </button>
+              )}
             </div>
 
             <div className="tm-card">

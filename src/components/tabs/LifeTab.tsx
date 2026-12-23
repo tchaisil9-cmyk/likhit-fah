@@ -63,7 +63,7 @@ export const LifeTab: React.FC<LifeTabProps> = ({
 
       {/* Clean Journal Timeline (Top, like One More Life screenshot #2) */}
       <div className="tm-card" style={{ padding: '0.65rem 0.78rem' }}>
-        <JournalTimeline logs={state.logs.slice(-6)} />
+        <JournalTimeline logs={state.logs.slice(-8)} />
       </div>
 
       {/* Live Illustrated Scene Banner with Player Inside! */}
@@ -126,7 +126,7 @@ export const LifeTab: React.FC<LifeTabProps> = ({
             บันทึกฉบับอายุ {age} ปี · {stageLabel}
           </div>
           <div className="tm-oml-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {latestLog?.text ?? `กำลังใช้ชีวิตใน${stageLabel} แรงกายเหลือ ${state.ap}/${state.maxAp}`}
+            {latestLog?.text ?? `กำลังใช้ชีวิตใน${stageLabel}`}
           </div>
         </div>
         <ChevronRight size={18} className="tm-oml-chevron" />

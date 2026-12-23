@@ -19,6 +19,8 @@ import {
   challengeSectRank,
   cultivateQi,
   equipManual,
+  getActivityLimit,
+  getActivityRemaining,
   getKarmaLabel,
   joinSect,
   learnManual,
@@ -63,6 +65,17 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
   const qiDef = QI_REALM_MAP[jianghu.qiRealm];
   const equippedManual = jianghu.equippedTechnique ? MANUAL_MAP[jianghu.equippedTechnique] : null;
 
+  const remPractice = getActivityRemaining(state, 'practice_martial');
+  const limPractice = getActivityLimit('practice_martial');
+  const remQi = getActivityRemaining(state, 'cultivate_qi');
+  const limQi = getActivityLimit('cultivate_qi');
+  const remSectChallenge = getActivityRemaining(state, 'sect_challenge');
+  const remSectJoin = getActivityRemaining(state, 'sect_join');
+  const limSectJoin = getActivityLimit('sect_join');
+  const remManual = getActivityRemaining(state, 'learn_manual');
+  const remDuel = getActivityRemaining(state, 'duel');
+  const remGrudge = getActivityRemaining(state, 'pay_grudge');
+
   return (
     <div className="tm-stack" style={{ gap: '0.75rem' }}>
       {/* Qi Realm & Karma */}
@@ -98,26 +111,30 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1}
+            disabled={remPractice <= 0}
             onClick={() => onAction(practiceMartial(state))}
           >
             <span className="tm-action-card-title">
               <Swords size={14} />
               ฝึกเพลงกระบี่และหมัดมวย
             </span>
-            <span className="tm-action-card-meta">1 แรงกาย · +วรยุทธ์</span>
+            <span className="tm-action-card-meta">
+              {remPractice > 0 ? `เหลือ ${remPractice}/${limPractice}` : 'ครบปีนี้แล้ว'} · +วรยุทธ์
+            </span>
           </button>
           <button
             type="button"
             className="tm-action-card"
-            disabled={state.ap < 1 || state.character.age < 8}
+            disabled={remQi <= 0 || state.character.age < 8}
             onClick={() => onAction(cultivateQi(state))}
           >
             <span className="tm-action-card-title">
               <Sparkles size={14} />
               เดินลมปราณทะลวงด่าน
             </span>
-            <span className="tm-action-card-meta">1 แรงกาย · ระวังธาตุไฟเข้าแทรก</span>
+            <span className="tm-action-card-meta">
+              {remQi > 0 ? `เหลือ ${remQi}/${limQi}` : 'ครบปีนี้แล้ว'} · ระวังธาตุไฟเข้าแทรก
+            </span>
           </button>
         </div>
       </div>
@@ -151,7 +168,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
               <button
                 type="button"
                 className="tm-btn tm-btn-sm tm-btn-primary"
-                disabled={state.ap < 1 || jianghu.sectRank >= 5}
+                disabled={remSectChallenge <= 0 || jianghu.sectRank >= 5}
                 onClick={() => onAction(challengeSectRank(state))}
               >
                 <Swords size={13} />
@@ -205,10 +222,12 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
                   <button
                     type="button"
                     className="tm-btn tm-btn-sm tm-btn-primary"
-                    disabled={betrayed || state.ap < 1}
+                    disabled={betrayed || remSectJoin <= 0}
                     onClick={() => onAction(joinSect(state, sect.id))}
                   >
-                    {betrayed ? 'ถูกขึ้นบัญชีศิษย์ทรยศ' : 'คำนับฝากตัวเป็นศิษย์ (1 แรงกาย)'}
+                    {betrayed
+                      ? 'ถูกขึ้นบัญชีศิษย์ทรยศ'
+                      : `คำนับฝากตัวเป็นศิษย์ (${remSectJoin > 0 ? `เหลือ ${remSectJoin}/${limSectJoin}` : 'ครบปีนี้แล้ว'})`}
                   </button>
                 </div>
               );
@@ -271,7 +290,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
                     type="button"
                     className="tm-btn tm-btn-sm tm-btn-primary"
                     disabled={
-                      state.ap < 1 ||
+                      remManual <= 0 ||
                       state.silver < m.price ||
                       jianghu.qiRealm < m.minQiRealm
                     }
@@ -303,7 +322,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
               key={opp.id}
               type="button"
               className="tm-action-card"
-              disabled={state.ap < 1}
+              disabled={remDuel <= 0}
               onClick={() => onAction(startDuelChallenge(state, opp.id))}
             >
               <span className="tm-action-card-title">{opp.name}</span>
@@ -340,7 +359,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
                 <button
                   type="button"
                   className="tm-btn tm-btn-sm tm-btn-danger"
-                  disabled={state.ap < 1}
+                  disabled={remGrudge <= 0}
                   onClick={() => onAction(payGrudge(state, vKey))}
                 >
                   สะสางหนี้แค้น (เงิน/ประลอง)

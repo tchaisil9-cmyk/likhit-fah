@@ -379,6 +379,7 @@ export function createNewGame(options: CreateNewGameOptions = {}): GameState {
     silver: origin.startingSilver,
     ap: maxAp,
     maxAp,
+    yearlyActionCounts: {},
     court: {
       examRank: 'none',
       track: 'none',

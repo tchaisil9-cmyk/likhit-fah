@@ -261,6 +261,145 @@
   animation: toastSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Activity Outcome Popup (One More Life inspired tactile spring) */
+@keyframes outcomePopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.88);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes outcomeShake {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  42% {
+    opacity: 1;
+    transform: translateX(-6px) scale(1);
+  }
+  62% {
+    transform: translateX(5px) scale(1);
+  }
+  80% {
+    transform: translateX(-3px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes outcomeIconBounce {
+  0% {
+    transform: scale(0.55) rotate(-8deg);
+  }
+  65% {
+    transform: scale(1.14) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes outcomeChipPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.anim-outcome-pop {
+  animation: outcomePopIn 0.34s cubic-bezier(0.2, 0.95, 0.32, 1.15) both;
+}
+
+.anim-outcome-shake {
+  animation: outcomeShake 0.42s ease-out both;
+}
+
+.anim-outcome-icon {
+  animation: outcomeIconBounce 0.42s cubic-bezier(0.2, 0.95, 0.3, 1.2) 0.05s both;
+}
+
+.anim-outcome-chip {
+  animation: outcomeChipPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+/* Living Scene & Micro-Animations (inspired by One More Life's living UI) */
+@keyframes scenePanDrift {
+  0% {
+    transform: scale(1.07) translate3d(-1.8%, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(1.8%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(-1.8%, 0, 0);
+  }
+}
+
+@keyframes portraitIdleBreathe {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-3px) scale(1.01, 1.018);
+  }
+}
+
+@keyframes tabStageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-scene-pan {
+  animation: scenePanDrift 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-portrait-idle {
+  animation: portraitIdleBreathe 4.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.anim-tab-stage {
+  animation: tabStageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-sheet-up {
+  animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Accessibility & in-app reducedMotion toggle */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -34,23 +34,57 @@ function nextEraMood(stability: number, current: EraMood, rng: RngFn): EraMood {
   return rng() < 0.65 ? 'chaos' : 'famine';
 }
 
-/**
- * Create a clean 1-year undo snapshot WITHOUT nesting undoSnapshot inside itself.
- */
-export function makeCleanUndoSnapshot(state: GameState): Omit<GameState, 'undoSnapshot'> {
-  const { undoSnapshot: _omit, ...rest } = state;
-  return JSON.parse(JSON.stringify(rest)) as Omit<GameState, 'undoSnapshot'>;
+export const MAX_UNDO_HISTORY = 5;
+
+export type UndoSnapshotData = Omit<GameState, 'undoSnapshot' | 'undoHistory'>;
+
+/** Estimate annual living upkeep from age, household size, businesses, properties, and luxuries. */
+export function getAnnualLivingCost(
+  state: Pick<GameState, 'character' | 'businesses' | 'properties' | 'npcs' | 'ownedLuxuries'>,
+): number {
+  if (state.character.age < 16) return 0;
+  const householdMembers = state.npcs.filter(
+    (n) =>
+      n.alive &&
+      (n.relation === 'spouse' || n.relation === 'concubine' || n.relation === 'child'),
+  ).length;
+  const base = 250;
+  const bizUpkeep = state.businesses.length * 350;
+  const propUpkeep = state.properties.length * 400;
+  const familyUpkeep = householdMembers * 220;
+  const luxuryUpkeep = (state.ownedLuxuries?.length ?? 0) * 180;
+  return base + bizUpkeep + propUpkeep + familyUpkeep + luxuryUpkeep;
 }
 
 /**
- * Restore the saved 1-year undo snapshot cleanly (clearing undoSnapshot to prevent nesting).
+ * Create a clean year-start undo snapshot WITHOUT nesting undoSnapshot or undoHistory.
+ */
+export function makeCleanUndoSnapshot(state: GameState): UndoSnapshotData {
+  const { undoSnapshot: _omitSnap, undoHistory: _omitHist, ...rest } = state;
+  return JSON.parse(JSON.stringify(rest)) as UndoSnapshotData;
+}
+
+/**
+ * Restore the most recent saved year-start snapshot (supports rewinding up to 5 years via undoHistory).
  */
 export function undoLastYear(state: GameState): GameState {
+  const history = state.undoHistory;
+  if (history && history.length > 0) {
+    const popped = history[history.length - 1];
+    const remaining = history.slice(0, -1);
+    const restored = JSON.parse(JSON.stringify(popped)) as UndoSnapshotData;
+    return {
+      ...restored,
+      undoSnapshot: remaining.length > 0 ? remaining[remaining.length - 1] : null,
+      undoHistory: remaining,
+    };
+  }
   if (!state.undoSnapshot) return state;
-  const restored = JSON.parse(JSON.stringify(state.undoSnapshot)) as Omit<GameState, 'undoSnapshot'>;
+  const restored = JSON.parse(JSON.stringify(state.undoSnapshot)) as UndoSnapshotData;
   return {
     ...restored,
     undoSnapshot: null,
+    undoHistory: [],
   };
 }
 
@@ -73,8 +107,11 @@ export function advanceYear(
   }
   const rng = options.rng ?? Math.random;
 
-  // Save 1-year snapshot cleanly WITHOUT nesting undoSnapshot
+  // Save rolling snapshot history (up to MAX_UNDO_HISTORY years) WITHOUT nesting undoSnapshot/undoHistory
   const undoSnapshot = makeCleanUndoSnapshot(state);
+  const prevHistory = state.undoHistory ?? (state.undoSnapshot ? [state.undoSnapshot] : []);
+  const undoHistory = [...prevHistory, undoSnapshot].slice(-MAX_UNDO_HISTORY);
+  let bankSavings = Math.max(0, Math.round(state.bankSavings ?? 0));
 
   const nextAge = state.character.age + 1;
   const nextYear = state.dynasty.yearNumber + 1;
@@ -322,9 +359,36 @@ export function advanceYear(
     );
   }
 
-  // Yearly living cost from age 16 if wealthy
-  if (nextAge >= 16 && silver > 800) {
-    silver = Math.max(0, silver - (businesses.length > 0 || properties.length > 0 ? 600 : 250));
+  // Bank savings annual 4% interest
+  if (bankSavings > 0) {
+    const interest = Math.round(bankSavings * 0.04);
+    if (interest > 0) {
+      bankSavings += interest;
+      logs = appendLog(
+        logs,
+        {
+          year: nextYear,
+          age: nextAge,
+          kind: 'commerce',
+          title: 'ดอกเบี้ยหอเงินตรา',
+          text: `เงินฝากในหอเงินตราออกดอกผล 4% รับเพิ่ม ${formatCurrency(interest, { compact: true, signed: true })} (ยอดฝากรวม ${formatCurrency(bankSavings, { compact: true })})`,
+          tone: 'good',
+        },
+        rng,
+      );
+    }
+  }
+
+  // Yearly living cost from age 16 if able to pay
+  const livingCost = getAnnualLivingCost({
+    character,
+    businesses,
+    properties,
+    npcs,
+    ownedLuxuries: state.ownedLuxuries,
+  });
+  if (livingCost > 0 && silver > 800) {
+    silver = Math.max(0, silver - Math.min(silver, livingCost));
   }
 
   // NPC aging, mortality, jealousy & household schemes
@@ -505,8 +569,10 @@ export function advanceYear(
     character,
     stats,
     silver,
+    bankSavings,
     ap: maxAp,
     maxAp,
+    yearlyActionCounts: {},
     court,
     jianghu,
     businesses,
@@ -518,6 +584,7 @@ export function advanceYear(
     activeEvent: null,
     activeMinigame: null,
     undoSnapshot,
+    undoHistory,
   };
 
   if (fatalCause) {

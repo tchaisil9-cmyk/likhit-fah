@@ -6,20 +6,36 @@ import { GameShell } from './components/screens/GameShell';
 import { EventModal } from './components/modals/EventModal';
 import { YearlyActionModal } from './components/modals/YearlyActionModal';
 import { MinigameModal } from './components/modals/MinigameModal';
+import { CareerMinigameModal } from './components/modals/CareerMinigameModal';
 import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
+import {
+  ActivityOutcomeModal,
+  buildOutcomeData,
+  type ActivityOutcomeData,
+} from './components/modals/ActivityOutcomeModal';
+import { DevPanelModal } from './components/modals/DevPanelModal';
+import { BirthSummaryModal } from './components/modals/BirthSummaryModal';
 import { ACHIEVEMENT_MAP, ACHIEVEMENTS } from './data';
 import { ALL_EVENTS } from './data/events';
 import {
   advanceYear,
   applyEventChoice,
+  babyComfortParents,
+  babyLearnSteps,
+  childPlayVillage,
   continueAsHeir,
   createNewGame,
+  cultivateQi,
   dismissAchievementToasts,
+  finishCareerMinigame,
   finishDiceMinigame,
   finishDuelMinigame,
   finishExamMinigame,
   finishHaggleMinigame,
+  practiceMartial,
+  spendTimeWithAllFamily,
+  studyBooks,
   undoLastYear,
   updateAppearanceCustom,
   type ActionResult,
@@ -82,6 +98,22 @@ export const App: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>('menu');
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
+  const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
+  const [birthModalOpen, setBirthModalOpen] = useState(false);
+  const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
+  const [devMode, setDevMode] = useState<boolean>(() => {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('dev') === '1') {
+        localStorage.setItem('tm_dev_mode', '1');
+        return true;
+      }
+      return localStorage.getItem('tm_dev_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<
     (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null
@@ -98,17 +130,18 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  const pushToast = useCallback(
-    (text: string, tone: ToastItem['tone'] = 'neutral') => {
-      if (!text) return;
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3600);
-    },
-    [],
-  );
+    // Only show a slim non-blocking toast for critical/meta notifications
+    const pushToast = useCallback(
+      (text: string, tone: ToastItem['tone'] = 'neutral') => {
+        if (!text) return;
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setToasts([{ id, text, tone }]);
+        window.setTimeout(() => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 2300);
+      },
+      [],
+    );
 
   // Sync theme, reducedMotion, audio, and ambient music settings to DOM & Web Audio
   useEffect(() => {
@@ -211,6 +244,51 @@ export const App: React.FC = () => {
     setSettings((prev) => ({ ...prev, reducedMotion: !prev.reducedMotion }));
   }, []);
 
+  const handleToggleDevMode = useCallback(() => {
+    setDevMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('tm_dev_mode', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (!next) setDevPanelOpen(false);
+      pushToast(next ? 'เปิดโหมดนักพัฒนา (Dev Mode) แล้ว' : 'ปิดโหมดนักพัฒนาแล้ว', 'gold');
+      return next;
+    });
+  }, [pushToast]);
+
+  const handleDevApplyState = useCallback(
+    (next: GameState, toastMsg?: string) => {
+      commitState(next);
+      if (toastMsg) pushToast(toastMsg, 'gold');
+    },
+    [commitState, pushToast],
+  );
+
+  // Hotkey Ctrl+Shift+D or Alt+D toggles Dev Panel quickly
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') || (e.altKey && e.key.toLowerCase() === 'd')) {
+        e.preventDefault();
+        if (!devMode) {
+          setDevMode(true);
+          try {
+            localStorage.setItem('tm_dev_mode', '1');
+          } catch {
+            // ignore
+          }
+          setDevPanelOpen(true);
+          pushToast('เปิดโหมดนักพัฒนา (Dev Mode) แล้ว', 'gold');
+        } else {
+          setDevPanelOpen((v) => !v);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [devMode, pushToast]);
+
   const handleStartNewLife = useCallback(
     (payload: CreateCharacterPayload) => {
       const fresh = createNewGame({
@@ -224,11 +302,12 @@ export const App: React.FC = () => {
         existingAncestors: ancestors,
       });
       commitState(fresh);
-      setYearlyPromptPending(true);
+      setOutcomePopup(null);
+      setYearlyPromptPending(false);
+      setBirthModalOpen(true);
       setScreen('game');
-      pushToast(`ถือกำเนิดในนาม「${fresh.character.fullName}」`, 'gold');
     },
-    [ancestors, commitState, pushToast, settings, unlockedAchievements],
+    [ancestors, commitState, settings, unlockedAchievements],
   );
 
   const handleQuickStart = useCallback(() => {
@@ -240,10 +319,11 @@ export const App: React.FC = () => {
       existingAncestors: ancestors,
     });
     commitState(fresh);
-    setYearlyPromptPending(true);
+    setOutcomePopup(null);
+    setYearlyPromptPending(false);
+    setBirthModalOpen(true);
     setScreen('game');
-    pushToast(`ฟ้าลิขิตให้ถือกำเนิดในนาม「${fresh.character.fullName}」`, 'gold');
-  }, [ancestors, commitState, pushToast, settings, unlockedAchievements]);
+  }, [ancestors, commitState, settings, unlockedAchievements]);
 
   const handleInstallApp = useCallback(async () => {
     if (deferredInstallPrompt) {
@@ -266,6 +346,7 @@ export const App: React.FC = () => {
       unlockedAchievements: mergeAchievements(saved.unlockedAchievements),
       settings,
     });
+    setOutcomePopup(null);
     setScreen('game');
     playSound('gong');
   }, [settings]);
@@ -273,49 +354,132 @@ export const App: React.FC = () => {
   const handleAdvanceYear = useCallback(() => {
     if (!gameState || gameState.phase !== 'playing') return;
     playSound('guzheng');
-    const next = advanceYear(gameState, { eventPool: ALL_EVENTS });
+    let next = advanceYear(gameState, { eventPool: ALL_EVENTS });
+    // Auto-run pinned yearly routines cleanly into the Journal timeline (inspired by One More Life's ทำทุกปี)
+    const routines = next.yearlyRoutine ?? [];
+    if (next.phase !== 'death' && routines.length > 0) {
+      for (const habitId of routines) {
+        let res: ActionResult | null = null;
+        if (habitId === 'baby_comfort' && next.character.age <= 3) res = babyComfortParents(next);
+        else if (habitId === 'baby_steps' && next.character.age <= 11) res = babyLearnSteps(next);
+        else if (habitId === 'child_play' && next.character.age >= 4 && next.character.age <= 11) res = childPlayVillage(next);
+        else if (habitId === 'study_books' && next.character.age >= 6) res = studyBooks(next);
+        else if (habitId === 'practice_martial' && next.character.age >= 6) res = practiceMartial(next);
+        else if (habitId === 'cultivate_qi' && next.character.age >= 12) res = cultivateQi(next);
+        else if (habitId === 'family_time' && next.character.age >= 4) res = spendTimeWithAllFamily(next);
+        if (res && res.ok) {
+          next = res.state;
+        }
+      }
+    }
     commitState(next);
     if (next.phase === 'death') {
+      setOutcomePopup(null);
       setYearlyPromptPending(false);
       playSound('seal');
-    } else {
-      setYearlyPromptPending(true);
     }
   }, [commitState, gameState]);
 
-  const handleUndoYear = useCallback(() => {
+  const handleToggleRoutine = useCallback(
+    (habitId: string) => {
+      if (!gameState) return;
+      const cur = gameState.yearlyRoutine ?? [];
+      const nextRoutine = cur.includes(habitId)
+        ? cur.filter((id) => id !== habitId)
+        : cur.length < 2
+          ? [...cur, habitId]
+          : cur;
+      commitState({ ...gameState, yearlyRoutine: nextRoutine });
+    },
+    [commitState, gameState],
+  );
+
+  const handleRequestUndo = useCallback(() => {
     if (!gameState || !gameState.undoSnapshot) return;
+    setUndoConfirmOpen(true);
+  }, [gameState]);
+
+  const handleConfirmUndo = useCallback(() => {
+    if (!gameState || !gameState.undoSnapshot) {
+      setUndoConfirmOpen(false);
+      return;
+    }
     playSound('undo');
     const restored = undoLastYear(gameState);
     commitState(restored);
+    setOutcomePopup(null);
     setYearlyPromptPending(false);
+    setUndoConfirmOpen(false);
     pushToast('ย้อนชะตากลับไปต้นปีก่อนหน้าแล้ว', 'gold');
   }, [commitState, gameState, pushToast]);
+
+  // Escape key cancels the Undo confirmation modal
+  useEffect(() => {
+    if (!undoConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setUndoConfirmOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoConfirmOpen]);
 
   const handleAction = useCallback(
     (result: ActionResult) => {
       if (result.ok) {
         playSound(result.tone === 'bad' || result.tone === 'danger' ? 'alert' : 'brush');
+        const prev = gameState;
         commitState(result.state);
+        // Pop animated One More Life-style outcome modal (skip when entering minigame or death summary)
+        if (
+          prev &&
+          result.message &&
+          result.state.phase !== 'minigame' &&
+          result.state.phase !== 'death'
+        ) {
+          setOutcomePopup(
+            buildOutcomeData(prev, result.state, {
+              message: result.message,
+              tone: result.tone,
+            }),
+          );
+        }
       } else {
         playSound('alert');
-      }
-      if (result.message) {
-        pushToast(result.message, result.tone ?? (result.ok ? 'good' : 'bad'));
+        if (result.message) {
+          pushToast(result.message, 'bad');
+        }
       }
     },
-    [commitState, pushToast],
+    [commitState, gameState, pushToast],
   );
 
   const handleEventChoice = useCallback(
     (choiceId: string) => {
       if (!gameState || !gameState.activeEvent) return;
+      const prev = gameState;
+      const eventTitle = gameState.activeEvent.title;
+      const speakerNpc = gameState.activeEvent.speakerNpc;
+      const choiceLabel = gameState.activeEvent.choices.find((c) => c.id === choiceId)?.label;
       const { state: next, resultText, tone } = applyEventChoice(gameState, choiceId);
       playSound(tone === 'danger' ? 'seal' : tone === 'bad' ? 'alert' : 'brush');
       commitState(next);
-      if (resultText) pushToast(resultText, tone);
+      if (resultText && next.phase !== 'minigame' && next.phase !== 'death') {
+        setOutcomePopup(
+          buildOutcomeData(prev, next, {
+            message: resultText,
+            tone,
+            fallbackTitle: eventTitle,
+            fallbackKind: 'event',
+            speakerNpc: speakerNpc ?? undefined,
+            choiceLabel,
+          }),
+        );
+      }
     },
-    [commitState, gameState, pushToast],
+    [commitState, gameState],
   );
 
   // Number hotkeys 1-4 for active EventModal choices
@@ -355,8 +519,10 @@ export const App: React.FC = () => {
         res = finishDuelMinigame(gameState, finalSession);
       } else if (finalSession.kind === 'dice') {
         res = finishDiceMinigame(gameState, finalSession);
-      } else {
+      } else if (finalSession.kind === 'haggle') {
         res = finishHaggleMinigame(gameState, finalSession);
+      } else {
+        res = finishCareerMinigame(gameState, finalSession);
       }
       handleAction(res);
     },
@@ -368,7 +534,8 @@ export const App: React.FC = () => {
       if (!gameState) return;
       const next = continueAsHeir(gameState, heirNpcId);
       commitState(next);
-      setYearlyPromptPending(true);
+      setOutcomePopup(null);
+      setYearlyPromptPending(false);
       pushToast(`สืบชะตาในรุ่นที่ ${next.generation} เรียบร้อยแล้ว`, 'gold');
     },
     [commitState, gameState, pushToast],
@@ -400,6 +567,7 @@ export const App: React.FC = () => {
       unlockedAchievements: mergeAchievements(loaded.unlockedAchievements),
       settings,
     });
+    setOutcomePopup(null);
     setScreen('game');
     setDrawerOpen(false);
     pushToast(`โหลดชะตาของ「${loaded.character.fullName}」แล้ว`, 'gold');
@@ -428,6 +596,7 @@ export const App: React.FC = () => {
     setUnlockedAchievements(mergedAch);
     setAncestors(loadPermanentAncestors());
     commitState({ ...result.state, unlockedAchievements: mergedAch, settings });
+    setOutcomePopup(null);
     setScreen('game');
     setDrawerOpen(false);
     pushToast(`นำเข้าชะตาของ「${result.state.character.fullName}」สำเร็จ`, 'gold');
@@ -445,12 +614,18 @@ export const App: React.FC = () => {
       yearlyPromptPending &&
       gameState?.phase === 'playing' &&
       !drawerOpen &&
+      !outcomePopup &&
+      !devPanelOpen &&
       !gameState.activeEvent &&
       !gameState.activeMinigame,
   );
   const modalOpen = Boolean(
     drawerOpen ||
       showYearlyModal ||
+      outcomePopup ||
+      birthModalOpen ||
+      devPanelOpen ||
+      undoConfirmOpen ||
       gameState?.phase === 'event' ||
       gameState?.phase === 'minigame' ||
       gameState?.phase === 'death',
@@ -509,13 +684,14 @@ export const App: React.FC = () => {
           reducedMotion={settings.reducedMotion}
           modalOpen={modalOpen}
           onAdvanceYear={handleAdvanceYear}
-          onUndoYear={handleUndoYear}
+          onUndoYear={handleRequestUndo}
           onAction={handleAction}
           onToggleTheme={handleToggleTheme}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           onToggleReducedMotion={handleToggleReducedMotion}
           onOpenDrawer={handleOpenDrawer}
+          onToggleRoutine={handleToggleRoutine}
         />
       )}
 
@@ -543,16 +719,30 @@ export const App: React.FC = () => {
       )}
 
       {/* Minigame Modal (NO skip / NO auto-resolve) */}
-      {screen === 'game' && gameState?.phase === 'minigame' && gameState.activeMinigame && (
-        <MinigameModal
-          session={gameState.activeMinigame}
-          gameState={gameState}
-          theme={settings.theme}
-          reducedMotion={settings.reducedMotion}
-          onUpdateSession={handleUpdateMinigame}
-          onCompleteSession={handleCompleteMinigame}
-        />
-      )}
+      {screen === 'game' &&
+        gameState?.phase === 'minigame' &&
+        gameState.activeMinigame &&
+        (gameState.activeMinigame.kind === 'petition' ||
+        gameState.activeMinigame.kind === 'meridian' ||
+        gameState.activeMinigame.kind === 'abacus' ||
+        gameState.activeMinigame.kind === 'lockpick' ? (
+          <CareerMinigameModal
+            session={gameState.activeMinigame}
+            theme={settings.theme}
+            reducedMotion={settings.reducedMotion}
+            onUpdateSession={handleUpdateMinigame}
+            onCompleteSession={handleCompleteMinigame}
+          />
+        ) : (
+          <MinigameModal
+            session={gameState.activeMinigame}
+            gameState={gameState}
+            theme={settings.theme}
+            reducedMotion={settings.reducedMotion}
+            onUpdateSession={handleUpdateMinigame}
+            onCompleteSession={handleCompleteMinigame}
+          />
+        ))}
 
       {/* Death Summary & Heir Continuation */}
       {screen === 'game' && gameState?.phase === 'death' && gameState.deathSummary && (
@@ -563,6 +753,99 @@ export const App: React.FC = () => {
           reducedMotion={settings.reducedMotion}
           onSelectHeir={handleSelectHeir}
           onStartNewLife={() => setScreen('create')}
+        />
+      )}
+
+      {/* Undo Confirmation Modal */}
+      {undoConfirmOpen && gameState && (gameState.undoSnapshot || (gameState.undoHistory && gameState.undoHistory.length > 0)) && (() => {
+        const undoHistoryLen = gameState.undoHistory?.length ?? (gameState.undoSnapshot ? 1 : 0);
+        const targetSnap =
+          gameState.undoHistory && gameState.undoHistory.length > 0
+            ? gameState.undoHistory[gameState.undoHistory.length - 1]
+            : gameState.undoSnapshot!;
+        return (
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="undo-confirm-title"
+            onClick={() => setUndoConfirmOpen(false)}
+          >
+            <div
+              className={`tm-modal-panel ${settings.reducedMotion ? '' : 'anim-ink-reveal'}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row" style={{ gap: '0.6rem', marginBottom: '0.55rem' }}>
+                <SealBadge
+                  text="回"
+                  size={36}
+                  tone="gold"
+                  animate={!settings.reducedMotion}
+                  reducedMotion={settings.reducedMotion}
+                />
+                <div style={{ flex: 1 }}>
+                  <div className="tm-row-between" style={{ gap: '0.35rem' }}>
+                    <h2 id="undo-confirm-title" style={{ margin: 0, fontSize: '1.08rem' }}>
+                      ยืนยันย้อนชะตา 1 ปี?
+                    </h2>
+                    <span className="tm-badge tm-badge-gold">ย้อนได้ {undoHistoryLen} ปี</span>
+                  </div>
+                  <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
+                    กลับไปต้นปีที่ {targetSnap.dynasty.reignYear} · อายุ {targetSnap.character.age} ปี
+                  </div>
+                </div>
+              </div>
+
+              <p style={{ margin: '0 0 0.9rem', fontSize: '0.88rem', lineHeight: 1.6 }}>
+                การเปลี่ยนแปลงทั้งหมดที่เกิดขึ้นในปีนี้จะถูกย้อนกลับคืนสู่จุดเริ่มต้นของปีที่{' '}
+                {targetSnap.dynasty.reignYear} (อายุ {targetSnap.character.age} ปี) แน่ใจหรือไม่?
+              </p>
+
+              <div className="tm-row" style={{ gap: '0.55rem' }}>
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => setUndoConfirmOpen(false)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={handleConfirmUndo}
+                >
+                  ยืนยันย้อนชะตา
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Birth Summary Card (inspired by One More Life's จุดเริ่มต้นของชีวิต) */}
+      {screen === 'game' && gameState && birthModalOpen && (
+        <BirthSummaryModal
+          state={gameState}
+          theme={settings.theme}
+          reducedMotion={settings.reducedMotion}
+          onReroll={handleQuickStart}
+          onStartLife={() => {
+            setBirthModalOpen(false);
+            playSound('brush');
+          }}
+        />
+      )}
+
+      {/* Activity / Event Outcome Pop-up Modal (One More Life inspired) */}
+      {screen === 'game' && outcomePopup && (
+        <ActivityOutcomeModal
+          data={outcomePopup}
+          theme={settings.theme}
+          reducedMotion={settings.reducedMotion}
+          onClose={() => setOutcomePopup(null)}
         />
       )}
 
@@ -586,16 +869,53 @@ export const App: React.FC = () => {
         onToggleTheme={handleToggleTheme}
         onToggleSound={handleToggleSound}
         onToggleReducedMotion={handleToggleReducedMotion}
+        devMode={devMode}
+        onToggleDevMode={handleToggleDevMode}
+        onOpenDevPanel={() => setDevPanelOpen(true)}
         onUpdateAppearance={gameState ? handleUpdateAppearance : undefined}
         onReturnToTitle={
           screen === 'game'
             ? () => {
                 setDrawerOpen(false);
+                setOutcomePopup(null);
                 setScreen('title');
               }
             : undefined
         }
       />
+
+      {/* Dev Mode Floating Button & Modal */}
+      {screen === 'game' && gameState && devMode && !devPanelOpen && (
+        <button
+          type="button"
+          className="tm-dev-fab"
+          onClick={() => setDevPanelOpen(true)}
+          aria-label="เปิดโหมดนักพัฒนา"
+        >
+          <span>🛠️</span>
+          <span>Dev</span>
+        </button>
+      )}
+      {screen === 'game' && gameState && devMode && (
+        <DevPanelModal
+          open={devPanelOpen}
+          state={gameState}
+          reducedMotion={settings.reducedMotion}
+          onClose={() => setDevPanelOpen(false)}
+          onApplyState={handleDevApplyState}
+          onAdvanceYear={handleAdvanceYear}
+          onPreviewOutcome={(data) => setOutcomePopup(data)}
+          onDisableDevMode={() => {
+            setDevMode(false);
+            try {
+              localStorage.setItem('tm_dev_mode', '0');
+            } catch {
+              // ignore
+            }
+            pushToast('ปิดโหมดนักพัฒนาแล้ว', 'neutral');
+          }}
+        />
+      )}
 
       {/* Feedback Toasts */}
       {toasts.length > 0 && (

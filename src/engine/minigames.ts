@@ -586,13 +586,16 @@ export function startHaggleMinigame(params: {
     rumorHint: params.rumorHint,
     log: [
       params.mode === 'buy'
-        ? `พ่อค้าเปิดราคาขาย${params.goodsName}ที่ ${formatCurrency(merchantPrice, { compact: true })} ต่อหน่วย`
-        : `พ่อค้าเสนอรับซื้อ${params.goodsName}ที่ ${formatCurrency(merchantPrice, { compact: true })} ต่อหน่วย`,
+        ? `พ่อค้าเปิดราคาขาย${params.goodsName}ที่ ${formatCurrency(merchantPrice)} ต่อหน่วย (ราคากลาง ${formatCurrency(market)})`
+        : `พ่อค้าเสนอรับซื้อ${params.goodsName}ที่ ${formatCurrency(merchantPrice)} ต่อหน่วย (ราคากลาง ${formatCurrency(market)})`,
     ],
     finished: false,
     dealClosed: false,
     finalUnitPrice: merchantPrice,
-    feedbackText: 'เสนอราคาและเลือกกลเม็ดเจรจาให้พ่อค้าคล้อยตามก่อนความอดทนหมด',
+    feedbackText:
+      params.mode === 'buy'
+        ? `พ่อค้าเปิดราคาที่ ${formatCurrency(merchantPrice)}/หน่วย (สูงกว่าราคากลาง ${formatCurrency(merchantPrice - market)}) ลองต่อรองหรือยื่นราคายุติธรรมใกล้ราคากลาง`
+        : `พ่อค้าเปิดรับซื้อที่ ${formatCurrency(merchantPrice)}/หน่วย (ต่ำกว่าราคากลาง ${formatCurrency(market - merchantPrice)}) ลองต่อรองหรือยื่นราคายุติธรรมใกล้ราคากลาง`,
   };
 }
 
@@ -610,7 +613,14 @@ export function submitHaggleOffer(
   const market = state.marketPrice;
   const isBuy = state.mode === 'buy';
 
-  // Auto-accept when player meets/exceeds merchant's current price
+  const tacticLabel: Record<HaggleTactic, string> = {
+    firm: 'ต่อรองหนักแน่น',
+    flatter: 'ชมเชยผูกไมตรี',
+    rumor: 'อ้างข่าวลือตลาด',
+    walk_threat: 'ขู่เดินหนี',
+  };
+
+  // Accept immediately when player meets/crosses merchant's current asking/bid price
   if ((isBuy && offer >= state.merchantPrice) || (!isBuy && offer <= state.merchantPrice)) {
     return {
       ...state,
@@ -618,9 +628,47 @@ export function submitHaggleOffer(
       finished: true,
       dealClosed: true,
       finalUnitPrice: state.merchantPrice,
-      feedbackText: `ตกลงซื้อขายสำเร็จที่ ${formatCurrency(state.merchantPrice, { compact: true })} ต่อหน่วย!`,
-      log: [...state.log.slice(-8), `ปิดการค้าที่ราคา ${formatCurrency(state.merchantPrice, { compact: true })}/หน่วย`],
+      feedbackText: `ตกลงซื้อขายสำเร็จทันทีที่ ${formatCurrency(state.merchantPrice)} ต่อหน่วย! (เจ้าเสนอ ${formatCurrency(offer)} ถึงราคาที่พ่อค้าตั้งไว้แล้ว)`,
+      log: [...state.log.slice(-8), `ปิดการค้าที่ราคา ${formatCurrency(state.merchantPrice)}/หน่วย`],
     };
+  }
+
+  // Fair market price check: offering near/above fair value when buying (or near/below when selling) has a high fair acceptance chance
+  const isFairMarketOffer = isBuy
+    ? offer >= Math.round(market * 0.98)
+    : offer <= Math.round(market * 1.02);
+
+  if (isFairMarketOffer) {
+    const fairBase =
+      tactic === 'flatter' || tactic === 'rumor'
+        ? 0.78
+        : tactic === 'walk_threat'
+          ? 0.72
+          : 0.64;
+    const bonusBeyondFair = isBuy
+      ? offer >= Math.round(market * 1.05)
+        ? 0.18
+        : 0
+      : offer <= Math.round(market * 0.95)
+        ? 0.18
+        : 0;
+    const statBonus = clamp((charisma + intellect) * 0.002, 0, 0.22);
+    const acceptChance = clamp(fairBase + bonusBeyondFair + statBonus, 0.5, 0.96);
+
+    if (rng() < acceptChance) {
+      return {
+        ...state,
+        currentOffer: offer,
+        finished: true,
+        dealClosed: true,
+        finalUnitPrice: offer,
+        feedbackText: `(${tacticLabel[tactic]}) ราคานี้ยุติธรรมใกล้เคียงราคากลาง (${formatCurrency(market)}) พ่อค้าจึงยอมตกลง${isBuy ? 'ขาย' : 'รับซื้อ'}ที่ ${formatCurrency(offer)} ต่อหน่วย!`,
+        log: [
+          ...state.log.slice(-8),
+          `รอบ ${state.round}: เจ้าเสนอราคายุติธรรม ${formatCurrency(offer)} [${tacticLabel[tactic]}] → พ่อค้าตกลงปิดดีล!`,
+        ],
+      };
+    }
   }
 
   const deviation = isBuy
@@ -629,27 +677,27 @@ export function submitHaggleOffer(
 
   // Persuasion score from stats & tactic
   let tacticBonus = 0;
-  let patienceCost = 18;
+  let patienceCost = isFairMarketOffer ? 10 : 18;
   if (tactic === 'flatter') {
     tacticBonus = charisma * 0.25;
-    patienceCost = 11;
+    patienceCost = isFairMarketOffer ? 8 : 11;
   } else if (tactic === 'rumor') {
     tacticBonus = intellect * 0.3;
-    patienceCost = 15;
+    patienceCost = isFairMarketOffer ? 9 : 15;
   } else if (tactic === 'walk_threat') {
     tacticBonus = charisma * 0.18 + 12;
-    patienceCost = 30;
+    patienceCost = isFairMarketOffer ? 18 : 30;
   } else {
     tacticBonus = (charisma + intellect) * 0.12;
-    patienceCost = 18;
+    patienceCost = isFairMarketOffer ? 10 : 18;
   }
 
   // Excessive lowball/highball drains more patience
   if (deviation > 0.45) patienceCost += 22;
   else if (deviation > 0.28) patienceCost += 12;
 
-  const persuasion = clamp(25 + tacticBonus + rng() * 18, 10, 95);
-  const concedeRatio = clamp(persuasion / 180, 0.12, 0.45);
+  const persuasion = clamp(28 + tacticBonus + (isFairMarketOffer ? 22 : 0) + rng() * 18, 10, 95);
+  const concedeRatio = clamp(persuasion / (isFairMarketOffer ? 120 : 170), 0.15, 0.55);
 
   const floorPrice = isBuy ? Math.round(market * 0.82) : Math.round(market * 1.24);
   const newMerchantPrice = isBuy
@@ -657,9 +705,8 @@ export function submitHaggleOffer(
     : Math.min(floorPrice, Math.round(state.merchantPrice + (offer - state.merchantPrice) * concedeRatio));
 
   const nextPatience = clamp(state.merchantPatience - patienceCost, 0, 100);
-  const withinMargin = isBuy
-    ? newMerchantPrice - offer <= market * 0.04
-    : offer - newMerchantPrice <= market * 0.04;
+  const gap = Math.abs(newMerchantPrice - offer);
+  const withinMargin = gap <= Math.max(100, Math.round(market * 0.05));
 
   const nextRound = state.round + 1;
   let finished = false;
@@ -667,28 +714,30 @@ export function submitHaggleOffer(
   let finalUnitPrice = newMerchantPrice;
   let feedbackText = '';
 
-  const tacticLabel: Record<HaggleTactic, string> = {
-    firm: 'ต่อรองหนักแน่น',
-    flatter: 'ชมเชยผูกไมตรี',
-    rumor: 'อ้างข่าวลือตลาด',
-    walk_threat: 'ขู่เดินหนี',
-  };
-
   if (withinMargin || (isBuy && offer >= newMerchantPrice) || (!isBuy && offer <= newMerchantPrice)) {
     finished = true;
     dealClosed = true;
     finalUnitPrice = Math.round((offer + newMerchantPrice) / 2);
-    feedbackText = `พ่อค้าพยักหน้าด้วยความนับถือ! ปิดการค้าที่ ${formatCurrency(finalUnitPrice, { compact: true })}/หน่วย`;
+    feedbackText = `พ่อค้าพยักหน้าด้วยความนับถือ! ปิดการค้าที่ ${formatCurrency(finalUnitPrice)} ต่อหน่วย`;
   } else if (nextPatience <= 0) {
     finished = true;
     dealClosed = false;
-    feedbackText = 'พ่อค้าหมดความอดทน ปิดร้านไล่แขก การเจรจาล่มลง!';
+    feedbackText = `พ่อค้าหมดความอดทน (ราคาห่างจากที่ต้องการ ${formatCurrency(gap)}/หน่วย) ปิดร้านไล่แขก การเจรจาล่มลง!`;
   } else if (nextRound > state.maxRounds) {
     finished = true;
     dealClosed = false;
-    feedbackText = 'ต่อรองยืดเยื้อจนเลยกำหนด พ่อค้าตัดสินใจไม่ค้าขายด้วย';
+    feedbackText = `ต่อรองยืดเยื้อจนครบ ${state.maxRounds} รอบ (ยังห่างกัน ${formatCurrency(gap)}/หน่วย) พ่อค้าจึงยุติการเจรจา`;
+  } else if (isFairMarketOffer) {
+    feedbackText = `(${tacticLabel[tactic]}) พ่อค้ายังลังเลขอต่อรองอีกเล็กน้อย เพราะราคาเปิดยัง${isBuy ? 'สูงกว่า' : 'ต่ำกว่า'}ข้อเสนอเจ้าอยู่ ${formatCurrency(gap)}/หน่วย จึงขยับมาที่ ${formatCurrency(newMerchantPrice)}/หน่วย (ความอดทนเหลือ ${nextPatience}%)`;
   } else {
-    feedbackText = `(${tacticLabel[tactic]}) พ่อค้าขยับราคามาที่ ${formatCurrency(newMerchantPrice, { compact: true })}/หน่วย (ความอดทนเหลือ ${nextPatience}%)`;
+    const whyStubborn = isBuy
+      ? offer < Math.round(market * 0.9)
+        ? 'ข้อเสนอต่ำกว่าราคากลางมาก พ่อค้าจึงยอมลดได้ไม่เยอะ'
+        : `ยังห่างจากราคาพ่อค้าอยู่ ${formatCurrency(gap)}/หน่วย`
+      : offer > Math.round(market * 1.1)
+        ? 'ข้อเสนอสูงกว่าราคากลางมาก พ่อค้าจึงยอมเพิ่มได้ไม่เยอะ'
+        : `ยังห่างจากราคาพ่อค้าอยู่ ${formatCurrency(gap)}/หน่วย`;
+    feedbackText = `(${tacticLabel[tactic]}) ${whyStubborn} — พ่อค้าขยับราคามาที่ ${formatCurrency(newMerchantPrice)}/หน่วย (ความอดทนเหลือ ${nextPatience}%)`;
   }
 
   return {
@@ -703,7 +752,7 @@ export function submitHaggleOffer(
     feedbackText,
     log: [
       ...state.log.slice(-8),
-      `รอบ ${state.round}: เจ้าเสนอ ${formatCurrency(offer, { compact: true })} [${tacticLabel[tactic]}] → พ่อค้าตอบ ${formatCurrency(newMerchantPrice, { compact: true })}`,
+      `รอบ ${state.round}: เจ้าเสนอ ${formatCurrency(offer)} [${tacticLabel[tactic]}] → พ่อค้าตอบ ${formatCurrency(newMerchantPrice)}`,
     ],
   };
 }
@@ -715,8 +764,8 @@ export function acceptMerchantPrice(state: HaggleMinigameState): HaggleMinigameS
     finished: true,
     dealClosed: true,
     finalUnitPrice: state.merchantPrice,
-    feedbackText: `เจ้ายอมรับราคา ${formatCurrency(state.merchantPrice, { compact: true })} ต่อหน่วย การค้าลุล่วง!`,
-    log: [...state.log.slice(-8), `ตกลงรับราคาของพ่อค้าที่ ${formatCurrency(state.merchantPrice, { compact: true })}/หน่วย`],
+    feedbackText: `เจ้ายอมรับราคา ${formatCurrency(state.merchantPrice)} ต่อหน่วย การค้าลุล่วง!`,
+    log: [...state.log.slice(-8), `ตกลงรับราคาของพ่อค้าที่ ${formatCurrency(state.merchantPrice)}/หน่วย`],
   };
 }
 

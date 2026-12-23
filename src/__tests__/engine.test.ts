@@ -162,13 +162,12 @@ describe('core simulation engine', () => {
     const res = travelRegion(state, 'jiangnan', () => 0.99); // avoid random hazard
     expect(res.ok).toBe(true);
     expect(res.state.character.regionId).toBe('jiangnan');
-    expect(res.state.ap).toBe(4);
+    expect(res.state.yearlyActionCounts?.travel_region).toBe(1);
     expect(res.state.silver).toBe(silverBefore - cost);
     expect(res.state.character.yearsInCurrentRegion).toBe(0);
 
-    // Fails when AP is 0
-    const noAp = { ...res.state, ap: 0 };
-    expect(travelRegion(noAp, 'capital', rng).ok).toBe(false);
+    // Per-activity yearly limit prevents traveling a second time in the same year
+    expect(travelRegion(res.state, 'capital', rng).ok).toBe(false);
   });
 
   it('saves non-nested undoSnapshot and restores previous year state exactly', () => {
@@ -196,7 +195,12 @@ describe('core simulation engine', () => {
     expect(restored.character.age).toBe(21);
     expect(restored.dynasty.yearNumber).toBe(year1.dynasty.yearNumber);
     expect(restored.silver).toBe(year1.silver);
-    expect(restored.undoSnapshot).toBeNull();
+    // Multi-year undoHistory retains earlier snapshot for 1 more rewind, then clears
+    expect(restored.undoHistory).toHaveLength(1);
+    const restoredStart = undoLastYear(restored);
+    expect(restoredStart.character.age).toBe(20);
+    expect(restoredStart.undoSnapshot).toBeNull();
+    expect(restoredStart.undoHistory).toHaveLength(0);
   });
 
   it('supports female disguise for exams/office and inner palace progression', () => {
@@ -237,7 +241,12 @@ describe('core simulation engine', () => {
     expect(p1.ok).toBe(true);
     expect(p1.state.court.innerPalaceRank).toBe(1);
 
-    let palace = { ...p1.state, ap: 5, court: { ...p1.state.court, emperorFavor: 95 } };
+    // Same year blocked by per-activity inner_palace limit (1/year)
+    expect(enterInnerPalace(p1.state, rng).ok).toBe(false);
+
+    // Advance a year to reset yearly quota, then progress to rank 2
+    const nextPalace = advanceYear(p1.state, { skipEvent: true, rng });
+    const palace = { ...nextPalace, court: { ...nextPalace.court, emperorFavor: 95 } };
     const p2 = enterInnerPalace(palace, rng);
     expect(p2.ok).toBe(true);
     expect(p2.state.court.innerPalaceRank).toBe(2);
@@ -284,9 +293,9 @@ describe('core simulation engine', () => {
     // Cannot rebel before thresholds
     expect(launchRebellionStage(state, rng).ok).toBe(false);
 
-    // Build army, supplies, and people's support
+    // Build army, supplies, and people's support (advancing 1 year per quota cycle)
     for (let i = 0; i < 3; i++) {
-      state.ap = 5;
+      state = advanceYear(state, { skipEvent: true, rng });
       state = recruitFollowers(state, rng).state;
       state = gatherSupplies(state, rng).state;
       state = winPeopleSupport(state, rng).state;
@@ -297,7 +306,7 @@ describe('core simulation engine', () => {
 
     const stagesSeen = new Set<string>();
     for (let i = 0; i < 6 && !state.dynasty.isPlayerDynasty; i++) {
-      state.ap = 5;
+      state = advanceYear(state, { skipEvent: true, rng });
       const res = launchRebellionStage(state, rng);
       expect(res.ok).toBe(true);
       state = res.state;

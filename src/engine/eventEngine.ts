@@ -217,9 +217,6 @@ export function resolveEvent(def: EventDefinition, state: GameState): ResolvedEv
     if (ch.costSilver && state.silver < ch.costSilver) {
       disabled = true;
       disabledReason = `ทรัพย์ไม่พอ (ต้องการ ${formatCurrency(ch.costSilver, { compact: true })})`;
-    } else if (ch.costAp && state.ap < ch.costAp) {
-      disabled = true;
-      disabledReason = `แรงกายปีนี้ไม่พอ (ใช้ ${ch.costAp} กิจกรรม)`;
     } else if (ch.requireTrait && !state.character.traits.includes(ch.requireTrait)) {
       disabled = true;
       disabledReason = 'ไม่มีพรสวรรค์ที่เหมาะสม';

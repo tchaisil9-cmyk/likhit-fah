@@ -217,5 +217,39 @@ describe('minigames state machines (ZERO skip / auto-resolve)', () => {
     expect(stubborn.finished).toBe(true);
     expect(stubborn.dealClosed).toBe(false);
     expect(stubborn.merchantPatience).toBe(0);
+
+    // Fair market price offer (buy >= 0.98 * market) has high acceptance and exact currency formatting (no sub-tael rounding)
+    const fairStart = minigames.startHaggleMinigame({
+      goodsId: 'tea',
+      goodsName: 'ใบชา',
+      regionId: 'capital',
+      regionName: 'เมืองหลวง',
+      mode: 'buy',
+      quantity: 2,
+      marketPrice: 2500, // 2 ตำลึงเงิน 500 อีแปะ
+      rumorHint: 'ทดสอบราคากลาง',
+    });
+    expect(fairStart.log[0]).toMatch(/อีแปะ|ตำลึงเงิน/);
+    const fairBuy = minigames.submitHaggleOffer(fairStart, 2500, 70, 70, 'flatter', () => 0.1);
+    expect(fairBuy.finished).toBe(true);
+    expect(fairBuy.dealClosed).toBe(true);
+    expect(fairBuy.finalUnitPrice).toBe(2500);
+    expect(fairBuy.feedbackText).toContain('500 อีแปะ');
+
+    // Mirror check for sell mode: fair sell offer <= 1.02 * market accepts cleanly
+    const fairSellStart = minigames.startHaggleMinigame({
+      goodsId: 'silk',
+      goodsName: 'ผ้าไหม',
+      regionId: 'jiangnan',
+      regionName: 'เมืองท่าเจียงหนาน',
+      mode: 'sell',
+      quantity: 2,
+      marketPrice: 3000,
+      rumorHint: 'ทดสอบขายราคากลาง',
+    });
+    const fairSell = minigames.submitHaggleOffer(fairSellStart, 3000, 70, 70, 'flatter', () => 0.1);
+    expect(fairSell.finished).toBe(true);
+    expect(fairSell.dealClosed).toBe(true);
+    expect(fairSell.finalUnitPrice).toBe(3000);
   });
 });

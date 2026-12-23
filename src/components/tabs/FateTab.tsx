@@ -17,6 +17,8 @@ import {
 } from '../../data';
 import {
   cultivateQi,
+  getActivityLimit,
+  getActivityRemaining,
   getTravelCost,
   giveCharity,
   practiceMartial,
@@ -37,6 +39,44 @@ export interface FateTabProps {
   onOpenTab?: (tab: 'fate' | 'court' | 'jianghu' | 'clan' | 'wealth') => void;
 }
 
+const LOG_KIND_META: Record<
+  LogEntry['kind'],
+  { emoji: string; label: string; color: string; bg: string }
+> = {
+  life: { emoji: '🌱', label: 'ชีวิต', color: '#2b7a5e', bg: 'rgba(43, 122, 94, 0.12)' },
+  event: { emoji: '📜', label: 'เหตุการณ์', color: '#9a6e1d', bg: 'rgba(181, 134, 42, 0.14)' },
+  court: { emoji: '👑', label: 'ราชสำนัก', color: '#8f2521', bg: 'rgba(143, 37, 33, 0.12)' },
+  jianghu: { emoji: '⚔️', label: 'ยุทธภพ', color: '#245d5e', bg: 'rgba(36, 93, 94, 0.13)' },
+  commerce: { emoji: '💰', label: 'การค้า', color: '#a87418', bg: 'rgba(199, 154, 56, 0.16)' },
+  clan: { emoji: '👨‍👩‍👧', label: 'ครอบครัว', color: '#b84f5c', bg: 'rgba(184, 79, 92, 0.13)' },
+  underworld: { emoji: '🗡️', label: 'สายมืด', color: '#524066', bg: 'rgba(82, 64, 102, 0.14)' },
+  health: { emoji: '🩺', label: 'สุขภาพ', color: '#b83227', bg: 'rgba(184, 50, 39, 0.13)' },
+  warning: { emoji: '⚠️', label: 'คำเตือน', color: '#b83227', bg: 'rgba(184, 50, 39, 0.14)' },
+  milestone: { emoji: '🎉', label: 'หมุดหมาย', color: '#9a6e1d', bg: 'rgba(229, 184, 66, 0.2)' },
+  travel: { emoji: '🗺️', label: 'เดินทาง', color: '#2e5c8a', bg: 'rgba(46, 92, 138, 0.13)' },
+};
+
+function renderRichLogText(text: string): React.ReactNode {
+  const tokens = text.split(/([+-]\d+%?)/g);
+  return tokens.map((tok, idx) => {
+    if (/^\+\d+%?$/.test(tok)) {
+      return (
+        <span key={idx} className="tm-log-delta-pos">
+          {tok}
+        </span>
+      );
+    }
+    if (/^-\d+%?$/.test(tok)) {
+      return (
+        <span key={idx} className="tm-log-delta-neg">
+          {tok}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{tok}</React.Fragment>;
+  });
+}
+
 export const JournalTimeline: React.FC<{ logs: LogEntry[] }> = ({ logs }) => {
   const grouped = React.useMemo(() => {
     const map = new Map<number, { year: number; age: number; entries: LogEntry[] }>();
@@ -55,7 +95,7 @@ export const JournalTimeline: React.FC<{ logs: LogEntry[] }> = ({ logs }) => {
   if (grouped.length === 0) {
     return (
       <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>
-        หน้าแรกของม้วนคัมภีร์ยังว่างเปล่า จงกด “ล่วงไปอีก 1 ปี” เพื่อเริ่มบันทึกชะตาชีวิต
+        หน้าแรกของม้วนคัมภีร์ยังว่างเปล่า จงกด “โตขึ้นอีกปี” เพื่อเริ่มบันทึกชะตาชีวิต
       </div>
     );
   }
@@ -65,20 +105,39 @@ export const JournalTimeline: React.FC<{ logs: LogEntry[] }> = ({ logs }) => {
       {grouped.map((group) => (
         <div key={group.year} className="tm-journal-year-group">
           <div className="tm-journal-year-head">
-            <span>ปีที่ {group.year} · อายุ {group.age} ปี</span>
-            <span className="tm-muted" style={{ fontSize: '0.72rem' }}>
+            <span>📖 ปีที่ {group.year} · อายุ {group.age} ปี</span>
+            <span className="tm-badge" style={{ fontSize: '0.68rem' }}>
               {group.entries.length} เหตุการณ์
             </span>
           </div>
-          {group.entries.map((entry) => (
-            <div
-              key={entry.id}
-              className={`tm-journal-entry ${entry.tone ? `tone-${entry.tone}` : ''}`}
-            >
-              {entry.title && <strong style={{ marginRight: 6 }}>「{entry.title}」</strong>}
-              <span>{entry.text}</span>
-            </div>
-          ))}
+          <div className="tm-journal-items">
+            {group.entries.map((entry) => {
+              const meta = LOG_KIND_META[entry.kind] ?? LOG_KIND_META.life;
+              const isDanger = entry.tone === 'danger' || entry.tone === 'bad';
+              const isGold = entry.tone === 'gold';
+              const barColor = isDanger ? '#b83227' : isGold ? '#b58420' : meta.color;
+              const displayEmoji =
+                entry.age <= 3 && entry.kind === 'life' ? '👶' : meta.emoji;
+              return (
+                <div
+                  key={entry.id}
+                  className={`tm-log-card ${entry.tone ? `tone-${entry.tone}` : ''}`}
+                  style={{ borderLeftColor: barColor }}
+                >
+                  <div className="tm-log-card-head">
+                    <span
+                      className="tm-log-pill"
+                      style={{ color: barColor, background: meta.bg }}
+                    >
+                      <span>{displayEmoji}</span>
+                      <span>{entry.title || meta.label}</span>
+                    </span>
+                  </div>
+                  <div className="tm-log-card-text">{renderRichLogText(entry.text)}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ))}
     </div>
@@ -183,7 +242,7 @@ export const FateTab: React.FC<FateTabProps> = ({
         </div>
       )}
 
-      {/* Quick Age-Appropriate AP Actions */}
+      {/* Quick Age-Appropriate Yearly Actions */}
       <div className="tm-card">
         <div className="tm-section-header">
           <h3 className="tm-section-title">
@@ -191,68 +250,94 @@ export const FateTab: React.FC<FateTabProps> = ({
             <span>กิจวัตรประจำปี</span>
           </h3>
           <span className="tm-badge tm-badge-gold">
-            แรงกาย {state.ap}/{state.maxAp}
+            จำกัดต่อปี
           </span>
         </div>
 
         <div className="tm-action-grid">
-          <button
-            type="button"
-            className="tm-action-card"
-            disabled={state.ap < 1}
-            onClick={() => onAction(studyBooks(state))}
-          >
-            <span className="tm-action-card-title">
-              <BookOpen size={14} />
-              ร่ำเรียนตำรา
-            </span>
-            <span className="tm-action-card-meta">ใช้ 1 แรงกาย · เพิ่มปัญญาและจิตใจ</span>
-          </button>
+          {(() => {
+            const rem = getActivityRemaining(state, 'study_books');
+            const lim = getActivityLimit('study_books');
+            return (
+              <button
+                type="button"
+                className="tm-action-card"
+                disabled={rem <= 0}
+                onClick={() => onAction(studyBooks(state))}
+              >
+                <span className="tm-action-card-title">
+                  <BookOpen size={14} />
+                  ร่ำเรียนตำรา
+                </span>
+                <span className="tm-action-card-meta">
+                  {rem > 0 ? `เหลือ ${rem}/${lim}` : 'ครบปีนี้แล้ว'} · เพิ่มปัญญาและจิตใจ
+                </span>
+              </button>
+            );
+          })()}
 
-          <button
-            type="button"
-            className="tm-action-card"
-            disabled={state.ap < 1}
-            onClick={() => onAction(practiceMartial(state))}
-          >
-            <span className="tm-action-card-title">
-              <Swords size={14} />
-              ฝึกหมัดมวยกระบี่
-            </span>
-            <span className="tm-action-card-meta">ใช้ 1 แรงกาย · เพิ่มวรยุทธ์และปราณ</span>
-          </button>
+          {(() => {
+            const rem = getActivityRemaining(state, 'practice_martial');
+            const lim = getActivityLimit('practice_martial');
+            return (
+              <button
+                type="button"
+                className="tm-action-card"
+                disabled={rem <= 0}
+                onClick={() => onAction(practiceMartial(state))}
+              >
+                <span className="tm-action-card-title">
+                  <Swords size={14} />
+                  ฝึกหมัดมวยกระบี่
+                </span>
+                <span className="tm-action-card-meta">
+                  {rem > 0 ? `เหลือ ${rem}/${lim}` : 'ครบปีนี้แล้ว'} · เพิ่มวรยุทธ์และปราณ
+                </span>
+              </button>
+            );
+          })()}
 
-          {state.character.age >= 8 && (
-            <button
-              type="button"
-              className="tm-action-card"
-              disabled={state.ap < 1}
-              onClick={() => onAction(cultivateQi(state))}
-            >
-              <span className="tm-action-card-title">
-                <Sparkles size={14} />
-                นั่งสมาธิเดินลมปราณ
-              </span>
-              <span className="tm-action-card-meta">ใช้ 1 แรงกาย · หนุนขั้นพลังปราณ</span>
-            </button>
-          )}
+          {state.character.age >= 8 && (() => {
+            const rem = getActivityRemaining(state, 'cultivate_qi');
+            const lim = getActivityLimit('cultivate_qi');
+            return (
+              <button
+                type="button"
+                className="tm-action-card"
+                disabled={rem <= 0}
+                onClick={() => onAction(cultivateQi(state))}
+              >
+                <span className="tm-action-card-title">
+                  <Sparkles size={14} />
+                  นั่งสมาธิเดินลมปราณ
+                </span>
+                <span className="tm-action-card-meta">
+                  {rem > 0 ? `เหลือ ${rem}/${lim}` : 'ครบปีนี้แล้ว'} · หนุนขั้นพลังปราณ
+                </span>
+              </button>
+            );
+          })()}
 
-          {state.character.age >= 12 && (
-            <button
-              type="button"
-              className="tm-action-card"
-              disabled={state.silver < 2000}
-              onClick={() => onAction(giveCharity(state, 2000))}
-            >
-              <span className="tm-action-card-title">
-                <HeartPulse size={14} />
-                ตั้งโรงทานทำบุญ
-              </span>
-              <span className="tm-action-card-meta">
-                {formatCurrency(2000, { compact: true })} · เพิ่มกุศลและชื่อเสียง
-              </span>
-            </button>
-          )}
+          {state.character.age >= 12 && (() => {
+            const rem = getActivityRemaining(state, 'charity');
+            const lim = getActivityLimit('charity');
+            return (
+              <button
+                type="button"
+                className="tm-action-card"
+                disabled={rem <= 0 || state.silver < 2000}
+                onClick={() => onAction(giveCharity(state, 2000))}
+              >
+                <span className="tm-action-card-title">
+                  <HeartPulse size={14} />
+                  ตั้งโรงทานทำบุญ
+                </span>
+                <span className="tm-action-card-meta">
+                  {rem > 0 ? `เหลือ ${rem}/${lim}` : 'ครบปีนี้แล้ว'} · {formatCurrency(2000, { compact: true })}
+                </span>
+              </button>
+            );
+          })()}
         </div>
       </div>
 
@@ -307,12 +392,14 @@ export const FateTab: React.FC<FateTabProps> = ({
         <div className="tm-action-grid">
           {REGION_LIST.filter((r) => r.id !== state.character.regionId).map((region) => {
             const cost = getTravelCost(state, region.id);
+            const remTravel = getActivityRemaining(state, 'travel_region');
+            const limTravel = getActivityLimit('travel_region');
             return (
               <button
                 key={region.id}
                 type="button"
                 className="tm-action-card"
-                disabled={state.ap < 1 || state.silver < cost}
+                disabled={remTravel <= 0 || state.silver < cost}
                 onClick={() => onAction(travelRegion(state, region.id))}
               >
                 <span className="tm-action-card-title">
@@ -320,7 +407,7 @@ export const FateTab: React.FC<FateTabProps> = ({
                   {region.shortTitle}
                 </span>
                 <span className="tm-action-card-meta">
-                  1 แรงกาย · {formatCurrency(cost, { compact: true })} · ภัย {region.hazardLevel}%
+                  {remTravel > 0 ? `เหลือ ${remTravel}/${limTravel}` : 'ครบปีนี้แล้ว'} · {formatCurrency(cost, { compact: true })} · ภัย {region.hazardLevel}%
                 </span>
               </button>
             );

@@ -93,13 +93,13 @@ export const SceneBanner: React.FC<SceneBannerProps> = ({
       <img
         src={`./images/scenes/${kind}.webp`}
         alt={meta.title}
-        className={`tm-scene-photo ${isInk ? 'is-ink' : ''}`}
+        className={`tm-scene-photo ${isInk ? 'is-ink' : ''} ${reducedMotion ? '' : 'anim-scene-pan'}`}
         loading="lazy"
         decoding="async"
       />
       <div className={`tm-scene-scrim ${isInk ? 'is-ink' : ''}`} aria-hidden="true" />
 
-      <div className="tm-scene-character">
+      <div className={`tm-scene-character ${reducedMotion ? '' : 'anim-portrait-idle'}`}>
         <ChinesePortrait
           dna={dna}
           age={age}

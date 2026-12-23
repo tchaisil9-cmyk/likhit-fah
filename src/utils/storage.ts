@@ -258,6 +258,7 @@ export function migrateState(raw: GameState): GameState {
     ...raw,
     schemaVersion: SCHEMA_VERSION,
     undoSnapshot: null,
+    yearlyActionCounts: raw.yearlyActionCounts ?? {},
     unlockedAchievements: mergedAch,
     pendingAchievementToasts: [],
     cargo: Array.isArray(raw.cargo) ? raw.cargo : [],

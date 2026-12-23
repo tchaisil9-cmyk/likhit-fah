@@ -4,6 +4,7 @@ export * from './helpers';
 export * from './characterFactory';
 export * from './eventEngine';
 export * from './minigames';
+export * from './careerMinigames';
 export * from './yearEngine';
 export * from './actions';
 export * from './legacyEngine';

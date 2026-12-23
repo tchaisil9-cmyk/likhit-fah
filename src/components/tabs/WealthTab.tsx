@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import {
   Building2,
   Coins,
+  Crown,
   Dice5,
   Gem,
   Home,
+  Landmark,
   Lock,
   Store,
   Truck,
+  Wallet,
 } from 'lucide-react';
 import {
   BUSINESS_DEFS,
@@ -18,16 +21,23 @@ import {
   REGIONS,
 } from '../../data';
 import {
+  buyLuxuryItem,
   buyProperty,
   checkAgeGate,
+  depositToBank,
+  getActivityLimit,
+  getActivityRemaining,
+  getAnnualLivingCost,
   getRegionMarketPrice,
   getTotalNetWorth,
+  LUXURY_ITEMS,
   openBusiness,
   replaceBusinessManager,
   sellProperty,
   startCaravanHaggle,
   startDiceHall,
   upgradeBusiness,
+  withdrawFromBank,
   type ActionResult,
 } from '../../engine';
 import type { GameState, GoodsId, RegionId } from '../../types/game';
@@ -43,12 +53,27 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
   const [tradeRegion, setTradeRegion] = useState<RegionId>(state.character.regionId);
   const [tradeGoods, setTradeGoods] = useState<GoodsId>('silk');
   const [diceBet, setDiceBet] = useState<number>(2000);
+  const [bankOpen, setBankOpen] = useState(false);
+  const [bankAmount, setBankAmount] = useState<number>(5000);
 
   const ownedCargoQty =
     state.cargo.find((c) => c.goodsId === tradeGoods)?.quantity ?? 0;
 
   const gBusiness = checkAgeGate(state.character.age, 'commerce_business');
   const gDice = checkAgeGate(state.character.age, 'dice_hall');
+  const remCaravan = getActivityRemaining(state, 'caravan');
+  const limCaravan = getActivityLimit('caravan');
+  const remDice = getActivityRemaining(state, 'dice_hall');
+  const limDice = getActivityLimit('dice_hall');
+  const remUpgrade = getActivityRemaining(state, 'upgrade_business');
+  const remOpenBiz = getActivityRemaining(state, 'open_business');
+  const remBank = getActivityRemaining(state, 'bank_tx');
+  const limBank = getActivityLimit('bank_tx');
+  const remLuxury = getActivityRemaining(state, 'luxury_buy');
+  const limLuxury = getActivityLimit('luxury_buy');
+  const bankSavings = state.bankSavings ?? 0;
+  const annualLivingCost = getAnnualLivingCost(state);
+  const ownedLuxuries = state.ownedLuxuries ?? [];
 
   if (!gBusiness.unlocked) {
     return (
@@ -114,20 +139,140 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
 
   return (
     <div className="tm-stack" style={{ gap: '0.75rem' }}>
-      {/* Treasury Overview */}
-      <div className="tm-card tm-card-gold">
+      {/* One More Life-style Personal Wealth Summary Rows */}
+      <h2 className="tm-oml-heading" style={{ marginBottom: 0 }}>ทรัพย์สินส่วนตัว</h2>
+      <div className="tm-oml-list">
+        <div className="tm-oml-row">
+          <span className="tm-oml-icon tone-gold"><Wallet size={20} /></span>
+          <div className="tm-oml-body">
+            <div className="tm-oml-title">เงินสดติดตัว</div>
+            <div className="tm-oml-sub">
+              {formatCurrency(state.silver)} · มรดกสุทธิ {formatCurrency(netWorth, { compact: true })}
+            </div>
+          </div>
+        </div>
+
+        <div className="tm-oml-row">
+          <span className="tm-oml-icon tone-cinnabar"><Coins size={20} /></span>
+          <div className="tm-oml-body">
+            <div className="tm-oml-title">ค่าครองชีพประจำปี</div>
+            <div className="tm-oml-sub">
+              ราว {formatCurrency(annualLivingCost, { compact: true })}/ปี (ค่าดูแลจวน กิจการ และเรือนใน)
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="tm-oml-row"
+          onClick={() => setBankOpen((v) => !v)}
+        >
+          <span className="tm-oml-icon tone-jade"><Landmark size={20} /></span>
+          <div className="tm-oml-body">
+            <div className="tm-oml-title">
+              <span>หอเงินตรา (ดอกเบี้ย 4%/ปี)</span>
+              <span className={`tm-quota-pill ${remBank === 0 ? 'is-done' : ''}`}>
+                {remBank === 0 ? 'ครบปีนี้แล้ว' : `เหลือ ${remBank}/${limBank}`}
+              </span>
+            </div>
+            <div className="tm-oml-sub">
+              ยอดเงินฝาก: {formatCurrency(bankSavings)}
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* Inline Bank Deposit / Withdraw Drawer */}
+      {bankOpen && (
+        <div className="tm-card tm-card-gold anim-scroll-unfold tm-stack" style={{ gap: '0.5rem' }}>
+          <div className="tm-row-between">
+            <strong>จัดการเงินฝากหอเงินตรา</strong>
+            <span className="tm-badge tm-badge-jade">รับดอกเบี้ย 4%/ปี</span>
+          </div>
+          <select
+            className="tm-select"
+            value={bankAmount}
+            onChange={(e) => setBankAmount(Number(e.target.value))}
+            aria-label="เลือกจำนวนเงินฝากถอน"
+          >
+            <option value={1000}>1 ตำลึงเงิน</option>
+            <option value={5000}>5 ตำลึงเงิน</option>
+            <option value={10000}>1 ตำลึงทอง</option>
+            <option value={50000}>5 ตำลึงทอง</option>
+            <option value={100000}>10 ตำลึงทอง</option>
+          </select>
+          <div className="tm-row" style={{ gap: '0.45rem' }}>
+            <button
+              type="button"
+              className="tm-btn tm-btn-jade tm-btn-sm"
+              style={{ flex: 1 }}
+              disabled={remBank <= 0 || state.silver < bankAmount}
+              onClick={() => onAction(depositToBank(state, bankAmount))}
+            >
+              ฝากเงิน
+            </button>
+            <button
+              type="button"
+              className="tm-btn tm-btn-gold tm-btn-sm"
+              style={{ flex: 1 }}
+              disabled={remBank <= 0 || bankSavings < bankAmount}
+              onClick={() => onAction(withdrawFromBank(state, bankAmount))}
+            >
+              ถอนเงิน
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Luxury Collectibles (Mounts / Sedans / Mansions / Relics) */}
+      <div className="tm-card">
         <div className="tm-section-header">
           <h3 className="tm-section-title">
-            <Coins size={16} />
-            <span>คลังทรัพย์สมบัติประจำตระกูล</span>
+            <Crown size={16} />
+            <span>ม้าศึก เกี้ยว และของสะสมคหบดี ({ownedLuxuries.length}/{LUXURY_ITEMS.length})</span>
           </h3>
-          <span className="tm-badge tm-badge-gold">มรดกสุทธิ</span>
+          <span className={`tm-quota-pill ${remLuxury === 0 ? 'is-done' : ''}`}>
+            {remLuxury === 0 ? 'ครบปีนี้แล้ว' : `เหลือ ${remLuxury}/${limLuxury}`}
+          </span>
         </div>
-        <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-          {formatCurrency(state.silver)}
-        </div>
-        <div className="tm-muted" style={{ fontSize: '0.78rem', marginTop: '0.2rem' }}>
-          มูลค่ารวมทั้งกิจการ โฉนด และของวิเศษ: {formatCurrency(netWorth, { compact: true })}
+        <div className="tm-stack" style={{ gap: '0.42rem' }}>
+          {LUXURY_ITEMS.map((item) => {
+            const owned = ownedLuxuries.includes(item.id);
+            return (
+              <div
+                key={item.id}
+                className="tm-row-between"
+                style={{
+                  padding: '0.48rem 0.62rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: owned ? '1.5px solid var(--border-gold)' : '1px solid var(--border-subtle)',
+                  background: owned ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
+                  gap: '0.5rem',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+                    {item.name} <span className="tm-hanzi tm-muted">({item.hanzi})</span>
+                  </div>
+                  <div className="tm-muted" style={{ fontSize: '0.73rem' }}>
+                    {item.desc} · รูปโฉม +{item.charismaBonus}, เกียรติยศ +{item.reputationBonus}
+                  </div>
+                </div>
+                {owned ? (
+                  <span className="tm-badge tm-badge-jade">ครอบครองแล้ว</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm tm-btn-gold"
+                    disabled={remLuxury <= 0 || state.silver < item.price}
+                    onClick={() => onAction(buyLuxuryItem(state, item.id))}
+                  >
+                    ซื้อ ({formatCurrency(item.price, { compact: true })})
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -181,19 +326,19 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
             type="button"
             className="tm-btn tm-btn-primary tm-btn-sm"
             style={{ flex: 1 }}
-            disabled={state.ap < 1}
+            disabled={remCaravan <= 0}
             onClick={() => onAction(startCaravanHaggle(state, tradeRegion, tradeGoods, 'buy', 2))}
           >
-            เจรจาซื้อ 2 หน่วย (1 แรงกาย)
+            เจรจาซื้อ 2 หน่วย ({remCaravan > 0 ? `เหลือ ${remCaravan}/${limCaravan}` : 'ครบปีนี้แล้ว'})
           </button>
           <button
             type="button"
             className="tm-btn tm-btn-gold tm-btn-sm"
             style={{ flex: 1 }}
-            disabled={state.ap < 1 || ownedCargoQty < 1}
+            disabled={remCaravan <= 0 || ownedCargoQty < 1}
             onClick={() => onAction(startCaravanHaggle(state, tradeRegion, tradeGoods, 'sell', Math.min(2, ownedCargoQty)))}
           >
-            เจรจาขายสินค้า (1 แรงกาย)
+            เจรจาขายสินค้า ({remCaravan > 0 ? `เหลือ ${remCaravan}/${limCaravan}` : 'ครบปีนี้แล้ว'})
           </button>
         </div>
       </div>
@@ -222,10 +367,10 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
           <button
             type="button"
             className="tm-btn tm-btn-primary tm-btn-sm"
-            disabled={state.ap < 1 || state.silver < diceBet}
+            disabled={remDice <= 0 || state.silver < diceBet}
             onClick={() => onAction(startDiceHall(state, diceBet))}
           >
-            เข้าโต๊ะเต๋า (1 แรงกาย)
+            เข้าโต๊ะเต๋า ({remDice > 0 ? `เหลือ ${remDice}/${limDice}` : 'ครบปีนี้แล้ว'})
           </button>
         </div>
       </div>
@@ -260,7 +405,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
                     <button
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-primary"
-                      disabled={biz.level >= def.maxLevel || state.ap < 1 || state.silver < upgradeCost}
+                      disabled={biz.level >= def.maxLevel || remUpgrade <= 0 || state.silver < upgradeCost}
                       onClick={() => onAction(upgradeBusiness(state, biz.id))}
                     >
                       ขยาย ({formatCurrency(upgradeCost, { compact: true })})
@@ -289,7 +434,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({ state, onAction }) => {
               key={b.type}
               type="button"
               className="tm-action-card"
-              disabled={state.ap < 1 || state.silver < b.baseCost}
+              disabled={remOpenBiz <= 0 || state.silver < b.baseCost}
               onClick={() => onAction(openBusiness(state, b.type))}
             >
               <span className="tm-action-card-title">

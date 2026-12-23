@@ -869,11 +869,97 @@ export interface HaggleMinigameState {
   feedbackText: string;
 }
 
+export type PetKind = 'cat' | 'dog' | 'bird' | 'rabbit';
+
+export interface PetRecord {
+  id: string;
+  kind: PetKind;
+  name: string;
+  age: number;
+  affinity: number; // 0-100
+}
+
+export interface PetitionCase {
+  id: string;
+  title: string;
+  body: string;
+  sealNote: string;
+  isValid: boolean; // true = should approve, false = forged/flawed -> should reject
+  explanation: string;
+}
+
+export interface PetitionMinigameState {
+  kind: 'petition';
+  title: string;
+  cases: PetitionCase[];
+  currentIndex: number;
+  correctCount: number;
+  answersLog: { caseId: string; approved: boolean; correct: boolean }[];
+  finished: boolean;
+  score: number; // 0..3
+  feedbackText: string;
+}
+
+export interface MeridianMinigameState {
+  kind: 'meridian';
+  title: string;
+  pointLabels: string[]; // 5 acupoint names
+  rounds: number[][]; // 3 sequences of indices 0..4
+  currentRound: number;
+  correctRounds: number;
+  attemptsLog: { round: number; input: number[]; correct: boolean }[];
+  finished: boolean;
+  score: number; // 0..3
+  feedbackText: string;
+}
+
+export interface AbacusQuestion {
+  id: string;
+  prompt: string;
+  choices: [Currency, Currency, Currency, Currency];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
+export interface AbacusMinigameState {
+  kind: 'abacus';
+  title: string;
+  questions: AbacusQuestion[];
+  currentIndex: number;
+  correctCount: number;
+  answersLog: { questionId: string; chosen: number; correct: boolean }[];
+  finished: boolean;
+  score: number; // 0..3
+  feedbackText: string;
+}
+
+export interface LockpickGuessFeedback {
+  guess: [number, number, number];
+  clues: ['correct' | 'high' | 'low', 'correct' | 'high' | 'low', 'correct' | 'high' | 'low'];
+}
+
+export interface LockpickMinigameState {
+  kind: 'lockpick';
+  title: string;
+  secret: [number, number, number];
+  attemptsRemaining: number;
+  maxAttempts: number;
+  history: LockpickGuessFeedback[];
+  finished: boolean;
+  unlocked: boolean;
+  score: number; // 0..3
+  feedbackText: string;
+}
+
 export type MinigameSession =
   | ExamMinigameState
   | DuelMinigameState
   | DiceMinigameState
-  | HaggleMinigameState;
+  | HaggleMinigameState
+  | PetitionMinigameState
+  | MeridianMinigameState
+  | AbacusMinigameState
+  | LockpickMinigameState;
 
 export type LogKind =
   | 'life'
@@ -972,8 +1058,22 @@ export interface GameState {
   appearance: AppearanceDNA;
   stats: CoreStats;
   silver: Currency;
+  /** Deposits stored in หอเงินตรา (earns 4% yearly interest). */
+  bankSavings?: Currency;
+  /** Luxury collectible IDs owned by the character (mounts, carriages, treasures, estates). */
+  ownedLuxuries?: string[];
+  /** Household pets adopted by the character. */
+  pets?: PetRecord[];
+  /** Accumulated career minigame / job mastery XP. */
+  workXp?: number;
+  /** Derived career mastery level (1..4). */
+  workLevel?: number;
   ap: number;
   maxAp: number;
+  /** Per-activity yearly usage counters (reset every year). Replaces shared AP pool in UI. */
+  yearlyActionCounts?: Record<string, number>;
+  /** Pinned habit IDs (max 2) that auto-run silently whenever aging up 1 year. */
+  yearlyRoutine?: string[];
   court: CourtState;
   jianghu: JianghuState;
   businesses: Business[];
@@ -990,7 +1090,9 @@ export interface GameState {
   activeMinigame: MinigameSession | null;
   ancestors: AncestorRecord[];
   deathSummary: AncestorRecord | null;
-  undoSnapshot: Omit<GameState, 'undoSnapshot'> | null;
+  undoSnapshot: Omit<GameState, 'undoSnapshot' | 'undoHistory'> | null;
+  /** Rolling history of up to 5 previous year-start snapshots for multi-year rewind. */
+  undoHistory?: Array<Omit<GameState, 'undoSnapshot' | 'undoHistory'>>;
   unlockedAchievements: string[];
   pendingAchievementToasts: string[];
   settings: GameSettings;
