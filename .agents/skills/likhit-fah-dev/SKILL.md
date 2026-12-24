@@ -12,7 +12,7 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1`** (Service Worker `likhit-fah-v7` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.1`** (Service Worker `likhit-fah-v9` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
@@ -34,6 +34,12 @@ Current Version: **`v1`** (Service Worker `likhit-fah-v7` in `public/sw.js`, `SC
   - Sync both `xuan` (light parchment) and `ink` (dark ink) themes; check `meta[name="supported-color-schemes"]` for iOS dark mode safety.
   - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
+- **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1` → `v1.1` → `v1.2` → `v1.3` ...) across:
+  1. `src/components/screens/TitleScreen.tsx` (`.tm-hero-version` pill + footer `ลิขิตฟ้า · vX.Y`)
+  2. `package.json` (`"version": "X.Y.0"`)
+  3. `src/utils/sentry.ts` (`release: 'likhit-fah@X.Y.0'`)
+  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v8` → `likhit-fah-v9`)
+  Then run `typecheck`, `test`, `build`, commit & push to `main`, and publish `dist/` to `gh-pages`.
 
 ## 2. Quick Start & Commands (PC — macOS / Windows / Linux)
 
@@ -100,8 +106,9 @@ Before declaring any feature complete (or before deploying):
    - Confirm **`0` Chinese characters** in rendered DOM.
    - Visually inspect screenshots before finishing.
 4. On GitHub Pages deploy (only when user says **`อัพขึ้น`**):
+   - Increment the game version (`v1` → `v1.1` → `v1.2` ...) in `TitleScreen.tsx`, `package.json`, and `src/utils/sentry.ts`.
    - Bump `CACHE_NAME` in `public/sw.js`.
-   - Build `dist/` (`vite build` sets proper relative/base paths — check `vite.config.ts`).
+   - Run `typecheck`, `test`, and `build` (`dist/`).
    - Push `main` and publish `dist/` to `gh-pages` branch.
 
 ## 5. Related Skills & Next Planned Feature

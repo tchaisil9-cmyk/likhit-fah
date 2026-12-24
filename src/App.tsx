@@ -91,6 +91,7 @@ import {
   type CloudSaveRow,
   type UserProfile,
 } from './utils';
+import { setSentryUserId } from './utils/sentry';
 
 interface ToastItem {
   id: string;
@@ -251,6 +252,7 @@ export const App: React.FC = () => {
         setProfile(null);
         setCloudSaves([]);
         setAdminOpen(false);
+        setSentryUserId(null);
         setAuthLoading(false);
         return;
       }
@@ -267,6 +269,7 @@ export const App: React.FC = () => {
       const loaded = await ensureAndTouchProfile(user.id, fallbackName, fallbackAvatar);
       if (!active) return;
       setProfile(loaded);
+      setSentryUserId(loaded?.id ?? null);
       setAuthLoading(false);
       if (loaded) {
         void refreshCloudSavesFor(loaded.id);
