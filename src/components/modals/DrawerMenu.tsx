@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppearanceEditor, ChinesePortrait, SealBadge } from '../common';
+import { AccountCloudSection } from './AccountCloudSection';
 import { ACHIEVEMENTS } from '../../data';
 import type {
   AncestorRecord,
@@ -26,11 +27,13 @@ import type {
   SaveSlotMeta,
   ThemeMode,
 } from '../../types/game';
+import type { CloudSaveRow, UserProfile } from '../../utils/cloudService';
 import { formatCurrency } from '../../utils/currency';
 import { playSound } from '../../utils/audio';
 
 export type DrawerSection =
   | 'menu'
+  | 'cloud'
   | 'ancestors'
   | 'achievements'
   | 'slots'
@@ -60,6 +63,21 @@ export interface DrawerMenuProps {
   onOpenDevPanel?: () => void;
   onUpdateAppearance?: (patch: Partial<AppearanceDNA>) => void;
   onReturnToTitle?: () => void;
+  profile?: UserProfile | null;
+  authLoading?: boolean;
+  cloudSaves?: CloudSaveRow[];
+  syncBusySlot?: string | null;
+  metaSyncing?: boolean;
+  onSignInGoogle?: () => void;
+  onSignOut?: () => void;
+  onUpdateDisplayName?: (name: string) => Promise<void>;
+  onRefreshCloud?: () => void;
+  onSyncMeta?: () => void;
+  onUploadCloudSlot?: (slotId: string) => void;
+  onDownloadCloudSlot?: (slotId: string) => void;
+  onDeleteCloudSlot?: (slotId: string) => void;
+  onOpenLeaderboard?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const DrawerMenu: React.FC<DrawerMenuProps> = ({
@@ -86,6 +104,21 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onOpenDevPanel,
   onUpdateAppearance,
   onReturnToTitle,
+  profile = null,
+  authLoading = false,
+  cloudSaves = [],
+  syncBusySlot = null,
+  metaSyncing = false,
+  onSignInGoogle,
+  onSignOut,
+  onUpdateDisplayName,
+  onRefreshCloud,
+  onSyncMeta,
+  onUploadCloudSlot,
+  onDownloadCloudSlot,
+  onDeleteCloudSlot,
+  onOpenLeaderboard,
+  onOpenAdmin,
 }) => {
   const [section, setSection] = useState<DrawerSection>(initialSection);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -135,6 +168,13 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             onClick={() => setSection('menu')}
           >
             ตั้งค่า & คีย์ลัด
+          </button>
+          <button
+            type="button"
+            className={`tm-pill-btn ${section === 'cloud' ? 'active' : ''}`}
+            onClick={() => setSection('cloud')}
+          >
+            {profile ? 'บัญชี (ออนไลน์)' : 'บัญชี & คลาวด์'}
           </button>
           <button
             type="button"
@@ -250,6 +290,31 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
               </button>
             )}
           </div>
+        )}
+
+        {/* Section: Account, Cloud Sync, Leaderboard & Admin */}
+        {section === 'cloud' && (
+          <AccountCloudSection
+            profile={profile}
+            authLoading={authLoading}
+            gameState={gameState}
+            saveSlots={saveSlots}
+            cloudSaves={cloudSaves}
+            syncBusySlot={syncBusySlot}
+            metaSyncing={metaSyncing}
+            onSignInGoogle={() => onSignInGoogle?.()}
+            onSignOut={() => onSignOut?.()}
+            onUpdateDisplayName={async (name) => {
+              if (onUpdateDisplayName) await onUpdateDisplayName(name);
+            }}
+            onRefreshCloud={() => onRefreshCloud?.()}
+            onSyncMeta={() => onSyncMeta?.()}
+            onUploadCloudSlot={(slotId) => onUploadCloudSlot?.(slotId)}
+            onDownloadCloudSlot={(slotId) => onDownloadCloudSlot?.(slotId)}
+            onDeleteCloudSlot={(slotId) => onDeleteCloudSlot?.(slotId)}
+            onOpenLeaderboard={() => onOpenLeaderboard?.()}
+            onOpenAdmin={() => onOpenAdmin?.()}
+          />
         )}
 
         {/* Section: 5 Save Slots + JSON Export/Import */}

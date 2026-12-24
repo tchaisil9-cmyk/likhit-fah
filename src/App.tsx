@@ -10,6 +10,8 @@ import { MinigameModal } from './components/modals/MinigameModal';
 import { CareerMinigameModal } from './components/modals/CareerMinigameModal';
 import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
+import { LeaderboardModal } from './components/modals/LeaderboardModal';
+import { AdminDashboardModal } from './components/modals/AdminDashboardModal';
 import {
   ActivityOutcomeModal,
   buildOutcomeData,
@@ -74,6 +76,20 @@ import {
   unlockMusicOnGesture,
   triggerJsonDownload,
   playSound,
+  getSupabase,
+  ensureAndTouchProfile,
+  listCloudSaves,
+  uploadSaveToSlot,
+  downloadSaveFromSlot,
+  deleteCloudSave,
+  syncUserMeta,
+  signInWithGoogle,
+  signOutAccount,
+  updateDisplayName,
+  submitAncestorToLeaderboard,
+  logGameEvent,
+  type CloudSaveRow,
+  type UserProfile,
 } from './utils';
 
 interface ToastItem {
@@ -102,6 +118,13 @@ export const App: React.FC = () => {
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>('menu');
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [cloudSaves, setCloudSaves] = useState<CloudSaveRow[]>([]);
+  const [syncBusySlot, setSyncBusySlot] = useState<string | null>(null);
+  const [metaSyncing, setMetaSyncing] = useState(false);
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
@@ -186,6 +209,127 @@ export const App: React.FC = () => {
       window.removeEventListener('keydown', unlock);
     };
   }, []);
+
+  // Supabase Auth listener (Google OAuth + offline-first fallback)
+  const refreshCloudSavesFor = useCallback(async (userId: string) => {
+    const rows = await listCloudSaves(userId);
+    setCloudSaves(rows);
+  }, []);
+
+  const syncMetaFor = useCallback(
+    async (userId: string, silent = false) => {
+      setMetaSyncing(true);
+      try {
+        const res = await syncUserMeta(userId, loadAchievements(), loadPermanentAncestors());
+        setUnlockedAchievements(res.achievements);
+        setAncestors(res.ancestors);
+        if (!silent) {
+          pushToast(
+            res.ok ? 'ซิงก์ตราความสำเร็จและหอจดหมายเหตุแล้ว' : res.error ?? 'ซิงก์ข้อมูลไม่สำเร็จ',
+            res.ok ? 'gold' : 'bad',
+          );
+        }
+      } finally {
+        setMetaSyncing(false);
+      }
+    },
+    [pushToast],
+  );
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    let active = true;
+    setAuthLoading(true);
+
+    const hydrateUser = async (
+      user: { id: string; user_metadata?: Record<string, unknown> } | null,
+      isSignInEvent: boolean,
+    ) => {
+      if (!active) return;
+      if (!user) {
+        setProfile(null);
+        setCloudSaves([]);
+        setAdminOpen(false);
+        setAuthLoading(false);
+        return;
+      }
+      const meta = user.user_metadata ?? {};
+      const fallbackName =
+        (typeof meta.full_name === 'string' && meta.full_name) ||
+        (typeof meta.name === 'string' && meta.name) ||
+        'จอมยุทธ์นิรนาม';
+      const fallbackAvatar =
+        (typeof meta.avatar_url === 'string' && meta.avatar_url) ||
+        (typeof meta.picture === 'string' && meta.picture) ||
+        null;
+
+      const loaded = await ensureAndTouchProfile(user.id, fallbackName, fallbackAvatar);
+      if (!active) return;
+      setProfile(loaded);
+      setAuthLoading(false);
+      if (loaded) {
+        void refreshCloudSavesFor(loaded.id);
+        void syncMetaFor(loaded.id, true);
+        if (isSignInEvent) {
+          const loginKey = `tm_login_logged_${loaded.id}`;
+          let shouldLog = true;
+          try {
+            const lastAt = Number(sessionStorage.getItem(loginKey) || '0');
+            if (Date.now() - lastAt < 60_000) shouldLog = false;
+            else sessionStorage.setItem(loginKey, String(Date.now()));
+          } catch {
+            // ignore sessionStorage restrictions
+          }
+          if (shouldLog) {
+            void logGameEvent(loaded.id, 'auth_login', { provider: 'google' });
+          }
+        }
+      }
+    };
+
+    void supabase.auth.getUser().then(({ data }) => {
+      void hydrateUser(data.user ?? null, false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN') {
+        void hydrateUser(session?.user ?? null, true);
+      } else if (event === 'SIGNED_OUT') {
+        void hydrateUser(null, false);
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [refreshCloudSavesFor, syncMetaFor]);
+
+  // Global client error telemetry (rate-limited, signed-in users only)
+  useEffect(() => {
+    if (!profile?.id) return;
+    const onError = (event: ErrorEvent) => {
+      void logGameEvent(profile.id, 'client_error', {
+        message: event.message?.slice(0, 300) ?? 'unknown error',
+        source: event.filename?.slice(0, 120) ?? '',
+        line: event.lineno ?? 0,
+      });
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
+      void logGameEvent(profile.id, 'client_error', {
+        message: reason.slice(0, 300),
+        kind: 'unhandledrejection',
+      });
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, [profile?.id]);
 
   // Shift ambient music mood automatically with era mood
   useEffect(() => {
@@ -326,8 +470,14 @@ export const App: React.FC = () => {
       setYearlyPromptPending(false);
       setBirthModalOpen(true);
       setScreen('game');
+      void logGameEvent(profile?.id, 'life_start', {
+        mode: 'custom',
+        originId: fresh.character.originId,
+        gender: fresh.character.gender,
+        regionId: fresh.character.regionId,
+      });
     },
-    [ancestors, commitState, settings, unlockedAchievements],
+    [ancestors, commitState, profile?.id, settings, unlockedAchievements],
   );
 
   const handleQuickStart = useCallback(() => {
@@ -343,7 +493,13 @@ export const App: React.FC = () => {
     setYearlyPromptPending(false);
     setBirthModalOpen(true);
     setScreen('game');
-  }, [ancestors, commitState, settings, unlockedAchievements]);
+    void logGameEvent(profile?.id, 'life_start', {
+      mode: 'random',
+      originId: fresh.character.originId,
+      gender: fresh.character.gender,
+      regionId: fresh.character.regionId,
+    });
+  }, [ancestors, commitState, profile?.id, settings, unlockedAchievements]);
 
   const handleInstallApp = useCallback(async () => {
     if (deferredInstallPrompt) {
@@ -401,8 +557,22 @@ export const App: React.FC = () => {
       setOutcomePopup(null);
       setYearlyPromptPending(false);
       playSound('seal');
+      void logGameEvent(profile?.id, 'death', {
+        fullName: next.deathSummary?.fullName ?? next.character.fullName,
+        age: next.character.age,
+        generation: next.generation,
+        score: next.deathSummary?.score ?? 0,
+        cause: next.deathSummary?.causeOfDeath ?? '',
+      });
+    } else if (next.character.age > 0 && next.character.age % 20 === 0) {
+      void logGameEvent(profile?.id, 'age_milestone', {
+        age: next.character.age,
+        generation: next.generation,
+        qiRealm: next.jianghu.qiRealm,
+        silver: Math.round(next.silver),
+      });
     }
-  }, [commitState, gameState, pushToast]);
+  }, [commitState, gameState, profile?.id, pushToast]);
 
   const handleToggleRoutine = useCallback(
     (habitId: string) => {
@@ -658,6 +828,123 @@ export const App: React.FC = () => {
     commitState(updateAppearanceCustom(gameState, patch));
   };
 
+  const handleSignInGoogle = useCallback(async () => {
+    const res = await signInWithGoogle();
+    if (!res.ok) {
+      pushToast(res.error ?? 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ', 'bad');
+    }
+  }, [pushToast]);
+
+  const handleSignOut = useCallback(async () => {
+    const res = await signOutAccount();
+    if (res.ok) {
+      setProfile(null);
+      setCloudSaves([]);
+      setAdminOpen(false);
+      pushToast('ออกจากระบบแล้ว (ข้อมูลในเครื่องยังอยู่ครบ)', 'neutral');
+    } else {
+      pushToast(res.error ?? 'ออกจากระบบไม่สำเร็จ', 'bad');
+    }
+  }, [pushToast]);
+
+  const handleUpdateDisplayName = useCallback(
+    async (name: string) => {
+      if (!profile) return;
+      const res = await updateDisplayName(profile.id, name);
+      if (res.ok && res.profile) {
+        setProfile(res.profile);
+        pushToast('เปลี่ยนชื่อที่แสดงเรียบร้อยแล้ว', 'gold');
+      } else {
+        pushToast(res.error ?? 'เปลี่ยนชื่อไม่สำเร็จ', 'bad');
+      }
+    },
+    [profile, pushToast],
+  );
+
+  const handleUploadCloudSlot = useCallback(
+    async (slotId: string) => {
+      if (!profile || !gameState) return;
+      setSyncBusySlot(slotId);
+      try {
+        const res = await uploadSaveToSlot(profile.id, slotId, gameState);
+        if (res.ok) {
+          saveToSlot(slotId, gameState);
+          setSaveSlots(listSaveSlots());
+          await refreshCloudSavesFor(profile.id);
+          pushToast('สำรองเซฟขึ้นคลาวด์สำเร็จ', 'gold');
+        } else {
+          pushToast(res.error ?? 'อัปโหลดเซฟไม่สำเร็จ', 'bad');
+        }
+      } finally {
+        setSyncBusySlot(null);
+      }
+    },
+    [gameState, profile, pushToast, refreshCloudSavesFor],
+  );
+
+  const handleDownloadCloudSlot = useCallback(
+    async (slotId: string) => {
+      if (!profile) return;
+      setSyncBusySlot(slotId);
+      try {
+        const res = await downloadSaveFromSlot(profile.id, slotId);
+        if (res.ok && res.state) {
+          saveToSlot(slotId, res.state);
+          setSaveSlots(listSaveSlots());
+          const mergedAch = mergeAchievements(res.state.unlockedAchievements);
+          setUnlockedAchievements(mergedAch);
+          setAncestors(loadPermanentAncestors());
+          setGameState({ ...res.state, unlockedAchievements: mergedAch, settings });
+          setOutcomePopup(null);
+          setScreen('game');
+          setDrawerOpen(false);
+          pushToast(`ดึงเซฟ「${res.state.character.fullName}」จากคลาวด์สำเร็จ`, 'gold');
+        } else {
+          pushToast(res.error ?? 'ดึงเซฟจากคลาวด์ไม่สำเร็จ', 'bad');
+        }
+      } finally {
+        setSyncBusySlot(null);
+      }
+    },
+    [profile, pushToast, settings],
+  );
+
+  const handleDeleteCloudSlot = useCallback(
+    async (slotId: string) => {
+      if (!profile) return;
+      setSyncBusySlot(slotId);
+      try {
+        const res = await deleteCloudSave(profile.id, slotId);
+        if (res.ok) {
+          await refreshCloudSavesFor(profile.id);
+          pushToast('ลบเซฟบนคลาวด์แล้ว', 'neutral');
+        } else {
+          pushToast(res.error ?? 'ลบเซฟบนคลาวด์ไม่สำเร็จ', 'bad');
+        }
+      } finally {
+        setSyncBusySlot(null);
+      }
+    },
+    [profile, pushToast, refreshCloudSavesFor],
+  );
+
+  const handleSubmitLeaderboard = useCallback(
+    async (record: AncestorRecord) => {
+      if (!profile) {
+        pushToast('กรุณาเข้าสู่ระบบด้วย Google ก่อนส่งคะแนนขึ้นกระดาน', 'bad');
+        return;
+      }
+      const res = await submitAncestorToLeaderboard(profile.id, profile.display_name, record);
+      if (res.ok) {
+        playSound('seal');
+        pushToast('จารึกชื่อขึ้นกระดานผู้นำเรียบร้อยแล้ว!', 'gold');
+      } else {
+        pushToast(res.error ?? 'ส่งคะแนนไม่สำเร็จ', 'bad');
+      }
+    },
+    [profile, pushToast],
+  );
+
   const activeMood = gameState?.dynasty.mood ?? 'prosperous';
   const activeSeason = gameState?.dynasty.season ?? 'spring';
   const showYearlyModal = Boolean(
@@ -672,6 +959,8 @@ export const App: React.FC = () => {
   );
   const modalOpen = Boolean(
     drawerOpen ||
+      leaderboardOpen ||
+      adminOpen ||
       showYearlyModal ||
       outcomePopup ||
       birthModalOpen ||
@@ -714,6 +1003,9 @@ export const App: React.FC = () => {
           onToggleTheme={handleToggleTheme}
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
+          accountDisplayName={profile?.display_name ?? null}
+          onOpenAccount={() => handleOpenDrawer('cloud')}
+          onOpenLeaderboard={() => setLeaderboardOpen(true)}
         />
       )}
 
@@ -805,6 +1097,8 @@ export const App: React.FC = () => {
           reducedMotion={settings.reducedMotion}
           onSelectHeir={handleSelectHeir}
           onStartNewLife={() => setScreen('create')}
+          signedIn={Boolean(profile)}
+          onSubmitLeaderboard={handleSubmitLeaderboard}
         />
       )}
 
@@ -934,6 +1228,50 @@ export const App: React.FC = () => {
               }
             : undefined
         }
+        profile={profile}
+        authLoading={authLoading}
+        cloudSaves={cloudSaves}
+        syncBusySlot={syncBusySlot}
+        metaSyncing={metaSyncing}
+        onSignInGoogle={() => void handleSignInGoogle()}
+        onSignOut={() => void handleSignOut()}
+        onUpdateDisplayName={handleUpdateDisplayName}
+        onRefreshCloud={() => {
+          if (profile) void refreshCloudSavesFor(profile.id);
+        }}
+        onSyncMeta={() => {
+          if (profile) void syncMetaFor(profile.id, false);
+        }}
+        onUploadCloudSlot={(slotId) => void handleUploadCloudSlot(slotId)}
+        onDownloadCloudSlot={(slotId) => void handleDownloadCloudSlot(slotId)}
+        onDeleteCloudSlot={(slotId) => void handleDeleteCloudSlot(slotId)}
+        onOpenLeaderboard={() => {
+          setDrawerOpen(false);
+          setLeaderboardOpen(true);
+        }}
+        onOpenAdmin={() => {
+          setDrawerOpen(false);
+          setAdminOpen(true);
+        }}
+      />
+
+      {/* Global Leaderboard Modal */}
+      <LeaderboardModal
+        open={leaderboardOpen}
+        profile={profile}
+        ancestors={ancestors}
+        reducedMotion={settings.reducedMotion}
+        onClose={() => setLeaderboardOpen(false)}
+        onSubmitAncestor={handleSubmitLeaderboard}
+      />
+
+      {/* Admin Dashboard Modal (strictly guarded by is_admin + Postgres RLS) */}
+      <AdminDashboardModal
+        open={adminOpen}
+        profile={profile}
+        reducedMotion={settings.reducedMotion}
+        onClose={() => setAdminOpen(false)}
+        onToast={(msg, tone) => pushToast(msg, tone)}
       />
 
       {/* Dev Mode Floating Button & Modal */}

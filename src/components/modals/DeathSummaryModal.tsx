@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, RotateCcw, Users } from 'lucide-react';
+import { Download, RotateCcw, Trophy, Users } from 'lucide-react';
 import { ChinesePortrait, SealBadge } from '../common';
 import type { AncestorRecord, GameState, NpcPerson, ThemeMode } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
@@ -13,6 +13,8 @@ export interface DeathSummaryModalProps {
   reducedMotion: boolean;
   onSelectHeir: (heirNpcId: string) => void;
   onStartNewLife: () => void;
+  onSubmitLeaderboard?: (record: AncestorRecord) => Promise<void>;
+  signedIn?: boolean;
 }
 
 export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
@@ -22,9 +24,13 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
   reducedMotion,
   onSelectHeir,
   onStartNewLife,
+  onSubmitLeaderboard,
+  signedIn = false,
 }) => {
   const portraitRef = useRef<SVGSVGElement | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [submittingBoard, setSubmittingBoard] = useState(false);
+  const [submittedBoard, setSubmittedBoard] = useState(false);
   const [selectedHeirId, setSelectedHeirId] = useState<string | null>(null);
   const [showHeirPicker, setShowHeirPicker] = useState(false);
 
@@ -144,6 +150,33 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
                 <Download size={16} />
                 <span>{downloading ? 'กำลังวาดป้ายจารึก...' : 'บันทึกป้ายจารึก (PNG)'}</span>
               </button>
+
+              {onSubmitLeaderboard && signedIn && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-block"
+                  style={{ borderColor: 'var(--border-gold)' }}
+                  disabled={submittingBoard || submittedBoard}
+                  onClick={async () => {
+                    setSubmittingBoard(true);
+                    try {
+                      await onSubmitLeaderboard(record);
+                      setSubmittedBoard(true);
+                    } finally {
+                      setSubmittingBoard(false);
+                    }
+                  }}
+                >
+                  <Trophy size={16} />
+                  <span>
+                    {submittedBoard
+                      ? 'จารึกขึ้นกระดานผู้นำแล้ว'
+                      : submittingBoard
+                        ? 'กำลังส่งคะแนน...'
+                        : 'ส่งขึ้นกระดานผู้นำ'}
+                  </span>
+                </button>
+              )}
 
               {livingHeirs.length > 0 && (
                 <button

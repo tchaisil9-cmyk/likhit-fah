@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>นโยบายความเป็นส่วนตัว — ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)</title>
+    <style>
+      :root {
+        --bg: #f2ead8;
+        --card: #fbf6eb;
+        --text: #211912;
+        --muted: #665340;
+        --border: rgba(124, 96, 62, 0.28);
+        --accent: #b22b22;
+        --gold: #9a6e1d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14110f;
+          --card: #1d1815;
+          --text: #f2e8d4;
+          --muted: #b6a489;
+          --border: rgba(214, 178, 110, 0.24);
+          --accent: #e05a4f;
+          --gold: #dfaf55;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Noto Sans Thai', 'Thonburi', 'Sukhumvit Set', system-ui, sans-serif;
+        line-height: 1.72;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px 24px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.55rem;
+        color: var(--accent);
+      }
+      .subtitle {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      h2 {
+        margin: 22px 0 8px;
+        font-size: 1.1rem;
+        color: var(--gold);
+      }
+      p,
+      li {
+        font-size: 0.95rem;
+      }
+      ul {
+        margin: 6px 0 12px;
+        padding-left: 20px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .back {
+        display: inline-block;
+        margin-top: 22px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+      }
+      footer {
+        margin-top: 24px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>นโยบายความเป็นส่วนตัว</h1>
+      <p class="subtitle">
+        เกม <strong>ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)</strong> · ปรับปรุงล่าสุด: 24 ธันวาคม 2026
+      </p>
+
+      <p>
+        นโยบายฉบับนี้อธิบายวิธีที่เกม <strong>ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)</strong>
+        เก็บรวบรวม ใช้งาน และปกป้องข้อมูลของคุณเมื่อเข้าเล่นทั้งในโหมดผู้เยี่ยมชมและเมื่อเข้าสู่ระบบด้วย Google
+      </p>
+
+      <h2>1. ข้อมูลที่เราจัดเก็บ</h2>
+      <ul>
+        <li>
+          <strong>โหมดผู้เยี่ยมชม (ไม่ต้องล็อกอิน):</strong> ข้อมูลเซฟเกม การตั้งค่า
+          ตราความสำเร็จ และหอจดหมายเหตุบรรพชนจะถูกเก็บไว้เฉพาะในเบราว์เซอร์ของคุณ (<code>localStorage</code>)
+          ไม่ส่งขึ้นเซิร์ฟเวอร์ใดๆ
+        </li>
+        <li>
+          <strong>เมื่อเข้าสู่ระบบด้วย Google (Supabase Auth):</strong> เราได้รับข้อมูลพื้นฐานจาก Google ได้แก่
+          ชื่อที่แสดง รูปโปรไฟล์ และอีเมล (ใช้เพื่อยืนยันตัวตนเท่านั้น)
+        </li>
+        <li>
+          <strong>ข้อมูลการเล่นบนคลาวด์:</strong> เซฟเกม 5 ช่อง, ตราความสำเร็จ, ป้ายบรรพชน,
+          คะแนนที่คุณเลือกส่งขึ้นกระดานผู้นำ และบันทึกเหตุการณ์/ข้อผิดพลาดเพื่อปรับปรุงเกม
+        </li>
+      </ul>
+
+      <h2>2. วัตถุประสงค์การใช้ข้อมูล</h2>
+      <ul>
+        <li>ซิงก์เซฟเกม ความสำเร็จ และหอจดหมายเหตุบรรพชนข้ามอุปกรณ์</li>
+        <li>แสดงผลชื่อผู้เล่นและสถิติในเกมบนกระดานผู้นำ (ไม่เปิดเผยอีเมลหรือข้อมูลส่วนตัว)</li>
+        <li>ตรวจสอบข้อผิดพลาดของระบบและพัฒนาความเสถียรของเกม</li>
+      </ul>
+
+      <h2>3. การรักษาความปลอดภัย</h2>
+      <p>
+        ข้อมูลบนคลาวด์จัดเก็บผ่าน <strong>Supabase</strong> (ภูมิภาคสิงคโปร์) และคุ้มครองด้วยระบบสิทธิ์ระดับแถว
+        (Postgres Row Level Security) เพื่อให้เฉพาะเจ้าของบัญชีเท่านั้นที่สามารถอ่าน แก้ไข หรือลบเซฟของตนเองได้
+        เราไม่จำหน่ายหรือเปิดเผยข้อมูลส่วนบุคคลของคุณแก่บุคคลภายนอก
+      </p>
+
+      <h2>4. สิทธิ์ของผู้เล่นและการลบข้อมูล</h2>
+      <ul>
+        <li>คุณสามารถออกจากระบบ เปลี่ยนชื่อที่แสดง และลบช่องเซฟบนคลาวด์ได้ตลอดเวลาจากเมนู <strong>บัญชี &amp; คลาวด์</strong> ในเกม</li>
+        <li>คุณสามารถลบข้อมูลในเครื่องได้โดยล้างข้อมูลเว็บไซต์ของเบราว์เซอร์</li>
+        <li>หากต้องการให้ลบบัญชีหรือข้อมูลทั้งหมดออกจากเซิร์ฟเวอร์ สามารถติดต่อผู้พัฒนาผ่านหน้า GitHub ของโปรเจกต์ได้</li>
+      </ul>
+
+      <a class="back" href="./">← กลับเข้าสู่เกมลิขิตฟ้า</a>
+
+      <footer>
+        เอกสารนี้เผยแพร่เพื่อความโปร่งใสในการใช้งานระบบล็อกอินด้วย Google ของเกม ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)
+      </footer>
+    </main>
+  </body>
+</html>

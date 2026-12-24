@@ -3,12 +3,15 @@ import {
   Award,
   Download,
   FolderOpen,
+  LogIn,
   Moon,
   Music,
   Play,
   ScrollText,
   Sparkles,
   Sun,
+  Trophy,
+  UserCheck,
   Volume2,
   VolumeX,
   Dice5,
@@ -39,6 +42,9 @@ export interface TitleScreenProps {
   onToggleTheme: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
+  accountDisplayName?: string | null;
+  onOpenAccount?: () => void;
+  onOpenLeaderboard?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -62,6 +68,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onToggleTheme,
   onToggleSound,
   onToggleMusic,
+  accountDisplayName = null,
+  onOpenAccount,
+  onOpenLeaderboard,
 }) => {
   const filledSlots = saveSlots.filter((s) => !s.empty).length;
 
@@ -205,6 +214,35 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <FolderOpen size={15} />
             <span>โหลดช่องเซฟ {filledSlots > 0 ? `(${filledSlots}/5 ช่องที่มีบันทึก)` : '(ยังว่าง)'}</span>
           </button>
+
+          {(onOpenAccount || onOpenLeaderboard) && (
+            <div className="tm-title-quick-row">
+              {onOpenLeaderboard && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-gold"
+                  style={{ borderRadius: 12 }}
+                  onClick={onOpenLeaderboard}
+                >
+                  <Trophy size={15} />
+                  <span>กระดานผู้นำ</span>
+                </button>
+              )}
+              {onOpenAccount && (
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ borderRadius: 12 }}
+                  onClick={onOpenAccount}
+                >
+                  {accountDisplayName ? <UserCheck size={15} /> : <LogIn size={15} />}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {accountDisplayName ? accountDisplayName : 'บัญชี & คลาวด์'}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="tm-hero-callout">
             <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
