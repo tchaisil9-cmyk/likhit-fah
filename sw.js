@@ -1,9 +1,12 @@
-const CACHE_NAME = 'likhit-fah-v9';
+const CACHE_NAME = 'likhit-fah-v10';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './favicon-64.png',
   './images/hero-courtyard.webp',
 ];
 
