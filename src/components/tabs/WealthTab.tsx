@@ -32,10 +32,12 @@ import {
   REGIONS,
 } from '../../data';
 import {
+  ASSET_SELL_RATIO,
   buyLuxuryItem,
   buyProperty,
   checkAgeGate,
   depositToBank,
+  fundGrandProject,
   getActivityLimit,
   getActivityRemaining,
   getAnnualLivingCost,
@@ -46,13 +48,18 @@ import {
   getTotalNetWorth,
   getTravelCost,
   giftHeirloomToNpc,
+  GRAND_PROJECTS,
   HEIRLOOM_SELL_RATIO,
+  liquidateExcessAssetsAction,
   LUXURY_ITEMS,
+  MAX_BUSINESSES,
+  MAX_PROPERTIES,
   openBusiness,
   pawnHeirloom,
   redeemHeirloom,
   RELATION_LABELS_TH,
   replaceBusinessManager,
+  sellBusiness,
   sellHeirloom,
   sellProperty,
   startCaravanHaggle,
@@ -69,7 +76,7 @@ import type {
   RegionId,
   StatKey,
 } from '../../types/game';
-import { formatCurrency } from '../../utils/currency';
+import { breakdownCurrency, formatCurrency, toCash } from '../../utils/currency';
 
 export type WealthSubView =
   | 'hub'
@@ -78,7 +85,8 @@ export type WealthSubView =
   | 'luxury'
   | 'business'
   | 'property'
-  | 'caravan';
+  | 'caravan'
+  | 'projects';
 
 export interface WealthTabProps {
   state: GameState;
@@ -147,6 +155,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
   const [bagFilter, setBagFilter] = useState<BagFilter>('all');
   const [giftPickerId, setGiftPickerId] = useState<string | null>(null);
   const [bankAmount, setBankAmount] = useState<number>(5000);
+  const [bankMode, setBankMode] = useState<'deposit' | 'withdraw'>('deposit');
   const [tradeRegion, setTradeRegion] = useState<RegionId>(state.character.regionId);
   const [tradeGoods, setTradeGoods] = useState<GoodsId>('silk');
   const [tradeQty, setTradeQty] = useState<number>(2);
@@ -187,6 +196,16 @@ export const WealthTab: React.FC<WealthTabProps> = ({
   const limBank = getActivityLimit('bank_tx');
   const remLuxury = getActivityRemaining(state, 'luxury_buy');
   const limLuxury = getActivityLimit('luxury_buy');
+  const remBuyProp = getActivityRemaining(state, 'buy_property');
+  const limBuyProp = getActivityLimit('buy_property');
+  const remProjects = getActivityRemaining(state, 'grand_project');
+  const limProjects = getActivityLimit('grand_project');
+  const excessBizCount = Math.max(0, state.businesses.length - MAX_BUSINESSES);
+  const excessPropCount = Math.max(0, state.properties.length - MAX_PROPERTIES);
+  const hasExcessAssets = excessBizCount > 0 || excessPropCount > 0;
+  const completedProjectCount = GRAND_PROJECTS.filter(
+    (p) => p.oncePerLife && p.flagKey && Boolean(state.storyFlags[p.flagKey]),
+  ).length;
 
   const renderBackHeader = (title: string, subtitle?: string) => (
     <div className="tm-stack" style={{ gap: '0.32rem' }}>
@@ -536,13 +555,59 @@ export const WealthTab: React.FC<WealthTabProps> = ({
 
   // ---------- SUB-VIEW: หอเงินตรา ----------
   if (subView === 'bank') {
-    const quickAmounts = [
-      { label: '1 เงิน', value: 1000 },
-      { label: '5 เงิน', value: 5000 },
-      { label: '1 ทอง', value: 10000 },
-      { label: '5 ทอง', value: 50000 },
-      { label: '10 ทอง', value: 100000 },
-    ];
+    const isDeposit = bankMode === 'deposit';
+    const maxAvail = isDeposit ? Math.max(0, Math.round(state.silver)) : Math.max(0, Math.round(bankSavings));
+    const safeSelected = Math.min(maxAvail, Math.max(0, Math.round(bankAmount)));
+    const sliderStep =
+      maxAvail <= 20000
+        ? 100
+        : maxAvail <= 200000
+          ? 1000
+          : maxAvail <= 2000000
+            ? 10000
+            : maxAvail <= 50000000
+              ? 100000
+              : 1000000;
+    const wheelStep = Math.max(sliderStep, Math.round(maxAvail / 50 / Math.max(1, sliderStep)) * sliderStep || sliderStep);
+    const parts = breakdownCurrency(safeSelected);
+    const afterSavings = isDeposit ? bankSavings + safeSelected : Math.max(0, bankSavings - safeSelected);
+    const afterCash = isDeposit ? Math.max(0, state.silver - safeSelected) : state.silver + safeSelected;
+    const afterInterest = Math.round(afterSavings * 0.04);
+    const interestDelta = afterInterest - projectedInterest;
+    const sliderPct = maxAvail > 0 ? Math.min(100, (safeSelected / maxAvail) * 100) : 0;
+
+    const switchBankMode = (nextMode: 'deposit' | 'withdraw') => {
+      setBankMode(nextMode);
+      const nextMax = nextMode === 'deposit' ? Math.max(0, Math.round(state.silver)) : Math.max(0, Math.round(bankSavings));
+      setBankAmount((prev) => {
+        if (nextMax <= 0) return 0;
+        if (prev <= 0 || prev > nextMax) return Math.round(nextMax * 0.5);
+        return prev;
+      });
+    };
+
+    const applyPct = (pct: number) => {
+      if (maxAvail <= 0) {
+        setBankAmount(0);
+        return;
+      }
+      if (pct >= 100) {
+        setBankAmount(maxAvail);
+      } else {
+        setBankAmount(Math.min(maxAvail, Math.max(0, Math.round((maxAvail * pct) / 100))));
+      }
+    };
+
+    const updatePart = (field: 'gold' | 'silver' | 'cash', rawVal: string) => {
+      const n = Math.max(0, Math.floor(Number(rawVal) || 0));
+      const nextGold = field === 'gold' ? n : parts.gold;
+      const nextSilver = field === 'silver' ? Math.min(9, n) : parts.silver;
+      const nextCash = field === 'cash' ? Math.min(999, n) : parts.cash;
+      setBankAmount(Math.min(maxAvail, toCash(nextGold, nextSilver, nextCash)));
+    };
+
+    const canSubmit = remBank > 0 && maxAvail > 0 && safeSelected > 0;
+    const quickPcts = [10, 25, 50, 75, 100];
 
     return (
       <div className="tm-stack" style={{ gap: '0.68rem' }}>
@@ -555,85 +620,239 @@ export const WealthTab: React.FC<WealthTabProps> = ({
               {remBank === 0 ? 'ครบปีนี้แล้ว' : `เหลือ ${remBank}/${limBank}`}
             </span>
           </div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-jade)' }}>
+          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--accent-jade)', fontVariantNumeric: 'tabular-nums' }}>
             {formatCurrency(bankSavings)}
           </div>
-          <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
-            <span className="tm-muted">ดอกเบี้ยโดยประมาณปีหน้า (4%)</span>
-            <strong style={{ color: 'var(--accent-jade)' }}>+{formatCurrency(projectedInterest)}</strong>
+          <div className="tm-row-between" style={{ fontSize: '0.79rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span className="tm-muted" style={{ whiteSpace: 'nowrap' }}>ดอกเบี้ยปีหน้า (4%)</span>
+            <strong style={{ color: 'var(--accent-jade)', fontVariantNumeric: 'tabular-nums' }}>
+              +{formatCurrency(projectedInterest)}
+            </strong>
           </div>
-          <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
-            <span className="tm-muted">เงินสดติดตัว</span>
-            <strong>{formatCurrency(state.silver)}</strong>
+          <div className="tm-row-between" style={{ fontSize: '0.79rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span className="tm-muted" style={{ whiteSpace: 'nowrap' }}>เงินสดติดตัว</span>
+            <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(state.silver)}</strong>
           </div>
         </div>
 
-        <div className="tm-card tm-stack" style={{ gap: '0.55rem' }}>
-          <strong style={{ fontSize: '0.88rem' }}>เลือกจำนวนฝากหรือถอน</strong>
-          <div className="tm-row tm-wrap" style={{ gap: '0.35rem' }}>
-            {quickAmounts.map((q) => (
-              <button
-                key={q.value}
-                type="button"
-                className={`tm-btn tm-btn-sm ${bankAmount === q.value ? 'tm-btn-primary' : ''}`}
-                onClick={() => setBankAmount(q.value)}
-              >
-                {q.label}
-              </button>
-            ))}
+        <div className="tm-card tm-stack" style={{ gap: '0.62rem' }}>
+          {/* Segmented Deposit / Withdraw toggle */}
+          <div className="tm-bank-mode-toggle" role="tablist" aria-label="เลือกโหมดธนาคาร">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isDeposit}
+              className={`tm-bank-mode-btn ${isDeposit ? 'is-active-deposit' : ''}`}
+              onClick={() => switchBankMode('deposit')}
+            >
+              <ArrowUpRight size={15} />
+              <span>ฝากเงิน</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isDeposit}
+              className={`tm-bank-mode-btn ${!isDeposit ? 'is-active-withdraw' : ''}`}
+              onClick={() => switchBankMode('withdraw')}
+            >
+              <ArrowDownRight size={15} />
+              <span>ถอนเงิน</span>
+            </button>
           </div>
-          <select
-            className="tm-select"
-            value={bankAmount}
-            onChange={(e) => setBankAmount(Number(e.target.value))}
-            aria-label="เลือกจำนวนเงินฝากถอน"
+
+          <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
+            <span className="tm-muted">{isDeposit ? 'วงเงินฝากสูงสุด' : 'วงเงินถอนสูงสุด'}</span>
+            <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(maxAvail)}</strong>
+          </div>
+
+          {/* Interactive Range Slider + Stepper Buttons + Mouse Wheel */}
+          <div
+            className="tm-bank-slider-box"
+            onWheel={(e) => {
+              if (maxAvail <= 0) return;
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? wheelStep : -wheelStep;
+              setBankAmount((prev) => Math.min(maxAvail, Math.max(0, prev + delta)));
+            }}
           >
-            <option value={1000}>1 ตำลึงเงิน</option>
-            <option value={5000}>5 ตำลึงเงิน</option>
-            <option value={10000}>1 ตำลึงทอง</option>
-            <option value={50000}>5 ตำลึงทอง</option>
-            <option value={100000}>10 ตำลึงทอง</option>
-          </select>
-          <div className="tm-row" style={{ gap: '0.45rem' }}>
-            <button
-              type="button"
-              className="tm-btn tm-btn-jade tm-btn-sm"
-              style={{ flex: 1 }}
-              disabled={remBank <= 0 || state.silver < bankAmount}
-              onClick={() => onAction(depositToBank(state, bankAmount))}
-            >
-              ฝาก {formatCurrency(bankAmount, { compact: true })}
-            </button>
-            <button
-              type="button"
-              className="tm-btn tm-btn-gold tm-btn-sm"
-              style={{ flex: 1 }}
-              disabled={remBank <= 0 || bankSavings < bankAmount}
-              onClick={() => onAction(withdrawFromBank(state, bankAmount))}
-            >
-              ถอน {formatCurrency(bankAmount, { compact: true })}
-            </button>
+            <div className="tm-row-between" style={{ gap: '0.5rem', marginBottom: '0.35rem' }}>
+              <button
+                type="button"
+                className="tm-icon-btn"
+                aria-label="ลดจำนวน"
+                disabled={maxAvail <= 0 || safeSelected <= 0}
+                onClick={() => setBankAmount(Math.max(0, safeSelected - sliderStep))}
+              >
+                <Minus size={16} />
+              </button>
+              <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  {isDeposit ? 'จำนวนที่จะฝาก' : 'จำนวนที่จะถอน'}
+                </div>
+                <strong
+                  style={{
+                    fontSize: '1.02rem',
+                    color: isDeposit ? 'var(--accent-jade)' : 'var(--accent-gold)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {safeSelected > 0 ? formatCurrency(safeSelected) : '0 อีแปะ'}
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="tm-icon-btn"
+                aria-label="เพิ่มจำนวน"
+                disabled={maxAvail <= 0 || safeSelected >= maxAvail}
+                onClick={() => setBankAmount(Math.min(maxAvail, safeSelected + sliderStep))}
+              >
+                <span style={{ fontWeight: 800, fontSize: '1rem', lineHeight: 1 }}>+</span>
+              </button>
+            </div>
+
+            <input
+              type="range"
+              className={`tm-bank-slider ${isDeposit ? 'is-deposit' : 'is-withdraw'}`}
+              min={0}
+              max={Math.max(sliderStep, maxAvail)}
+              step={1}
+              value={Math.min(safeSelected, Math.max(sliderStep, maxAvail))}
+              disabled={maxAvail <= 0}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (raw >= maxAvail * 0.995) {
+                  setBankAmount(maxAvail);
+                } else {
+                  setBankAmount(Math.min(maxAvail, Math.round(raw / sliderStep) * sliderStep));
+                }
+              }}
+              aria-label={isDeposit ? 'เลื่อนเลือกจำนวนเงินฝาก' : 'เลื่อนเลือกจำนวนเงินถอน'}
+              style={{
+                background: `linear-gradient(to right, ${isDeposit ? 'var(--accent-jade)' : 'var(--accent-gold)'} ${sliderPct}%, var(--border-subtle) ${sliderPct}%)`,
+              }}
+            />
+
+            <div className="tm-row tm-wrap" style={{ gap: '0.32rem', marginTop: '0.45rem' }}>
+              {quickPcts.map((pct) => {
+                const targetVal = pct === 100 ? maxAvail : Math.round((maxAvail * pct) / 100);
+                const isActive = maxAvail > 0 && Math.abs(safeSelected - targetVal) <= sliderStep;
+                return (
+                  <button
+                    key={pct}
+                    type="button"
+                    className={`tm-btn tm-btn-sm ${isActive ? 'tm-btn-primary' : ''}`}
+                    style={{ flex: 1, minWidth: 52, padding: '0.3rem 0.4rem', fontSize: '0.76rem' }}
+                    disabled={maxAvail <= 0}
+                    onClick={() => applyPct(pct)}
+                  >
+                    {pct === 100 ? 'ทั้งหมด' : `${pct}%`}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="tm-row" style={{ gap: '0.45rem' }}>
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm"
-              style={{ flex: 1 }}
-              disabled={remBank <= 0 || state.silver < 1000}
-              onClick={() => onAction(depositToBank(state, state.silver))}
-            >
-              ฝากทั้งหมดที่มี
-            </button>
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm"
-              style={{ flex: 1 }}
-              disabled={remBank <= 0 || bankSavings <= 0}
-              onClick={() => onAction(withdrawFromBank(state, bankSavings))}
-            >
-              ถอนทั้งหมด
-            </button>
+
+          {/* Exact split Gold / Silver / Cash inputs with up-down spinners */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.4rem' }}>
+            <label className="tm-stack" style={{ gap: '0.18rem', fontSize: '0.73rem' }}>
+              <span className="tm-muted">ตำลึงทอง</span>
+              <input
+                type="number"
+                className="tm-input"
+                min={0}
+                step={1}
+                value={parts.gold}
+                disabled={maxAvail <= 0}
+                onChange={(e) => updatePart('gold', e.target.value)}
+                aria-label="จำนวนตำลึงทอง"
+                style={{ fontVariantNumeric: 'tabular-nums', padding: '0.36rem 0.48rem' }}
+              />
+            </label>
+            <label className="tm-stack" style={{ gap: '0.18rem', fontSize: '0.73rem' }}>
+              <span className="tm-muted">ตำลึงเงิน (0–9)</span>
+              <input
+                type="number"
+                className="tm-input"
+                min={0}
+                max={9}
+                step={1}
+                value={parts.silver}
+                disabled={maxAvail <= 0}
+                onChange={(e) => updatePart('silver', e.target.value)}
+                aria-label="จำนวนตำลึงเงิน"
+                style={{ fontVariantNumeric: 'tabular-nums', padding: '0.36rem 0.48rem' }}
+              />
+            </label>
+            <label className="tm-stack" style={{ gap: '0.18rem', fontSize: '0.73rem' }}>
+              <span className="tm-muted">อีแปะ (0–999)</span>
+              <input
+                type="number"
+                className="tm-input"
+                min={0}
+                max={999}
+                step={10}
+                value={parts.cash}
+                disabled={maxAvail <= 0}
+                onChange={(e) => updatePart('cash', e.target.value)}
+                aria-label="จำนวนอีแปะ"
+                style={{ fontVariantNumeric: 'tabular-nums', padding: '0.36rem 0.48rem' }}
+              />
+            </label>
           </div>
+
+          {/* Live post-transaction preview */}
+          <div
+            style={{
+              padding: '0.52rem 0.65rem',
+              borderRadius: '0.65rem',
+              background: 'var(--bg-surface-muted, rgba(128,128,128,0.08))',
+              border: '1px solid var(--border-subtle)',
+              fontSize: '0.76rem',
+              display: 'grid',
+              gap: '0.22rem',
+            }}
+          >
+            <div className="tm-row-between" style={{ gap: '0.4rem' }}>
+              <span className="tm-muted">ยอดฝากหลังทำรายการ</span>
+              <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(afterSavings)}</strong>
+            </div>
+            <div className="tm-row-between" style={{ gap: '0.4rem' }}>
+              <span className="tm-muted">เงินสดคงเหลือ</span>
+              <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(afterCash)}</strong>
+            </div>
+            <div className="tm-row-between" style={{ gap: '0.4rem' }}>
+              <span className="tm-muted">ดอกเบี้ยปีหน้าใหม่</span>
+              <strong style={{ color: interestDelta >= 0 ? 'var(--accent-jade)' : 'var(--accent-gold)', fontVariantNumeric: 'tabular-nums' }}>
+                +{formatCurrency(afterInterest)}
+                {interestDelta !== 0
+                  ? ` (${interestDelta > 0 ? '+' : ''}${formatCurrency(interestDelta, { compact: true })})`
+                  : ''}
+              </strong>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={`tm-btn ${isDeposit ? 'tm-btn-jade' : 'tm-btn-gold'}`}
+            style={{ width: '100%' }}
+            disabled={!canSubmit}
+            onClick={() => {
+              const res = isDeposit
+                ? depositToBank(state, safeSelected)
+                : withdrawFromBank(state, safeSelected);
+              onAction(res);
+              if (res.ok) setBankAmount(0);
+            }}
+          >
+            {isDeposit ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+            <span>
+              {remBank <= 0
+                ? 'ทำธุรกรรมครบปีนี้แล้ว'
+                : safeSelected <= 0
+                  ? `เลื่อนเลือกจำนวนที่ต้องการ${isDeposit ? 'ฝาก' : 'ถอน'}`
+                  : `${isDeposit ? 'ฝาก' : 'ถอน'} ${formatCurrency(safeSelected, { compact: true })}`}
+            </span>
+          </button>
         </div>
       </div>
     );
@@ -707,7 +926,28 @@ export const WealthTab: React.FC<WealthTabProps> = ({
       <div className="tm-stack" style={{ gap: '0.72rem' }}>
         {renderBackHeader(
           'กิจการการค้า',
-          `เป็นเจ้าของ ${state.businesses.length} แห่ง · เปิดใหม่เหลือ ${remOpenBiz}/${limOpenBiz} · ขยายเหลือ ${remUpgrade}/${limUpgrade}`,
+          `เป็นเจ้าของ ${state.businesses.length}/${MAX_BUSINESSES} แห่ง · เปิดใหม่เหลือ ${remOpenBiz}/${limOpenBiz} · ขยายเหลือ ${remUpgrade}/${limUpgrade}`,
+        )}
+
+        {excessBizCount > 0 && (
+          <div
+            className="tm-card tm-row-between"
+            style={{ borderColor: 'var(--danger-text)', background: 'rgba(178, 43, 34, 0.08)', gap: '0.5rem' }}
+          >
+            <div style={{ fontSize: '0.8rem' }}>
+              <strong style={{ color: 'var(--danger-text)' }}>เกินเพดานกิจการ {excessBizCount} แห่ง!</strong>
+              <div className="tm-muted" style={{ fontSize: '0.73rem' }}>
+                เก็บไว้เฉพาะ {MAX_BUSINESSES} แห่งที่คุ้มที่สุด ส่วนเกินบังคับขายคืน 85% ของทุน
+              </div>
+            </div>
+            <button
+              type="button"
+              className="tm-btn tm-btn-sm tm-btn-danger"
+              onClick={() => onAction(liquidateExcessAssetsAction(state))}
+            >
+              ขายส่วนเกิน ({excessBizCount})
+            </button>
+          </div>
         )}
 
         {state.businesses.length > 0 && (
@@ -718,7 +958,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
             </h3>
             {state.businesses.map((biz) => {
               const def = BUSINESS_DEFS[biz.type];
-              const upgradeCost = Math.round(def.baseCost * (0.65 * biz.level));
+              const upgradeCost = Math.round(def.baseCost * (0.75 * biz.level));
               const levelPct = Math.round((biz.level / def.maxLevel) * 100);
               const honestyColor =
                 biz.managerHonesty < 50
@@ -779,7 +1019,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                     <div className="tm-row-between" style={{ fontSize: '0.76rem' }}>
                       <span className="tm-muted">กำไรฐานโดยประมาณ</span>
                       <strong style={{ color: 'var(--accent-jade)' }}>
-                        +{formatCurrency(Math.round(biz.yearlyProfitBase * (1 + (biz.level - 1) * 0.45)), { compact: true })}/ปี
+                        +{formatCurrency(Math.round(biz.yearlyProfitBase * (1 + (biz.level - 1) * 0.35)), { compact: true })}/ปี
                       </strong>
                     </div>
 
@@ -803,6 +1043,13 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                         onClick={() => onAction(replaceBusinessManager(state, biz.id))}
                       >
                         เปลี่ยนผู้ดูแล ({formatCurrency(3000, { compact: true })})
+                      </button>
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-sm tm-btn-danger"
+                        onClick={() => onAction(sellBusiness(state, biz.id))}
+                      >
+                        ขาย ({formatCurrency(Math.round(biz.capital * ASSET_SELL_RATIO), { compact: true })})
                       </button>
                     </div>
                   </div>
@@ -875,7 +1122,28 @@ export const WealthTab: React.FC<WealthTabProps> = ({
       <div className="tm-stack" style={{ gap: '0.72rem' }}>
         {renderBackHeader(
           'อสังหาริมทรัพย์',
-          `ซื้อแล้วได้โฉนดเข้ากระเป๋าโดยอัตโนมัติ · ครอบครอง ${state.properties.length} แห่ง`,
+          `ซื้อแล้วได้โฉนดเข้ากระเป๋าอัตโนมัติ · ครอบครอง ${state.properties.length}/${MAX_PROPERTIES} แห่ง · ซื้อเหลือ ${remBuyProp}/${limBuyProp} ครั้ง/ปี`,
+        )}
+
+        {excessPropCount > 0 && (
+          <div
+            className="tm-card tm-row-between"
+            style={{ borderColor: 'var(--danger-text)', background: 'rgba(178, 43, 34, 0.08)', gap: '0.5rem' }}
+          >
+            <div style={{ fontSize: '0.8rem' }}>
+              <strong style={{ color: 'var(--danger-text)' }}>เกินเพดานอสังหาฯ {excessPropCount} แห่ง!</strong>
+              <div className="tm-muted" style={{ fontSize: '0.73rem' }}>
+                เก็บไว้เฉพาะ {MAX_PROPERTIES} แห่งที่มูลค่าสูงสุด ส่วนเกินบังคับขายคืน 85%
+              </div>
+            </div>
+            <button
+              type="button"
+              className="tm-btn tm-btn-sm tm-btn-danger"
+              onClick={() => onAction(liquidateExcessAssetsAction(state))}
+            >
+              ขายส่วนเกิน ({excessPropCount})
+            </button>
+          </div>
         )}
 
         {state.properties.length > 0 && (
@@ -1215,7 +1483,77 @@ export const WealthTab: React.FC<WealthTabProps> = ({
     );
   }
 
-  // ---------- HUB VIEW (6 clean categorized rows, ZERO gambling hall) ----------
+  // ---------- SUB-VIEW: โครงการใหญ่และการกุศล ----------
+  if (subView === 'projects') {
+    return (
+      <div className="tm-stack" style={{ gap: '0.68rem' }}>
+        {renderBackHeader(
+          'โครงการใหญ่และการกุศล',
+          `ลงทุนระยะยาวเพื่อบารมีตระกูล ความมั่นคงแผ่นดิน และคะแนนมรดก · เหลือโควตา ${remProjects}/${limProjects} ครั้ง/ปี`,
+        )}
+
+        <div className="tm-card tm-row-between" style={{ fontSize: '0.82rem' }}>
+          <span className="tm-muted">เงินสดพร้อมลงทุน</span>
+          <strong>{formatCurrency(state.silver)}</strong>
+        </div>
+
+        <div className="tm-stack" style={{ gap: '0.55rem' }}>
+          {GRAND_PROJECTS.map((proj) => {
+            const done = Boolean(proj.oncePerLife && proj.flagKey && state.storyFlags[proj.flagKey]);
+            const tooYoung = state.character.age < proj.minAge;
+            const cantAfford = state.silver < proj.cost;
+            const disabled = done || tooYoung || cantAfford || remProjects < 1;
+
+            return (
+              <div
+                key={proj.id}
+                className="tm-card tm-stack"
+                style={{
+                  gap: '0.38rem',
+                  borderColor: done ? 'var(--accent-jade)' : 'var(--border-subtle)',
+                  background: done ? 'var(--accent-jade-soft)' : 'var(--bg-surface)',
+                }}
+              >
+                <div className="tm-row-between" style={{ gap: '0.45rem' }}>
+                  <strong style={{ fontSize: '0.9rem' }}>{proj.title}</strong>
+                  <span className={`tm-badge ${done ? 'tm-badge-jade' : proj.oncePerLife ? 'tm-badge-gold' : 'tm-badge-indigo'}`}>
+                    {done ? 'สร้างแล้ว' : proj.oncePerLife ? 'ถาวร' : 'ทำซ้ำได้'}
+                  </span>
+                </div>
+                <div className="tm-muted" style={{ fontSize: '0.78rem' }}>{proj.subtitle}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 600 }}>
+                  ผลตอบแทน: {proj.effectLabel}
+                </div>
+                <div className="tm-row-between" style={{ marginTop: '0.2rem', gap: '0.5rem' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+                    งบลงทุน: {formatCurrency(proj.cost, { compact: true })}
+                  </span>
+                  <button
+                    type="button"
+                    className={`tm-btn tm-btn-sm ${!disabled ? 'tm-btn-primary' : ''}`}
+                    disabled={disabled}
+                    onClick={() => onAction(fundGrandProject(state, proj.id))}
+                  >
+                    {done
+                      ? 'สำเร็จแล้ว'
+                      : tooYoung
+                        ? `เปิดอายุ ${proj.minAge} ปี`
+                        : remProjects < 1
+                          ? 'ครบปีนี้แล้ว'
+                          : cantAfford
+                            ? 'เงินไม่พอ'
+                            : 'ลงทุนสร้าง'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- HUB VIEW (7 clean categorized rows, ZERO gambling hall) ----------
   return (
     <div className="tm-stack" style={{ gap: '0.7rem' }}>
       <h2 className="tm-oml-heading" style={{ marginBottom: 0 }}>ทรัพย์สินส่วนตัว</h2>
@@ -1238,6 +1576,28 @@ export const WealthTab: React.FC<WealthTabProps> = ({
           </span>
         </div>
       </div>
+
+      {hasExcessAssets && (
+        <div
+          className="tm-card tm-row-between"
+          style={{ borderColor: 'var(--danger-text)', background: 'rgba(178, 43, 34, 0.08)', gap: '0.5rem' }}
+        >
+          <div style={{ fontSize: '0.8rem' }}>
+            <strong style={{ color: 'var(--danger-text)' }}>ทรัพย์สินเกินเพดานกฎหมายใหม่!</strong>
+            <div className="tm-muted" style={{ fontSize: '0.73rem' }}>
+              {excessBizCount > 0 ? `กิจการเกิน ${excessBizCount} แห่ง ` : ''}
+              {excessPropCount > 0 ? `อสังหาฯ เกิน ${excessPropCount} แห่ง` : ''} · บังคับขายคืนเงินสด 85%
+            </div>
+          </div>
+          <button
+            type="button"
+            className="tm-btn tm-btn-sm tm-btn-danger"
+            onClick={() => onAction(liquidateExcessAssetsAction(state))}
+          >
+            บังคับขายส่วนเกิน
+          </button>
+        </div>
+      )}
 
       <div className="tm-oml-list">
         {/* 1. กระเป๋าและของวิเศษ */}
@@ -1333,7 +1693,9 @@ export const WealthTab: React.FC<WealthTabProps> = ({
               {!gBusiness.unlocked && <Lock size={14} />}
               <span>กิจการการค้า</span>
               {gBusiness.unlocked && state.businesses.length > 0 && (
-                <span className="tm-badge tm-badge-gold">{state.businesses.length} แห่ง</span>
+                <span className={`tm-badge ${excessBizCount > 0 ? 'tm-badge-cinnabar' : 'tm-badge-gold'}`}>
+                  {state.businesses.length}/{MAX_BUSINESSES} แห่ง
+                </span>
               )}
             </div>
             <div className="tm-oml-sub">
@@ -1360,7 +1722,9 @@ export const WealthTab: React.FC<WealthTabProps> = ({
               {!gBusiness.unlocked && <Lock size={14} />}
               <span>อสังหาริมทรัพย์</span>
               {gBusiness.unlocked && state.properties.length > 0 && (
-                <span className="tm-badge tm-badge-gold">{state.properties.length} แห่ง</span>
+                <span className={`tm-badge ${excessPropCount > 0 ? 'tm-badge-cinnabar' : 'tm-badge-gold'}`}>
+                  {state.properties.length}/{MAX_PROPERTIES} แห่ง
+                </span>
               )}
             </div>
             <div className="tm-oml-sub">
@@ -1395,6 +1759,34 @@ export const WealthTab: React.FC<WealthTabProps> = ({
             <div className="tm-oml-sub">
               {gBusiness.unlocked
                 ? `กระดานราคา 6 เมือง · สินค้าในเกวียน ${totalCargoUnits} หน่วย`
+                : gBusiness.reason}
+            </div>
+          </div>
+          {gBusiness.unlocked && <ChevronRight size={18} className="tm-oml-chevron" />}
+        </button>
+        {/* 7. โครงการใหญ่และการกุศล */}
+        <button
+          type="button"
+          className={`tm-oml-row ${!gBusiness.unlocked ? 'is-locked' : ''}`}
+          disabled={!gBusiness.unlocked}
+          onClick={() => navigate('projects')}
+        >
+          <span className={`tm-oml-icon ${gBusiness.unlocked ? 'tone-gold' : 'tone-muted'}`}>
+            <Building2 size={20} />
+          </span>
+          <div className="tm-oml-body">
+            <div className="tm-oml-title">
+              {!gBusiness.unlocked && <Lock size={14} />}
+              <span>โครงการใหญ่และการกุศล</span>
+              {gBusiness.unlocked && (
+                <span className={`tm-quota-pill ${remProjects === 0 ? 'is-done' : ''}`}>
+                  {remProjects === 0 ? 'ครบปีนี้แล้ว' : `เหลือ ${remProjects}/${limProjects}`}
+                </span>
+              )}
+            </div>
+            <div className="tm-oml-sub">
+              {gBusiness.unlocked
+                ? `ยุ้งฉาง เสบียง สำนักศึกษา ศาลบรรพชน · สำเร็จถาวร ${completedProjectCount}/4`
                 : gBusiness.reason}
             </div>
           </div>

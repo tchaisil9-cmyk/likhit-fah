@@ -3,6 +3,7 @@ import {
   Award,
   Download,
   FolderOpen,
+  Ghost,
   LogIn,
   Moon,
   Music,
@@ -44,6 +45,15 @@ export interface TitleScreenProps {
   onToggleSound: () => void;
   onToggleMusic: () => void;
   accountDisplayName?: string | null;
+  isSignedIn?: boolean;
+  isAdmin?: boolean;
+  authLoading?: boolean;
+  supabaseConfigured?: boolean;
+  cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
+  isGhostMode?: boolean;
+  onSignInGoogle?: () => void;
+  onEnterGhostMode?: () => void;
+  onExitGhostMode?: () => void;
   onOpenAccount?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenChangelog?: () => void;
@@ -71,6 +81,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onToggleSound,
   onToggleMusic,
   accountDisplayName = null,
+  isSignedIn = false,
+  isAdmin = false,
+  authLoading = false,
+  supabaseConfigured = true,
+  cloudSyncStatus = 'idle',
+  isGhostMode = false,
+  onSignInGoogle,
+  onEnterGhostMode,
+  onExitGhostMode,
   onOpenAccount,
   onOpenLeaderboard,
   onOpenChangelog,
@@ -152,42 +171,125 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         {/* Action Sheet (Rounded bottom sheet on mobile, Floating luxury card on desktop) */}
         <section className="tm-hero-sheet">
           <div className="tm-hero-sheet-inner">
-            <button
-              type="button"
-              className="tm-btn tm-btn-primary tm-btn-lg tm-btn-block tm-hero-cta"
-              onClick={onNewLife}
-            >
-              <Sparkles size={18} />
-              <span>เริ่มชีวิตใหม่ (แต่งหน้าตา)</span>
-            </button>
-
-            {hasAutoSave && autoSaveState && (
-              <button
-                type="button"
-                className="tm-btn tm-btn-lg tm-btn-block tm-hero-continue"
-                onClick={onContinue}
-              >
-                <Play size={17} />
-                <span>
-                  เล่นต่อ · {autoSaveState.character.fullName} ({autoSaveState.character.age} ปี)
+            {authLoading ? (
+              <div className="tm-hero-callout" style={{ textAlign: 'center', padding: '1.1rem 0.9rem' }}>
+                <strong style={{ display: 'block', marginBottom: '0.25rem' }}>กำลังตรวจสอบบัญชีออนไลน์...</strong>
+                <span className="tm-muted" style={{ fontSize: '0.82rem' }}>
+                  กรุณารอสักครู่ ระบบกำลังเชื่อมต่อไปยังเซิร์ฟเวอร์
                 </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="tm-btn tm-btn-block tm-hero-secondary-btn"
-              onClick={onQuickStart}
-            >
-              <Dice5 size={17} />
-              <span>สุ่มชะตาเริ่มเล่นทันที</span>
-            </button>
-
-            {hasAutoSave && autoSaveState && (
-              <div className="tm-hero-save-hint">
-                บันทึกล่าสุด: {autoSaveState.dynasty.name} รุ่นที่ {autoSaveState.generation} ·{' '}
-                {formatCurrency(autoSaveState.silver, { compact: true })}
               </div>
+            ) : !isSignedIn && !isGhostMode ? (
+              <div className="tm-card tm-card-gold tm-stack" style={{ gap: '0.55rem', padding: '0.95rem 1rem' }}>
+                <div className="tm-row" style={{ gap: '0.45rem', alignItems: 'center' }}>
+                  <LogIn size={18} color="#b8841f" />
+                  <strong style={{ fontSize: '0.98rem' }}>เข้าสู่ระบบเพื่อบันทึกออนไลน์</strong>
+                </div>
+                <p className="tm-muted" style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.55 }}>
+                  บัญชีออนไลน์จะบันทึกชะตาชีวิตขึ้นคลาวด์แบบเรียลไทม์อัตโนมัติ
+                  หรือจะทดลองเล่นแบบโหมดผีก็ได้ (ไม่บันทึกขึ้นคลาวด์)
+                </p>
+                {supabaseConfigured ? (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-primary tm-btn-lg tm-btn-block tm-hero-cta"
+                    onClick={onSignInGoogle}
+                  >
+                    <LogIn size={18} />
+                    <span>เข้าสู่ระบบด้วย Google</span>
+                  </button>
+                ) : (
+                  <div className="tm-badge tm-badge-cinnabar" style={{ justifyContent: 'center', padding: '0.45rem' }}>
+                    ยังไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ออนไลน์ได้ กรุณาตรวจสอบการตั้งค่า
+                  </div>
+                )}
+                {onEnterGhostMode && (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-block tm-hero-secondary-btn"
+                    onClick={onEnterGhostMode}
+                  >
+                    <Ghost size={17} />
+                    <span>เล่นแบบโหมดผี (ไม่บันทึกคลาวด์)</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {isGhostMode && !isSignedIn && (
+                  <div
+                    className="tm-card tm-row-between"
+                    style={{
+                      gap: '0.5rem',
+                      padding: '0.55rem 0.75rem',
+                      borderColor: 'var(--border-gold)',
+                      background: 'rgba(128, 128, 128, 0.08)',
+                    }}
+                  >
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 700 }}>
+                      <Ghost size={15} />
+                      <span>โหมดผี · ไม่บันทึกคลาวด์</span>
+                    </div>
+                    {onExitGhostMode && (
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-sm tm-btn-ghost"
+                        onClick={onExitGhostMode}
+                      >
+                        ออกโหมดผี
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-primary tm-btn-lg tm-btn-block tm-hero-cta"
+                  onClick={onNewLife}
+                >
+                  <Sparkles size={18} />
+                  <span>เริ่มชีวิตใหม่ (แต่งหน้าตา)</span>
+                </button>
+
+                {hasAutoSave && autoSaveState && (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-lg tm-btn-block tm-hero-continue"
+                    onClick={onContinue}
+                  >
+                    <Play size={17} />
+                    <span>
+                      เล่นต่อ · {autoSaveState.character.fullName} ({autoSaveState.character.age} ปี)
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-block tm-hero-secondary-btn"
+                  onClick={onQuickStart}
+                >
+                  <Dice5 size={17} />
+                  <span>สุ่มชะตาเริ่มเล่นทันที</span>
+                </button>
+
+                {hasAutoSave && autoSaveState && (
+                  <div className="tm-hero-save-hint">
+                    {isGhostMode && !isSignedIn ? (
+                      <>โหมดผี: {autoSaveState.dynasty.name} รุ่นที่ {autoSaveState.generation} · ปิดหน้านี้ข้อมูลจะหาย (ไม่บันทึกคลาวด์)</>
+                    ) : (
+                      <>
+                        บันทึกล่าสุด: {autoSaveState.dynasty.name} รุ่นที่ {autoSaveState.generation} ·{' '}
+                        {formatCurrency(autoSaveState.silver, { compact: true })}
+                        {cloudSyncStatus === 'syncing'
+                          ? ' · กำลังซิงก์...'
+                          : cloudSyncStatus === 'error'
+                            ? ' · ซิงก์ไม่สำเร็จ'
+                            : ' · ออนไลน์เรียลไทม์'}
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
             )}
 
             <div className="tm-title-quick-row">
@@ -201,14 +303,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm tm-btn-block tm-hero-tile-btn"
-              onClick={onOpenLoadSlots}
-            >
-              <FolderOpen size={15} />
-              <span>โหลดช่องเซฟ {filledSlots > 0 ? `(${filledSlots}/5 ช่องที่มีบันทึก)` : '(ยังว่าง)'}</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm tm-btn-block tm-hero-tile-btn"
+                onClick={onOpenLoadSlots}
+              >
+                <FolderOpen size={15} />
+                <span>โหลดช่องเซฟ (Admin) {filledSlots > 0 ? `(${filledSlots}/5 ช่องที่มีบันทึก)` : '(ยังว่าง)'}</span>
+              </button>
+            )}
 
             {(onOpenAccount || onOpenLeaderboard) && (
               <div className="tm-title-quick-row">

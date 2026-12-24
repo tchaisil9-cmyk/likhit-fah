@@ -42,6 +42,8 @@ export interface AccountCloudSectionProps {
   onDeleteCloudSlot: (slotId: string) => void;
   onOpenLeaderboard: () => void;
   onOpenAdmin: () => void;
+  cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
+  isGhostMode?: boolean;
 }
 
 interface PendingAction {
@@ -90,6 +92,8 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
   onDeleteCloudSlot,
   onOpenLeaderboard,
   onOpenAdmin,
+  cloudSyncStatus = 'idle',
+  isGhostMode = false,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile?.display_name ?? '');
@@ -335,11 +339,56 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
         )}
       </div>
 
-      {/* Cloud Saves 5 Slots (only shown when signed in) */}
-      {profile && (
+      {/* Ghost Mode Notice (logged out temporary session) */}
+      {!profile && isGhostMode && (
+        <div className="tm-card tm-stack" style={{ gap: '0.35rem', padding: '0.72rem 0.85rem', borderColor: 'var(--border-gold)' }}>
+          <div className="tm-row-between" style={{ gap: '0.4rem' }}>
+            <strong style={{ fontSize: '0.84rem' }}>กำลังเล่นแบบโหมดผี</strong>
+            <span className="tm-badge tm-badge-cinnabar">ไม่บันทึกคลาวด์</span>
+          </div>
+          <div className="tm-muted" style={{ fontSize: '0.76rem', lineHeight: 1.5 }}>
+            โหมดนี้เล่นได้ชั่วคราวในหน้านี้เท่านั้น ข้อมูลจะไม่ถูกบันทึกลงคลาวด์และไม่ขึ้นกระดานผู้นำ
+            หากต้องการเก็บเซฟถาวรให้เข้าสู่ระบบด้วย Google ด้านบน
+          </div>
+        </div>
+      )}
+
+      {/* Realtime Online Sync Status (regular players) vs 5-Slot Cloud Manager (Admin only) */}
+      {profile && !profile.is_admin && (
+        <div className="tm-card tm-stack" style={{ gap: '0.35rem', padding: '0.72rem 0.85rem' }}>
+          <div className="tm-row-between" style={{ gap: '0.4rem' }}>
+            <strong style={{ fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Cloud size={15} color="var(--accent-jade)" />
+              <span>บันทึกคลาวด์อัตโนมัติ (เรียลไทม์)</span>
+            </strong>
+            <span
+              className={`tm-badge ${
+                cloudSyncStatus === 'error'
+                  ? 'tm-badge-cinnabar'
+                  : cloudSyncStatus === 'syncing'
+                    ? 'tm-badge-gold'
+                    : 'tm-badge-jade'
+              }`}
+            >
+              {cloudSyncStatus === 'syncing'
+                ? 'กำลังซิงก์...'
+                : cloudSyncStatus === 'error'
+                  ? 'ซิงก์ไม่สำเร็จ'
+                  : 'ซิงก์แล้ว'}
+            </span>
+          </div>
+          <div className="tm-muted" style={{ fontSize: '0.76rem', lineHeight: 1.5 }}>
+            ความคืบหน้าของบัญชีนี้ถูกบันทึกและอัปเดตออนไลน์อัตโนมัติทุกการเปลี่ยนแปลง
+            (ช่องเซฟด้วยตนเองเปิดเฉพาะผู้ดูแลระบบ)
+          </div>
+        </div>
+      )}
+
+      {/* Cloud Saves 5 Slots (Admin only) */}
+      {profile?.is_admin && (
         <div className="tm-stack" style={{ gap: '0.45rem' }}>
           <div className="tm-row-between">
-            <strong style={{ fontSize: '0.84rem' }}>ช่องเซฟบนคลาวด์ (5 ช่อง)</strong>
+            <strong style={{ fontSize: '0.84rem' }}>ช่องเซฟบนคลาวด์ (5 ช่อง · Admin)</strong>
             <button
               type="button"
               className="tm-btn tm-btn-sm tm-btn-ghost"

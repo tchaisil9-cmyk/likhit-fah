@@ -4,6 +4,7 @@ import type {
   GameState,
   SaveSlotMeta,
 } from '../types/game';
+import { enforceAssetCaps } from '../engine/actions';
 
 export const SCHEMA_VERSION = 2;
 export const SAVE_SLOT_IDS = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5'] as const;
@@ -30,11 +31,12 @@ function hasStorage(): boolean {
   }
 }
 
-/** Strip undoSnapshot (and any accidental nested snapshot) before persisting. */
+/** Strip undoSnapshot and undoHistory (and any accidental nested snapshots) before persisting. */
 export function stripUndoSnapshot(state: GameState): GameState {
   return {
     ...state,
     undoSnapshot: null,
+    undoHistory: [],
   };
 }
 
@@ -305,10 +307,11 @@ export function migrateState(raw: GameState): GameState {
     };
   }
 
-  return {
+  const migrated: GameState = {
     ...raw,
     schemaVersion: SCHEMA_VERSION,
     undoSnapshot: null,
+    undoHistory: [],
     yearlyActionCounts: raw.yearlyActionCounts ?? {},
     unlockedAchievements: mergedAch,
     pendingAchievementToasts: [],
@@ -394,6 +397,7 @@ export function migrateState(raw: GameState): GameState {
       reducedMotion: raw.settings?.reducedMotion ?? false,
     },
   };
+  return enforceAssetCaps(migrated).state;
 }
 
 export function loadSavedSettings(): GameState['settings'] | null {

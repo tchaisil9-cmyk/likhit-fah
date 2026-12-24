@@ -65,7 +65,7 @@ function matchesAchievementKey(state: GameState, key: string): boolean {
     case 'karma_low':
       return state.stats.karma <= -85;
     case 'player_dynasty':
-      return state.dynasty.isPlayerDynasty || state.underworld.rebellionStage === 'crowned';
+      return state.underworld.rebellionStage === 'crowned' || Boolean(state.storyFlags.dynasty_founder_life);
     case 'generation_3':
       return state.generation >= 3;
     case 'generation_5':
@@ -96,7 +96,7 @@ function matchesEpitaphCondition(state: GameState, key: string): boolean {
   const childrenCount = state.npcs.filter((n) => n.relation === 'child').length;
   switch (key) {
     case 'player_dynasty':
-      return state.dynasty.isPlayerDynasty || state.underworld.rebellionStage === 'crowned';
+      return state.underworld.rebellionStage === 'crowned' || Boolean(state.storyFlags.dynasty_founder_life);
     case 'empress':
       return state.court.innerPalaceRank >= 4;
     case 'qi_realm_5':
@@ -206,7 +206,9 @@ export function calculateScore(state: GameState, titleScoreBonus = 0): number {
   const duelScore = state.jianghu.duelWins * 90;
   const caravanScore = state.character.totalCaravansCompleted * 110;
   const clanScore = state.clanPrestige * 15 + state.npcs.filter((n) => n.relation === 'child').length * 120;
-  const dynastyScore = state.dynasty.isPlayerDynasty ? 3000 : 0;
+  const isFounder =
+    state.underworld.rebellionStage === 'crowned' || Boolean(state.storyFlags.dynasty_founder_life);
+  const dynastyScore = isFounder ? 3000 : state.dynasty.isPlayerDynasty ? 600 : 0;
 
   return Math.round(
     titleScoreBonus +

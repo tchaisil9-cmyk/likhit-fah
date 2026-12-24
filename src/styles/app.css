@@ -2949,7 +2949,7 @@ button:disabled {
   width: 100%;
   height: 48px;
   border-radius: 14px;
-  border: 2px solid #9c2b22;
+  border: 1.5px solid rgba(224, 184, 90, 0.55);
   outline: none;
   background: linear-gradient(180deg, #25644e 0%, #1b4d3c 100%);
   color: #fff9ee;
@@ -4143,4 +4143,195 @@ img,
   color: var(--danger-text);
   padding: 0.5rem 0.68rem;
   font-size: 0.78rem;
+}
+
+/* ==================== Bank Interactive Slider ==================== */
+.tm-bank-mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem;
+  padding: 0.24rem;
+  border-radius: 12px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.tm-bank-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  padding: 0.48rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.tm-bank-mode-btn.is-active-deposit {
+  background: var(--accent-jade);
+  color: #fffef9;
+}
+
+.tm-bank-mode-btn.is-active-withdraw {
+  background: var(--accent-gold);
+  color: #fffef9;
+}
+
+.tm-bank-slider-box {
+  padding: 0.68rem 0.72rem;
+  border-radius: 12px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.tm-bank-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.tm-bank-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tm-bank-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fffef9;
+  border: 3px solid var(--accent-jade);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+  transition: transform 0.12s ease;
+}
+
+.tm-bank-slider.is-withdraw::-webkit-slider-thumb {
+  border-color: var(--accent-gold);
+}
+
+.tm-bank-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.12);
+}
+
+.tm-bank-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fffef9;
+  border: 3px solid var(--accent-jade);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+}
+
+.tm-bank-slider.is-withdraw::-moz-range-thumb {
+  border-color: var(--accent-gold);
+}
+
+@media (hover: hover) {
+  .tm-bank-mode-btn:not(.is-active-deposit):not(.is-active-withdraw):hover {
+    color: var(--text-primary);
+    background: rgba(128, 128, 128, 0.08);
+  }
+}
+
+/* ==================== Outcome Modal: Separated Narrative & +/- Stats ==================== */
+.tm-outcome-story-box {
+  padding: 0.72rem 0.85rem;
+  border-radius: 12px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.tm-outcome-section-label {
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  margin-bottom: 0.28rem;
+}
+
+.tm-outcome-extra-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+
+.tm-outcome-extra-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+
+.tm-outcome-extra-chip.is-pos {
+  background: rgba(36, 148, 100, 0.12);
+  color: var(--accent-jade);
+  border-color: rgba(36, 148, 100, 0.3);
+}
+
+.tm-outcome-extra-chip.is-neg {
+  background: rgba(192, 57, 43, 0.1);
+  color: var(--danger-text);
+  border-color: rgba(192, 57, 43, 0.28);
+}
+
+.tm-outcome-extra-chip small {
+  font-size: 0.68rem;
+  opacity: 0.82;
+  font-weight: 500;
+}
+
+/* ==================== Activity Card Separated Stat/Cost Chips ==================== */
+.tm-activity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.28rem;
+}
+
+.tm-activity-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.46rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-activity-chip.is-pos {
+  background: rgba(36, 148, 100, 0.12);
+  color: var(--accent-jade);
+  border: 1px solid rgba(36, 148, 100, 0.28);
+}
+
+.tm-activity-chip.is-cost {
+  background: rgba(192, 57, 43, 0.09);
+  color: var(--danger-text);
+  border: 1px solid rgba(192, 57, 43, 0.24);
+}
+
+.tm-activity-chip.is-info {
+  background: rgba(184, 132, 31, 0.12);
+  color: var(--accent-gold);
+  border: 1px solid rgba(184, 132, 31, 0.28);
 }

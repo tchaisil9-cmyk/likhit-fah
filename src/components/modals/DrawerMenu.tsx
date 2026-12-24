@@ -82,6 +82,9 @@ export interface DrawerMenuProps {
   onOpenLeaderboard?: () => void;
   onOpenAdmin?: () => void;
   onOpenChangelog?: () => void;
+  isAdmin?: boolean;
+  isGhostMode?: boolean;
+  cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
 }
 
 export const DrawerMenu: React.FC<DrawerMenuProps> = ({
@@ -124,6 +127,9 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onOpenLeaderboard,
   onOpenAdmin,
   onOpenChangelog,
+  isAdmin = false,
+  isGhostMode = false,
+  cloudSyncStatus = 'idle',
 }) => {
   const [section, setSection] = useState<DrawerSection>(initialSection);
   const [pendingLocalAction, setPendingLocalAction] = useState<{
@@ -134,10 +140,10 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
 
   React.useEffect(() => {
     if (open) {
-      setSection(initialSection);
+      setSection(!isAdmin && initialSection === 'slots' ? 'menu' : initialSection);
       setPendingLocalAction(null);
     }
-  }, [open, initialSection]);
+  }, [open, initialSection, isAdmin]);
 
   if (!open) return null;
 
@@ -186,15 +192,17 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             className={`tm-pill-btn ${section === 'cloud' ? 'active' : ''}`}
             onClick={() => setSection('cloud')}
           >
-            {profile ? 'บัญชี (ออนไลน์)' : 'บัญชี & คลาวด์'}
+            {profile ? 'บัญชี (ออนไลน์)' : isGhostMode ? 'โหมดผี (ชั่วคราว)' : 'บัญชี & คลาวด์'}
           </button>
-          <button
-            type="button"
-            className={`tm-pill-btn ${section === 'slots' ? 'active' : ''}`}
-            onClick={() => setSection('slots')}
-          >
-            ช่องเซฟ (5)
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`tm-pill-btn ${section === 'slots' ? 'active' : ''}`}
+              onClick={() => setSection('slots')}
+            >
+              ช่องเซฟ (5)
+            </button>
+          )}
           <button
             type="button"
             className={`tm-pill-btn ${section === 'ancestors' ? 'active' : ''}`}
@@ -362,11 +370,13 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             onDeleteCloudSlot={(slotId) => onDeleteCloudSlot?.(slotId)}
             onOpenLeaderboard={() => onOpenLeaderboard?.()}
             onOpenAdmin={() => onOpenAdmin?.()}
+            cloudSyncStatus={cloudSyncStatus}
+            isGhostMode={isGhostMode}
           />
         )}
 
-        {/* Section: 5 Save Slots + JSON Export/Import */}
-        {section === 'slots' && (
+        {/* Section: 5 Save Slots + JSON Export/Import (Admin only) */}
+        {isAdmin && section === 'slots' && (
           <div className="tm-stack" style={{ gap: '0.55rem' }}>
             <div className="tm-row" style={{ gap: '0.45rem' }}>
               {gameState && (

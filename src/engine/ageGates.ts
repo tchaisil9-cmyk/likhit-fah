@@ -1,4 +1,4 @@
-import type { GameState } from '../types/game';
+import type { CoreStats, Currency, GameState } from '../types/game';
 
 export type AgeGateKey =
   | 'baby_actions'
@@ -96,6 +96,15 @@ export function getLifeStageThaiLabel(age: number): string {
   return 'วัยสูงอายุ';
 }
 
+export interface QuestReward {
+  silver?: Currency;
+  clanPrestige?: number;
+  merit?: number;
+  jianghuFame?: number;
+  stats?: Partial<CoreStats>;
+  label: string;
+}
+
 export interface LifeQuest {
   id: string;
   title: string;
@@ -103,25 +112,37 @@ export interface LifeQuest {
   progress: number;
   target: number;
   completed: boolean;
+  claimed: boolean;
+  reward: QuestReward;
   badge: string;
 }
 
 export function getActiveQuests(state: GameState): LifeQuest[] {
   const { age } = state.character;
+  const claimedSet = new Set(state.claimedQuestIds ?? []);
+  const make = (q: Omit<LifeQuest, 'claimed'>): LifeQuest => ({
+    ...q,
+    claimed: claimedSet.has(q.id),
+  });
   const quests: LifeQuest[] = [];
 
   if (age <= 5) {
     quests.push(
-      {
+      make({
         id: 'q_baby_health',
         title: 'เติบโตแข็งแรง',
         description: 'รักษาสุขภาพให้ถึง 75 ในวัยทารก',
         progress: Math.min(75, state.stats.health),
         target: 75,
         completed: state.stats.health >= 75,
-        badge: 'กาย',
-      },
-      {
+        badge: 'สุขภาพ',
+        reward: {
+          silver: 1500,
+          stats: { health: 6, mind: 4 },
+          label: '1 ตำลึงเงิน 500 อีแปะ · สุขภาพ +6 · ความสุข +4',
+        },
+      }),
+      make({
         id: 'q_baby_filial',
         title: 'ลูกรักกตัญญู',
         description: 'อ้อนบิดามารดาให้ค่าความกตัญญูถึง 65',
@@ -129,38 +150,56 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
         target: 65,
         completed: state.stats.filial >= 65,
         badge: 'กตัญญู',
-      },
+        reward: {
+          silver: 2000,
+          clanPrestige: 2,
+          stats: { charisma: 4 },
+          label: '2 ตำลึงเงิน · เสน่ห์ +4 · บารมีตระกูล +2',
+        },
+      }),
     );
     return quests;
   }
 
   if (age <= 15) {
     quests.push(
-      {
+      make({
         id: 'q_child_smart',
         title: 'ดาวรุ่งสำนักศึกษา',
         description: 'ร่ำเรียนจนปัญญาแตะระดับ 65',
         progress: Math.min(65, state.stats.intellect),
         target: 65,
         completed: state.stats.intellect >= 65,
-        badge: 'บุ๋น',
-      },
-      {
+        badge: 'ปัญญา',
+        reward: {
+          silver: 5000,
+          stats: { intellect: 5, reputation: 5 },
+          label: '5 ตำลึงเงิน · ปัญญา +5 · ชื่อเสียง +5',
+        },
+      }),
+      make({
         id: 'q_child_martial',
         title: 'ก้าวแรกแห่งยุทธภพ',
         description: 'ฝึกฝนร่างกาย/วรยุทธ์ให้ถึง 35',
         progress: Math.min(35, state.stats.martial),
         target: 35,
         completed: state.stats.martial >= 35,
-        badge: 'บู๊',
-      },
+        badge: 'วรยุทธ์',
+        reward: {
+          silver: 5000,
+          stats: { martial: 6, health: 5 },
+          label: '5 ตำลึงเงิน · วรยุทธ์ +6 · สุขภาพ +5',
+        },
+      }),
     );
     return quests;
   }
 
   const examDone = state.court.examRank !== 'none';
+  const bizDone = state.businesses.length >= 1;
+  const goodDone = state.character.totalCharityGiven >= 20000 || state.stats.karma >= 60;
   quests.push(
-    {
+    make({
       id: 'q_adult_exam',
       title: 'ก้าวสู่เส้นทางขุนนาง',
       description: 'สอบผ่านเคอจวี่อย่างน้อยระดับซิ่วไฉ',
@@ -168,8 +207,15 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
       target: 1,
       completed: examDone,
       badge: 'ราชสำนัก',
-    },
-    {
+      reward: {
+        silver: 15000,
+        merit: 12,
+        clanPrestige: 4,
+        stats: { reputation: 10 },
+        label: '1 ทอง 5 เงิน · ผลงาน +12 · ชื่อเสียง +10 · บารมี +4',
+      },
+    }),
+    make({
       id: 'q_adult_wealth',
       title: 'ตั้งตัวเป็นคหบดี',
       description: 'สะสมเงินตำลึงให้ถึง 10 ตำลึงทอง',
@@ -177,8 +223,29 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
       target: 100000,
       completed: state.silver >= 100000,
       badge: 'การค้า',
-    },
-    {
+      reward: {
+        silver: 25000,
+        clanPrestige: 5,
+        stats: { reputation: 8, mind: 6 },
+        label: '2 ทอง 5 เงิน · ชื่อเสียง +8 · บารมี +5',
+      },
+    }),
+    make({
+      id: 'q_adult_business',
+      title: 'เถ้าแก่แห่งแผ่นดิน',
+      description: 'เปิดกิจการการค้าส่วนตัวให้ได้ 1 แห่ง',
+      progress: Math.min(1, state.businesses.length),
+      target: 1,
+      completed: bizDone,
+      badge: 'กิจการ',
+      reward: {
+        silver: 18000,
+        clanPrestige: 4,
+        stats: { intellect: 4, reputation: 6 },
+        label: '1 ทอง 8 เงิน · ปัญญา +4 · ชื่อเสียง +6 · บารมี +4',
+      },
+    }),
+    make({
       id: 'q_adult_qi',
       title: 'บรรลุขั้นก่อปราณ',
       description: 'ฝึกฝนลมปราณให้ถึงขั้นที่ 2 ขึ้นไป',
@@ -186,8 +253,14 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
       target: 2,
       completed: state.jianghu.qiRealm >= 2,
       badge: 'ยุทธภพ',
-    },
-    {
+      reward: {
+        silver: 20000,
+        jianghuFame: 15,
+        stats: { health: 8, martial: 6 },
+        label: '2 ทอง · ชื่อเสียงยุทธภพ +15 · วรยุทธ์ +6 · สุขภาพ +8',
+      },
+    }),
+    make({
       id: 'q_adult_family',
       title: 'สืบสานวงศ์ตระกูล',
       description: 'มีบุตรหรือทายาทสืบสกุลอย่างน้อย 1 คน',
@@ -195,9 +268,39 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
       target: 1,
       completed: state.npcs.some((n) => n.relation === 'child' && n.alive),
       badge: 'ตระกูล',
-    },
+      reward: {
+        silver: 12000,
+        clanPrestige: 6,
+        stats: { mind: 10, filial: 5 },
+        label: '1 ทอง 2 เงิน · บารมีตระกูล +6 · ความสุข +10',
+      },
+    }),
+    make({
+      id: 'q_adult_karma',
+      title: 'ผู้ทรงคุณธรรมแห่งยุค',
+      description: 'บริจาครวม 2 ตำลึงทอง หรือมีคุณธรรมถึง 60',
+      progress: goodDone
+        ? 100
+        : Math.max(
+            Math.min(100, Math.round((state.character.totalCharityGiven / 20000) * 100)),
+            Math.min(100, Math.round((Math.max(0, state.stats.karma) / 60) * 100)),
+          ),
+      target: 100,
+      completed: goodDone,
+      badge: 'คุณธรรม',
+      reward: {
+        silver: 16000,
+        clanPrestige: 6,
+        stats: { reputation: 12, mind: 8 },
+        label: '1 ทอง 6 เงิน · ชื่อเสียง +12 · ความสุข +8 · บารมี +6',
+      },
+    }),
   );
   return quests;
+}
+
+export function getClaimableQuestCount(state: GameState): number {
+  return getActiveQuests(state).filter((q) => q.completed && !q.claimed).length;
 }
 
 // ==================== PER-ACTIVITY YEARLY LIMITS ====================
@@ -217,6 +320,7 @@ export const ACTIVITY_LIMITS = {
   caravan: 2,
   open_business: 2,
   upgrade_business: 2,
+  buy_property: 2,
   marry: 1,
   concubine: 1,
   have_child: 1,
@@ -260,6 +364,7 @@ export const ACTIVITY_LIMITS = {
   prison_train: 1,
   prison_bribe: 1,
   prison_escape: 1,
+  grand_project: 2,
 } as const;
 
 export type ActivityLimitKey = keyof typeof ACTIVITY_LIMITS;

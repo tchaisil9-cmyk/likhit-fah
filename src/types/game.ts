@@ -1239,5 +1239,7 @@ export interface GameState {
   undoHistory?: Array<Omit<GameState, 'undoSnapshot' | 'undoHistory'>>;
   unlockedAchievements: string[];
   pendingAchievementToasts: string[];
+  /** Claimed life-quest reward IDs (prevents duplicate reward claims). */
+  claimedQuestIds?: string[];
   settings: GameSettings;
 }

@@ -387,7 +387,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               <ChevronRight size={18} className="tm-oml-chevron" />
             </button>
           </>
-        ) : (
+        ) : age <= 11 ? (
           <>
             <button
               type="button"
@@ -429,7 +429,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               <ChevronRight size={18} className="tm-oml-chevron" />
             </button>
           </>
-        )}
+        ) : null}
 
         <button
           type="button"
@@ -447,7 +447,16 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gStudy.unlocked && renderQuotaBadge(state, 'study_books')}
             </div>
             <div className="tm-oml-sub">
-              {!gStudy.unlocked ? gStudy.reason : 'เพิ่มปัญญาเตรียมสอบขุนนาง'}
+              {!gStudy.unlocked ? (
+                gStudy.reason
+              ) : (
+                <>
+                  <div>อ่านคัมภีร์โบราณและเตรียมสอบขุนนาง</div>
+                  <div className="tm-activity-chips">
+                    <span className="tm-activity-chip is-pos">ปัญญา +</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -469,7 +478,17 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gBody.unlocked && renderQuotaBadge(state, 'practice_martial')}
             </div>
             <div className="tm-oml-sub">
-              {!gBody.unlocked ? gBody.reason : 'เพิ่มวรยุทธ์และสุขภาพ'}
+              {!gBody.unlocked ? (
+                gBody.reason
+              ) : (
+                <>
+                  <div>ฝึกหมัดมวยและเพลงกระบี่กลางลานดิน</div>
+                  <div className="tm-activity-chips">
+                    <span className="tm-activity-chip is-pos">วรยุทธ์ +</span>
+                    <span className="tm-activity-chip is-pos">ลมปราณ +</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -491,7 +510,16 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gQi.unlocked && renderQuotaBadge(state, 'cultivate_qi')}
             </div>
             <div className="tm-oml-sub">
-              {!gQi.unlocked ? gQi.reason : 'เลื่อนขั้นพลังปราณ'}
+              {!gQi.unlocked ? (
+                gQi.reason
+              ) : (
+                <>
+                  <div>นั่งสมาธิเดินลมปราณทะลวงด่าน</div>
+                  <div className="tm-activity-chips">
+                    <span className="tm-activity-chip is-pos">พลังปราณ +</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -517,7 +545,18 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gTavern.unlocked && renderQuotaBadge(state, 'tavern_visit')}
             </div>
             <div className="tm-oml-sub">
-              {!gTavern.unlocked ? gTavern.reason : '400–800 อีแปะ (สุ่มจ่ายไม่เกิน 800) · คลายเครียด ฟังข่าวลือ'}
+              {!gTavern.unlocked ? (
+                gTavern.reason
+              ) : (
+                <>
+                  <div>นั่งจิบสุราอาหาร พักผ่อนและฟังข่าวสารในตลาด</div>
+                  <div className="tm-activity-chips">
+                    <span className="tm-activity-chip is-cost">จ่าย 400–800 อีแปะ</span>
+                    <span className="tm-activity-chip is-pos">ความสุข +</span>
+                    <span className="tm-activity-chip is-info">ข่าวลือ</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -539,7 +578,18 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gOpera.unlocked && renderQuotaBadge(state, 'opera_visit')}
             </div>
             <div className="tm-oml-sub">
-              {!gOpera.unlocked ? gOpera.reason : '300–600 อีแปะ (สุ่มจ่ายไม่เกิน 600) · เสริมความสุขและเสน่ห์'}
+              {!gOpera.unlocked ? (
+                gOpera.reason
+              ) : (
+                <>
+                  <div>รับชมงิ้วชุดใหญ่ เติมสุนทรียะและผ่อนคลายอารมณ์</div>
+                  <div className="tm-activity-chips">
+                    <span className="tm-activity-chip is-cost">จ่าย 300–600 อีแปะ</span>
+                    <span className="tm-activity-chip is-pos">ความสุข +</span>
+                    <span className="tm-activity-chip is-pos">เสน่ห์ +</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />

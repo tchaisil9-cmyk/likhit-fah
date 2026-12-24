@@ -78,6 +78,7 @@ import {
   triggerJsonDownload,
   playSound,
   getSupabase,
+  isSupabaseConfigured,
   ensureAndTouchProfile,
   listCloudSaves,
   uploadSaveToSlot,
@@ -131,14 +132,22 @@ export const App: React.FC = () => {
   const [adminOpen, setAdminOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState<boolean>(() => isSupabaseConfigured);
   const [cloudSaves, setCloudSaves] = useState<CloudSaveRow[]>([]);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'saved' | 'error'>('idle');
+  const [ghostMode, setGhostMode] = useState<boolean>(false);
+  const ghostModeRef = React.useRef<boolean>(false);
   const [syncBusySlot, setSyncBusySlot] = useState<string | null>(null);
   const [metaSyncing, setMetaSyncing] = useState(false);
   const [pendingGmMessages, setPendingGmMessages] = useState<AdminMessageRow[]>([]);
   const [deferredAdminSave, setDeferredAdminSave] = useState<{ slotId: string; updatedAt: string } | null>(null);
   const gamePhaseRef = React.useRef<GameState['phase'] | null>(null);
   const activeSlotRef = React.useRef<string>('slot1');
+  const profileRef = React.useRef<UserProfile | null>(null);
+  const cloudUploadTimerRef = React.useRef<number | null>(null);
+  const pendingUploadRef = React.useRef<GameState | null>(null);
+  const skipNextCloudUploadRef = React.useRef<boolean>(false);
+  const cloudUploadingRef = React.useRef<boolean>(false);
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
@@ -221,6 +230,102 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Keep profileRef and ghostModeRef synced for realtime auto-upload & unload flush
+  useEffect(() => {
+    profileRef.current = profile;
+    if (profile && ghostModeRef.current) {
+      ghostModeRef.current = false;
+      setGhostMode(false);
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    ghostModeRef.current = ghostMode;
+  }, [ghostMode]);
+
+  const flushCloudUpload = useCallback(async () => {
+    if (ghostModeRef.current) return;
+    const activeProfile = profileRef.current;
+    const targetState = pendingUploadRef.current;
+    if (!activeProfile || !targetState || cloudUploadingRef.current) return;
+    if (cloudUploadTimerRef.current !== null) {
+      window.clearTimeout(cloudUploadTimerRef.current);
+      cloudUploadTimerRef.current = null;
+    }
+    pendingUploadRef.current = null;
+    cloudUploadingRef.current = true;
+    setCloudSyncStatus('syncing');
+    const slotId = activeProfile.is_admin ? targetState.slotId || 'slot1' : 'slot1';
+    try {
+      const res = await uploadSaveToSlot(activeProfile.id, slotId, targetState);
+      if (res.ok) {
+        if (res.row) {
+          setLocalCloudSyncAt(slotId, res.row.updated_at || res.row.client_updated_at);
+        }
+        setCloudSyncStatus('saved');
+      } else {
+        pendingUploadRef.current = targetState;
+        setCloudSyncStatus('error');
+      }
+    } catch {
+      pendingUploadRef.current = targetState;
+      setCloudSyncStatus('error');
+    } finally {
+      cloudUploadingRef.current = false;
+      // If another state arrived while uploading, schedule one quick follow-up flush
+      if (pendingUploadRef.current && profileRef.current) {
+        cloudUploadTimerRef.current = window.setTimeout(() => {
+          void flushCloudUpload();
+        }, 600);
+      }
+    }
+  }, []);
+
+  const scheduleCloudUpload = useCallback(
+    (stateToUpload: GameState, immediate = false) => {
+      if (!profileRef.current) return;
+      pendingUploadRef.current = stateToUpload;
+      setCloudSyncStatus('syncing');
+      if (cloudUploadTimerRef.current !== null) {
+        window.clearTimeout(cloudUploadTimerRef.current);
+        cloudUploadTimerRef.current = null;
+      }
+      if (immediate) {
+        void flushCloudUpload();
+      } else {
+        cloudUploadTimerRef.current = window.setTimeout(() => {
+          void flushCloudUpload();
+        }, 1200);
+      }
+    },
+    [flushCloudUpload],
+  );
+
+  // Flush pending cloud save when tab hides or network returns online
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushCloudUpload();
+      }
+    };
+    const onOnline = () => {
+      if (pendingUploadRef.current) {
+        void flushCloudUpload();
+      }
+    };
+    const onBeforeUnload = () => {
+      void flushCloudUpload();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [flushCloudUpload]);
+
   // Check if a specific cloud save slot is newer than local sync (e.g., edited by Admin or another device)
   const isCloudNewerThanLocal = useCallback((slotId: string, cloudRow: CloudSaveRow): boolean => {
     const cloudMs = Date.parse(cloudRow.updated_at || cloudRow.client_updated_at || '');
@@ -271,9 +376,20 @@ export const App: React.FC = () => {
     ) => {
       if (!active) return;
       if (!user) {
+        if (cloudUploadTimerRef.current !== null) {
+          window.clearTimeout(cloudUploadTimerRef.current);
+          cloudUploadTimerRef.current = null;
+        }
+        pendingUploadRef.current = null;
         setProfile(null);
         setCloudSaves([]);
+        setCloudSyncStatus('idle');
         setAdminOpen(false);
+        if (!ghostModeRef.current) {
+          setGameState(null);
+          setAutoSaveState(null);
+          setScreen('title');
+        }
         setSentryUserId(null);
         setAuthLoading(false);
         return;
@@ -295,8 +411,38 @@ export const App: React.FC = () => {
       setAuthLoading(false);
       if (loaded) {
         void refreshCloudSavesFor(loaded.id).then(async (rows) => {
-          if (!active || rows.length === 0) return;
-          // Auto-sync the active autosave slot if cloud is strictly newer (e.g. edited by Admin!)
+          if (!active) return;
+          if (!loaded.is_admin) {
+            // Regular players strictly use their single real-time cloud save (slot1)
+            const cloudSlot1 = rows.find((r) => r.slot === 1);
+            if (!cloudSlot1) {
+              setAutoSaveState(null);
+              setCloudSyncStatus('saved');
+              return;
+            }
+            const pulled = await downloadSaveFromSlot(loaded.id, 'slot1');
+            if (active && pulled.ok && pulled.state) {
+              const mergedAch = mergeAchievements(pulled.state.unlockedAchievements);
+              const synced: GameState = {
+                ...pulled.state,
+                slotId: 'slot1',
+                unlockedAchievements: mergedAch,
+                settings: loadSavedSettings() ?? pulled.state.settings,
+              };
+              saveAutoState(synced);
+              setAutoSaveState(synced);
+              setUnlockedAchievements(mergedAch);
+              setAncestors(loadPermanentAncestors());
+              setLocalCloudSyncAt('slot1', cloudSlot1.updated_at || cloudSlot1.client_updated_at);
+              setCloudSyncStatus('saved');
+            }
+            return;
+          }
+          if (rows.length === 0) {
+            setCloudSyncStatus('saved');
+            return;
+          }
+          // Admin: auto-sync active autosave slot if cloud is strictly newer
           const localAuto = loadAutoState();
           const targetSlotId = localAuto?.slotId || 'slot1';
           const cloudMatch = rows.find((r) => `slot${r.slot}` === targetSlotId) ?? rows[0];
@@ -320,6 +466,7 @@ export const App: React.FC = () => {
               pushToast(`อัปเดตเซฟล่าสุดจากคลาวด์แล้ว (${synced.character.fullName})`, 'gold');
             }
           }
+          setCloudSyncStatus('saved');
         });
         void syncMetaFor(loaded.id, true);
         void claimPendingAdminMessages(loaded.id).then((msgs) => {
@@ -386,7 +533,9 @@ export const App: React.FC = () => {
       setUnlockedAchievements(mergedAch);
       setAncestors(loadPermanentAncestors());
       setLocalCloudSyncAt(slotId, updatedAt);
+      skipNextCloudUploadRef.current = true;
       setGameState(finalized);
+      setCloudSyncStatus('saved');
       void refreshCloudSavesFor(userId);
       playSound('seal');
       pushToast(`สวรรค์ได้ปรับเปลี่ยนชะตาของคุณแล้ว! (${finalized.character.fullName})`, 'gold');
@@ -485,12 +634,15 @@ export const App: React.FC = () => {
   // Persist game state + permanent achievements + ancestors whenever gameState updates
   const commitState = useCallback(
     (next: GameState) => {
+      const isGhost = ghostModeRef.current && !profileRef.current;
       let mergedAch = unlockedAchievements;
-      if (next.unlockedAchievements.length > 0) {
+      if (!isGhost && next.unlockedAchievements.length > 0) {
         mergedAch = mergeAchievements(next.unlockedAchievements);
         if (mergedAch.length !== unlockedAchievements.length) {
           setUnlockedAchievements(mergedAch);
         }
+      } else if (isGhost && next.unlockedAchievements.length > 0) {
+        mergedAch = Array.from(new Set([...unlockedAchievements, ...next.unlockedAchievements]));
       }
 
       let finalized: GameState = {
@@ -510,7 +662,7 @@ export const App: React.FC = () => {
         finalized = dismissAchievementToasts(finalized);
       }
 
-      if (finalized.deathSummary) {
+      if (finalized.deathSummary && !isGhost) {
         const updatedAncestors = appendPermanentAncestor(finalized.deathSummary);
         setAncestors(updatedAncestors);
         finalized = { ...finalized, ancestors: updatedAncestors };
@@ -518,9 +670,19 @@ export const App: React.FC = () => {
 
       setGameState(finalized);
       setAutoSaveState(finalized);
+      if (isGhost) {
+        // Ghost mode: strictly in-memory only (never writes localStorage or cloud!)
+        return;
+      }
       saveAutoState(finalized);
+      if (skipNextCloudUploadRef.current) {
+        skipNextCloudUploadRef.current = false;
+      } else if (profileRef.current) {
+        const urgent = finalized.phase === 'death' || finalized.logs.length <= 2;
+        scheduleCloudUpload(finalized, urgent);
+      }
     },
-    [pushToast, settings, unlockedAchievements],
+    [pushToast, scheduleCloudUpload, settings, unlockedAchievements],
   );
 
   // Deliver any claimed admin messages straight into the active life's Journal (with optional gifts!)
@@ -661,12 +823,18 @@ export const App: React.FC = () => {
 
   const handleStartNewLife = useCallback(
     (payload: CreateCharacterPayload) => {
+      if (!profile && !ghostMode) {
+        pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
+        setScreen('title');
+        return;
+      }
       const fresh = createNewGame({
         originId: payload.originId,
         gender: payload.gender,
         surname: payload.surname,
         givenName: payload.givenName,
         appearance: payload.appearance,
+        slotId: 'slot1',
         settings,
         unlockedAchievements,
         existingAncestors: ancestors,
@@ -676,20 +844,27 @@ export const App: React.FC = () => {
       setYearlyPromptPending(false);
       setBirthModalOpen(true);
       setScreen('game');
-      void logGameEvent(profile?.id, 'life_start', {
-        mode: 'custom',
-        originId: fresh.character.originId,
-        gender: fresh.character.gender,
-        regionId: fresh.character.regionId,
-      });
+      if (profile) {
+        void logGameEvent(profile.id, 'life_start', {
+          mode: 'custom',
+          originId: fresh.character.originId,
+          gender: fresh.character.gender,
+          regionId: fresh.character.regionId,
+        });
+      }
     },
-    [ancestors, commitState, profile?.id, settings, unlockedAchievements],
+    [ancestors, commitState, ghostMode, profile, pushToast, settings, unlockedAchievements],
   );
 
   const handleQuickStart = useCallback(() => {
+    if (!profile && !ghostMode) {
+      pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
+      return;
+    }
     playSound('gong');
     const fresh = createNewGame({
       originId: 'random',
+      slotId: 'slot1',
       settings,
       unlockedAchievements,
       existingAncestors: ancestors,
@@ -699,13 +874,15 @@ export const App: React.FC = () => {
     setYearlyPromptPending(false);
     setBirthModalOpen(true);
     setScreen('game');
-    void logGameEvent(profile?.id, 'life_start', {
-      mode: 'random',
-      originId: fresh.character.originId,
-      gender: fresh.character.gender,
-      regionId: fresh.character.regionId,
-    });
-  }, [ancestors, commitState, profile?.id, settings, unlockedAchievements]);
+    if (profile) {
+      void logGameEvent(profile.id, 'life_start', {
+        mode: 'random',
+        originId: fresh.character.originId,
+        gender: fresh.character.gender,
+        regionId: fresh.character.regionId,
+      });
+    }
+  }, [ancestors, commitState, ghostMode, profile, pushToast, settings, unlockedAchievements]);
 
   const handleInstallApp = useCallback(async () => {
     if (deferredInstallPrompt) {
@@ -721,28 +898,40 @@ export const App: React.FC = () => {
   }, [deferredInstallPrompt, pushToast]);
 
   const handleContinueAutoSave = useCallback(async () => {
-    const localSaved = loadAutoState();
+    if (!profile?.id) {
+      if (ghostMode && autoSaveState) {
+        setGameState({ ...autoSaveState, settings });
+        setOutcomePopup(null);
+        setScreen('game');
+        playSound('gong');
+        return;
+      }
+      pushToast('กรุณาเข้าสู่ระบบด้วย Google ก่อนเล่นต่อ', 'bad');
+      return;
+    }
+    const slotId = profile.is_admin ? autoSaveState?.slotId || 'slot1' : 'slot1';
+    const localSaved = profile.is_admin ? loadAutoState() : autoSaveState;
     let targetState = localSaved;
 
-    // When signed in, always check if Cloud Save is newer (e.g. Admin edit or another device!)
-    if (profile?.id) {
-      const slotId = localSaved?.slotId || 'slot1';
-      const cloudRow = await fetchCloudSaveMeta(profile.id, slotId);
-      if (cloudRow && (!localSaved || isCloudNewerThanLocal(slotId, cloudRow))) {
-        const pulled = await downloadSaveFromSlot(profile.id, slotId);
-        if (pulled.ok && pulled.state) {
-          targetState = pulled.state;
-          saveToSlot(slotId, pulled.state);
-          saveAutoState(pulled.state);
-          setAutoSaveState(pulled.state);
-          setSaveSlots(listSaveSlots());
-          setLocalCloudSyncAt(slotId, cloudRow.updated_at || cloudRow.client_updated_at);
-          pushToast(`โหลดเซฟล่าสุดจากคลาวด์แล้ว (${pulled.state.character.fullName})`, 'gold');
-        }
+    // Always check cloud save first so Admin edits / other devices sync seamlessly
+    const cloudRow = await fetchCloudSaveMeta(profile.id, slotId);
+    if (cloudRow && (!localSaved || isCloudNewerThanLocal(slotId, cloudRow) || !profile.is_admin)) {
+      const pulled = await downloadSaveFromSlot(profile.id, slotId);
+      if (pulled.ok && pulled.state) {
+        targetState = { ...pulled.state, slotId };
+        if (profile.is_admin) saveToSlot(slotId, targetState);
+        saveAutoState(targetState);
+        setAutoSaveState(targetState);
+        if (profile.is_admin) setSaveSlots(listSaveSlots());
+        setLocalCloudSyncAt(slotId, cloudRow.updated_at || cloudRow.client_updated_at);
+        setCloudSyncStatus('saved');
       }
     }
 
-    if (!targetState) return;
+    if (!targetState) {
+      pushToast('ยังไม่พบข้อมูลชีวิตออนไลน์ กรุณากดเริ่มชีวิตใหม่', 'neutral');
+      return;
+    }
     const mergedAch = mergeAchievements(targetState.unlockedAchievements);
     setUnlockedAchievements(mergedAch);
     setAncestors(loadPermanentAncestors());
@@ -754,7 +943,7 @@ export const App: React.FC = () => {
     setOutcomePopup(null);
     setScreen('game');
     playSound('gong');
-  }, [isCloudNewerThanLocal, profile?.id, pushToast, settings]);
+  }, [autoSaveState, isCloudNewerThanLocal, profile, pushToast, settings]);
 
   const handleAdvanceYear = useCallback(() => {
     if (!gameState || gameState.phase !== 'playing') return;
@@ -973,6 +1162,10 @@ export const App: React.FC = () => {
   );
 
   const handleOpenDrawer = (section: DrawerSection = 'menu') => {
+    if (!isAdmin && section === 'slots') {
+      pushToast('ช่องเซฟเปิดให้ใช้งานเฉพาะผู้ดูแลระบบเท่านั้น', 'bad');
+      return;
+    }
     setSaveSlots(listSaveSlots());
     setAncestors(loadPermanentAncestors());
     setUnlockedAchievements(loadAchievements());
@@ -981,6 +1174,10 @@ export const App: React.FC = () => {
   };
 
   const handleSaveSlot = (slotId: string) => {
+    if (!isAdmin) {
+      pushToast('ช่องเซฟเปิดให้ใช้งานเฉพาะผู้ดูแลระบบเท่านั้น', 'bad');
+      return;
+    }
     if (!gameState) return;
     const ok = saveToSlot(slotId, gameState);
     setSaveSlots(listSaveSlots());
@@ -988,6 +1185,10 @@ export const App: React.FC = () => {
   };
 
   const handleLoadSlot = async (slotId: string) => {
+    if (!isAdmin) {
+      pushToast('ช่องเซฟเปิดให้ใช้งานเฉพาะผู้ดูแลระบบเท่านั้น', 'bad');
+      return;
+    }
     let loaded = loadFromSlot(slotId);
     let fromCloud = false;
 
@@ -1035,12 +1236,14 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteSlot = (slotId: string) => {
+    if (!isAdmin) return;
     deleteSlot(slotId);
     setSaveSlots(listSaveSlots());
     pushToast('ลบข้อมูลช่องเซฟแล้ว', 'neutral');
   };
 
   const handleExportJson = () => {
+    if (!isAdmin) return;
     if (!gameState) return;
     const json = exportSaveJson(gameState);
     triggerJsonDownload(`tianming-${gameState.familyName}-gen${gameState.generation}.json`, json);
@@ -1048,6 +1251,7 @@ export const App: React.FC = () => {
   };
 
   const handleImportJson = (jsonText: string) => {
+    if (!isAdmin) return;
     const result = importSaveJson(jsonText);
     if (!result.ok || !result.state) {
       pushToast(result.error ?? 'ไฟล์บันทึกไม่ถูกต้องหรือเสียหาย', 'bad');
@@ -1076,12 +1280,25 @@ export const App: React.FC = () => {
   }, [pushToast]);
 
   const handleSignOut = useCallback(async () => {
+    if (cloudUploadTimerRef.current !== null) {
+      window.clearTimeout(cloudUploadTimerRef.current);
+      cloudUploadTimerRef.current = null;
+    }
+    pendingUploadRef.current = null;
     const res = await signOutAccount();
     if (res.ok) {
       setProfile(null);
       setCloudSaves([]);
+      setCloudSyncStatus('idle');
       setAdminOpen(false);
-      pushToast('ออกจากระบบแล้ว (ข้อมูลในเครื่องยังอยู่ครบ)', 'neutral');
+      setGameState(null);
+      setAutoSaveState(null);
+      setPendingGmMessages([]);
+      setDeferredAdminSave(null);
+      setDrawerOpen(false);
+      setOutcomePopup(null);
+      setScreen('title');
+      pushToast('ออกจากระบบแล้ว — กรุณาเข้าสู่ระบบเพื่อเล่นต่อ', 'neutral');
     } else {
       pushToast(res.error ?? 'ออกจากระบบไม่สำเร็จ', 'bad');
     }
@@ -1103,7 +1320,7 @@ export const App: React.FC = () => {
 
   const handleUploadCloudSlot = useCallback(
     async (slotId: string) => {
-      if (!profile || !gameState) return;
+      if (!profile || !profile.is_admin || !gameState) return;
       setSyncBusySlot(slotId);
       try {
         const res = await uploadSaveToSlot(profile.id, slotId, gameState);
@@ -1129,7 +1346,7 @@ export const App: React.FC = () => {
 
   const handleDownloadCloudSlot = useCallback(
     async (slotId: string) => {
-      if (!profile) return;
+      if (!profile || !profile.is_admin) return;
       setSyncBusySlot(slotId);
       try {
         const res = await downloadSaveFromSlot(profile.id, slotId);
@@ -1163,7 +1380,7 @@ export const App: React.FC = () => {
 
   const handleDeleteCloudSlot = useCallback(
     async (slotId: string) => {
-      if (!profile) return;
+      if (!profile || !profile.is_admin) return;
       setSyncBusySlot(slotId);
       try {
         const res = await deleteCloudSave(profile.id, slotId);
@@ -1246,7 +1463,13 @@ export const App: React.FC = () => {
           musicEnabled={settings.musicEnabled !== false}
           reducedMotion={settings.reducedMotion}
           onContinue={handleContinueAutoSave}
-          onNewLife={() => setScreen('create')}
+          onNewLife={() => {
+            if (!profile && !ghostMode) {
+              pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
+              return;
+            }
+            setScreen('create');
+          }}
           onQuickStart={handleQuickStart}
           onOpenLoadSlots={() => handleOpenDrawer('slots')}
           onOpenAncestors={() => handleOpenDrawer('ancestors')}
@@ -1257,6 +1480,27 @@ export const App: React.FC = () => {
           onToggleSound={handleToggleSound}
           onToggleMusic={handleToggleMusic}
           accountDisplayName={profile?.display_name ?? null}
+          isSignedIn={Boolean(profile)}
+          isAdmin={isAdmin}
+          isGhostMode={ghostMode && !profile}
+          authLoading={authLoading}
+          supabaseConfigured={isSupabaseConfigured}
+          cloudSyncStatus={cloudSyncStatus}
+          onSignInGoogle={() => void handleSignInGoogle()}
+          onEnterGhostMode={() => {
+            setGhostMode(true);
+            ghostModeRef.current = true;
+            setAutoSaveState(null);
+            setGameState(null);
+            pushToast('เข้าสู่โหมดผีแล้ว — เล่นได้ชั่วคราว แต่จะไม่บันทึกขึ้นคลาวด์', 'gold');
+          }}
+          onExitGhostMode={() => {
+            setGhostMode(false);
+            ghostModeRef.current = false;
+            setAutoSaveState(null);
+            setGameState(null);
+            pushToast('ออกจากโหมดผีแล้ว', 'neutral');
+          }}
           onOpenAccount={() => handleOpenDrawer('cloud')}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onOpenChangelog={() => setChangelogOpen(true)}
@@ -1290,6 +1534,8 @@ export const App: React.FC = () => {
           onOpenDrawer={handleOpenDrawer}
           onToggleRoutine={handleToggleRoutine}
           navRequest={navRequest}
+          isGhostMode={ghostMode && !profile}
+          onOpenAccount={() => handleOpenDrawer('cloud')}
         />
       )}
 
@@ -1508,6 +1754,9 @@ export const App: React.FC = () => {
           setAdminOpen(true);
         }}
         onOpenChangelog={() => setChangelogOpen(true)}
+        isAdmin={isAdmin}
+        isGhostMode={ghostMode && !profile}
+        cloudSyncStatus={cloudSyncStatus}
       />
 
       {/* In-Game Changelog / Release Notes Modal */}

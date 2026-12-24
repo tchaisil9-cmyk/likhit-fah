@@ -53,7 +53,12 @@ import type {
 import { formatCurrency } from '../utils/currency';
 import { clamp, pick, rangeInt, uid, type RngFn } from '../utils/rng';
 import { randomAppearance } from './appearance';
-import { checkAgeGate, getActivityRemaining, markActivityUsed } from './ageGates';
+import {
+  checkAgeGate,
+  getActiveQuests,
+  getActivityRemaining,
+  markActivityUsed,
+} from './ageGates';
 import { createChildNpc, normalizeWillShares } from './characterFactory';
 import {
   addConditionIfAbsent,
@@ -68,6 +73,9 @@ import {
 export { isImprisoned };
 
 export const HEIRLOOM_SELL_RATIO = 0.85;
+export const ASSET_SELL_RATIO = 0.85;
+export const MAX_BUSINESSES = 10;
+export const MAX_PROPERTIES = 12;
 const HEIRLOOM_DISPLAY_PRESTIGE = 2;
 const HEIRLOOM_DISPLAY_CHARISMA = 2;
 const PRISON_EVENTS = UNDERWORLD_EVENTS.filter((e) => e.id.startsWith('uw_prison_'));
@@ -1192,6 +1200,9 @@ export function openBusiness(
   if (getActivityRemaining(state, 'open_business') < 1) {
     return fail(state, 'ปีนี้เจ้าเปิดกิจการใหม่ครบโควตาแล้ว ลองปีหน้า');
   }
+  if (state.businesses.length >= MAX_BUSINESSES) {
+    return fail(state, `ดูแลกิจการครบสูงสุด ${MAX_BUSINESSES} แห่งแล้ว แนะนำขยายระดับกิจการเดิมแทน`);
+  }
   if (state.silver < def.baseCost) {
     return fail(state, `เงินทุนไม่พอเปิดกิจการ (ต้องการ ${formatCurrency(def.baseCost, { compact: true })})`);
   }
@@ -1239,7 +1250,7 @@ export function upgradeBusiness(
   if (getActivityRemaining(state, 'upgrade_business') < 1) {
     return fail(state, 'ปีนี้เจ้าขยายกิจการครบโควตาแล้ว ลองปีหน้า');
   }
-  const cost = Math.round(def.baseCost * (0.65 * biz.level));
+  const cost = Math.round(def.baseCost * (0.75 * biz.level));
   if (state.silver < cost) return fail(state, `เงินทุนไม่พอขยายกิจการ (ต้องการ ${formatCurrency(cost, { compact: true })})`);
 
   const businesses = state.businesses.map((b) =>
@@ -1279,6 +1290,129 @@ export function replaceBusinessManager(
   );
 }
 
+export function sellBusiness(
+  state: GameState,
+  businessId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const biz = state.businesses.find((b) => b.id === businessId);
+  if (!biz) return fail(state, 'ไม่พบกิจการนี้');
+  const price = Math.round(biz.capital * ASSET_SELL_RATIO);
+  return okResult(
+    {
+      ...state,
+      silver: state.silver + price,
+      businesses: state.businesses.filter((b) => b.id !== businessId),
+    },
+    `ขายกิจการ「${biz.name}」ได้รับเงินสด ${formatCurrency(price, { compact: true })} (85% ของทุน)`,
+    'commerce',
+    'ขายกิจการการค้า',
+    'neutral',
+    rng,
+  );
+}
+
+export interface EnforceAssetCapsResult {
+  state: GameState;
+  soldBusinesses: number;
+  soldProperties: number;
+  payout: Currency;
+}
+
+/** Force-liquidate excess businesses (> MAX_BUSINESSES) and properties (> MAX_PROPERTIES) at 85% value. */
+export function enforceAssetCaps(
+  state: GameState,
+  rng: RngFn = Math.random,
+): EnforceAssetCapsResult {
+  const overBiz = state.businesses.length > MAX_BUSINESSES;
+  const overProp = state.properties.length > MAX_PROPERTIES;
+  if (!overBiz && !overProp) {
+    return { state, soldBusinesses: 0, soldProperties: 0, payout: 0 };
+  }
+
+  let businesses = state.businesses;
+  let soldBusinesses = 0;
+  let payout = 0;
+  if (overBiz) {
+    const sortedBiz = [...state.businesses].sort(
+      (a, b) =>
+        b.level - a.level ||
+        b.capital - a.capital ||
+        b.yearlyProfitBase - a.yearlyProfitBase,
+    );
+    const kept = sortedBiz.slice(0, MAX_BUSINESSES);
+    const excess = sortedBiz.slice(MAX_BUSINESSES);
+    soldBusinesses = excess.length;
+    for (const b of excess) {
+      payout += Math.round(Math.max(0, b.capital) * ASSET_SELL_RATIO);
+    }
+    businesses = kept;
+  }
+
+  let properties = state.properties;
+  let soldProperties = 0;
+  let prestigeDrop = 0;
+  if (overProp) {
+    const sortedProp = [...state.properties].sort(
+      (a, b) => b.value - a.value || b.yearlyYield - a.yearlyYield,
+    );
+    const kept = sortedProp.slice(0, MAX_PROPERTIES);
+    const excess = sortedProp.slice(MAX_PROPERTIES);
+    soldProperties = excess.length;
+    for (const p of excess) {
+      payout += Math.round(Math.max(0, p.value) * ASSET_SELL_RATIO);
+      prestigeDrop += PROPERTY_DEFS[p.type]?.prestigeBonus ?? 0;
+    }
+    properties = kept;
+  }
+
+  const parts: string[] = [];
+  if (soldBusinesses > 0) parts.push(`กิจการ ${soldBusinesses} แห่ง`);
+  if (soldProperties > 0) parts.push(`อสังหาฯ ${soldProperties} แห่ง`);
+  const summary = `บังคับขายทรัพย์สินเกินเพดาน (${parts.join(' และ ')}) ตามกฎหมายเพดานทรัพย์สินใหม่ รับเงินสดคืน ${formatCurrency(payout, { compact: true })} (85% ของมูลค่า)`;
+
+  const nextState: GameState = {
+    ...state,
+    silver: state.silver + payout,
+    clanPrestige: clamp(state.clanPrestige - Math.min(prestigeDrop, 40), 0, 100),
+    businesses,
+    properties,
+    logs: appendLog(
+      state.logs,
+      {
+        year: state.dynasty.yearNumber,
+        age: state.character.age,
+        kind: 'commerce',
+        title: 'บังคับขายทรัพย์สินเกินเพดาน',
+        text: summary,
+        tone: 'neutral',
+      },
+      rng,
+    ),
+  };
+
+  return { state: nextState, soldBusinesses, soldProperties, payout };
+}
+
+export function liquidateExcessAssetsAction(
+  state: GameState,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const res = enforceAssetCaps(state, rng);
+  if (res.soldBusinesses === 0 && res.soldProperties === 0) {
+    return fail(state, 'ไม่มีทรัพย์สินเกินเพดานให้บังคับขาย');
+  }
+  const parts: string[] = [];
+  if (res.soldBusinesses > 0) parts.push(`กิจการ ${res.soldBusinesses} แห่ง`);
+  if (res.soldProperties > 0) parts.push(`อสังหาฯ ${res.soldProperties} แห่ง`);
+  return {
+    state: finalizeAchievements(res.state),
+    ok: true,
+    message: `บังคับขายส่วนเกินเรียบร้อย (${parts.join(' และ ')}) รับเงินสดคืน ${formatCurrency(res.payout, { compact: true })}`,
+    tone: 'neutral',
+  };
+}
+
 export function buyProperty(
   state: GameState,
   type: PropertyType,
@@ -1288,6 +1422,12 @@ export function buyProperty(
   if (!gate.unlocked) return fail(state, `ยังไม่ถึงวัยซื้ออสังหาริมทรัพย์ (${gate.reason})`);
   const def = PROPERTY_DEFS[type];
   if (!def) return fail(state, 'ไม่พบอสังหาริมทรัพย์นี้');
+  if (getActivityRemaining(state, 'buy_property') < 1) {
+    return fail(state, 'ปีนี้เจ้าซื้ออสังหาริมทรัพย์ครบโควตาแล้ว ลองปีหน้า');
+  }
+  if (state.properties.length >= MAX_PROPERTIES) {
+    return fail(state, `ครอบครองอสังหาริมทรัพย์ครบสูงสุด ${MAX_PROPERTIES} แห่งแล้ว`);
+  }
   if (state.silver < def.baseValue) {
     return fail(state, `ทรัพย์สินไม่พอซื้อ (ต้องการ ${formatCurrency(def.baseValue, { compact: true })})`);
   }
@@ -1302,6 +1442,7 @@ export function buyProperty(
   return okResult(
     {
       ...state,
+      yearlyActionCounts: markActivityUsed(state, 'buy_property'),
       silver: state.silver - def.baseValue,
       clanPrestige: clamp(state.clanPrestige + def.prestigeBonus, 0, 100),
       stats: clampStats({ ...state.stats, mind: state.stats.mind + def.mindBonus }),
@@ -1839,21 +1980,35 @@ export function recruitFollowers(state: GameState, rng: RngFn = Math.random): Ac
   const cost = 5000;
   if (state.silver < cost) return fail(state, `ต้องมีเงินปลุกระดมพล ${formatCurrency(cost, { compact: true })}`);
   const gained = rangeInt(40, 90, rng) + Math.round(state.stats.charisma * 0.8);
+  const inOffice = state.court.officeRank !== 0 && state.underworld.rebellionStage !== 'crowned';
+  const nextRisk = inOffice ? clamp(state.court.investigationRisk + 14, 0, 100) : state.court.investigationRisk;
+  const court = inOffice
+    ? {
+        ...state.court,
+        emperorFavor: clamp(state.court.emperorFavor - 12, 0, 100),
+        investigationRisk: nextRisk,
+        underInvestigation: state.court.underInvestigation || nextRisk >= 60,
+      }
+    : state.court;
   return okResult(
     {
       ...state,
       yearlyActionCounts: markActivityUsed(state, 'recruit_followers'),
       silver: state.silver - cost,
+      court,
+      stats: inOffice
+        ? clampStats({ ...state.stats, karma: state.stats.karma - 6, reputation: state.stats.reputation - 4 })
+        : state.stats,
       underworld: {
         ...state.underworld,
         followers: state.underworld.followers + gained,
         notoriety: clamp(state.underworld.notoriety + 8, 0, 100),
       },
     },
-    `ซ่องสุมกำลังพลเพิ่มได้ +${gained} นาย!`,
+    `ซ่องสุมกำลังพลเพิ่มได้ +${gained} นาย!${inOffice ? ' (ราชสำนักเริ่มระแวง: ความโปรดปราน -12 · ความเสี่ยงสอบสวน +14%)' : ''}`,
     'underworld',
     'ระดมพลก่อการ',
-    'neutral',
+    inOffice ? 'bad' : 'neutral',
     rng,
   );
 }
@@ -1865,17 +2020,29 @@ export function gatherSupplies(state: GameState, rng: RngFn = Math.random): Acti
   const cost = 4000;
   if (state.silver < cost) return fail(state, `ต้องมีเงินกว้านซื้อเสบียง ${formatCurrency(cost, { compact: true })}`);
   const gained = rangeInt(50, 100, rng);
+  const inOffice = state.court.officeRank !== 0 && state.underworld.rebellionStage !== 'crowned';
+  const nextRisk = inOffice ? clamp(state.court.investigationRisk + 10, 0, 100) : state.court.investigationRisk;
+  const court = inOffice
+    ? {
+        ...state.court,
+        emperorFavor: clamp(state.court.emperorFavor - 6, 0, 100),
+        investigationRisk: nextRisk,
+        underInvestigation: state.court.underInvestigation || nextRisk >= 60,
+      }
+    : state.court;
   return okResult(
     {
       ...state,
       yearlyActionCounts: markActivityUsed(state, 'gather_supplies'),
       silver: state.silver - cost,
+      court,
+      stats: inOffice ? clampStats({ ...state.stats, karma: state.stats.karma - 3 }) : state.stats,
       underworld: { ...state.underworld, supplies: state.underworld.supplies + gained },
     },
-    `ลักลอบสะสมเสบียงอาวุธเพิ่ม +${gained} หน่วย`,
+    `ลักลอบสะสมเสบียงอาวุธเพิ่ม +${gained} หน่วย${inOffice ? ' (ราชสำนักจับตา: ความโปรดปราน -6 · ความเสี่ยงสอบสวน +10%)' : ''}`,
     'underworld',
     'สะสมเสบียง',
-    'neutral',
+    inOffice ? 'bad' : 'neutral',
     rng,
   );
 }
@@ -1885,20 +2052,29 @@ export function winPeopleSupport(state: GameState, rng: RngFn = Math.random): Ac
     return fail(state, 'ปีนี้เจ้าแจกเสบียงครองใจราษฎรไปแล้ว ลองปีหน้า');
   }
   const gain = rangeInt(8, 15, rng);
+  const inOffice = state.court.officeRank !== 0 && state.underworld.rebellionStage !== 'crowned';
+  const court = inOffice
+    ? {
+        ...state.court,
+        emperorFavor: clamp(state.court.emperorFavor - 5, 0, 100),
+        investigationRisk: clamp(state.court.investigationRisk + 6, 0, 100),
+      }
+    : state.court;
   return okResult(
     {
       ...state,
       yearlyActionCounts: markActivityUsed(state, 'win_support'),
+      court,
       underworld: {
         ...state.underworld,
         peopleSupport: clamp(state.underworld.peopleSupport + gain, 0, 100),
       },
       stats: clampStats({ ...state.stats, reputation: state.stats.reputation + 4 }),
     },
-    `แจกเสบียงและปลอบขวัญราษฎร ใจประชาชนหนุนหลังเพิ่ม +${gain}%`,
+    `แจกเสบียงและปลอบขวัญราษฎร ใจประชาชนหนุนหลังเพิ่ม +${gain}%${inOffice ? ' (วังหลวงกังขาในบารมี: ความโปรดปราน -5)' : ''}`,
     'underworld',
     'ครองใจราษฎร',
-    'good',
+    inOffice ? 'neutral' : 'good',
     rng,
   );
 }
@@ -1913,6 +2089,7 @@ export function establishPlayerDynasty(
   const next: GameState = {
     ...state,
     clanPrestige: 100,
+    storyFlags: { ...state.storyFlags, dynasty_founder_life: true },
     dynasty: {
       ...state.dynasty,
       name: newName,
@@ -2039,6 +2216,9 @@ export function dismissAchievementToasts(state: GameState): GameState {
 // ==================== INFANT / CHILD / SOCIAL ACTIONS ====================
 
 export function babyComfortParents(state: GameState, rng: RngFn = Math.random): ActionResult {
+  if (state.character.age > 11) {
+    return fail(state, 'โตเกินวัยอ้อนบิดามารดาแล้ว (ทำได้ตั้งแต่อายุ 0–11 ปี)');
+  }
   if (getActivityRemaining(state, 'baby_comfort') < 1) {
     return fail(state, 'ปีนี้เจ้าอ้อนบิดามารดาไปแล้ว ลองกิจกรรมอื่นหรือโตขึ้นอีกปี');
   }
@@ -2074,6 +2254,9 @@ export function babyComfortParents(state: GameState, rng: RngFn = Math.random): 
 }
 
 export function babyLearnSteps(state: GameState, rng: RngFn = Math.random): ActionResult {
+  if (state.character.age > 11) {
+    return fail(state, 'โตเกินวัยคัดลายมือและฟังนิทานผู้เฒ่าแล้ว (ทำได้ตั้งแต่อายุ 0–11 ปี)');
+  }
   if (getActivityRemaining(state, 'baby_steps') < 1) {
     return fail(state, 'ปีนี้เจ้าฝึกก้าวเดินและเรียนรู้ไปแล้ว ลองโตขึ้นอีกปี');
   }
@@ -2105,6 +2288,9 @@ export function babyLearnSteps(state: GameState, rng: RngFn = Math.random): Acti
 export function childPlayVillage(state: GameState, rng: RngFn = Math.random): ActionResult {
   const gate = checkAgeGate(state.character.age, 'village_play');
   if (!gate.unlocked) return fail(state, `ยังเล็กเกินไปที่จะออกไปวิ่งเล่น (${gate.reason})`);
+  if (state.character.age > 11) {
+    return fail(state, 'โตเกินวัยวิ่งเล่นซ่อนหากับเด็กในตรอกแล้ว (ทำได้ช่วงอายุ 4–11 ปี)');
+  }
   if (getActivityRemaining(state, 'child_play') < 1) {
     return fail(state, 'ปีนี้เจ้าวิ่งเล่นครบโควตาแล้ว');
   }
@@ -2776,7 +2962,7 @@ export function depositToBank(
   if (getActivityRemaining(state, 'bank_tx') < 1) {
     return fail(state, 'ปีนี้เจ้าทำธุรกรรมที่หอเงินตราครบโควตาแล้ว ลองปีหน้า');
   }
-  const safeAmt = Math.max(1000, Math.round(amount));
+  const safeAmt = Math.max(1, Math.round(amount));
   if (state.silver < safeAmt) {
     return fail(state, `เงินสดติดตัวไม่พอฝาก (ต้องการ ${formatCurrency(safeAmt)})`);
   }
@@ -2805,7 +2991,7 @@ export function withdrawFromBank(
     return fail(state, 'ปีนี้เจ้าทำธุรกรรมที่หอเงินตราครบโควตาแล้ว ลองปีหน้า');
   }
   const currentSavings = Math.max(0, Math.round(state.bankSavings ?? 0));
-  const safeAmt = Math.min(currentSavings, Math.max(1000, Math.round(amount)));
+  const safeAmt = Math.min(currentSavings, Math.max(1, Math.round(amount)));
   if (currentSavings <= 0 || safeAmt <= 0) {
     return fail(state, 'ไม่มีเงินฝากคงเหลือในหอเงินตรา');
   }
@@ -3245,6 +3431,12 @@ export function doCommonerJob(
   }
   if (isImprisoned(state)) {
     return fail(state, 'ไม่สามารถออกไปทำงานรับจ้างระหว่างถูกจองจำในคุกหลวงได้');
+  }
+  if (state.court.officeRank !== 0) {
+    return fail(state, 'ขุนนางราชสำนักไม่อาจลงไปรับจ้างทั่วไปได้');
+  }
+  if (state.silver >= 200000) {
+    return fail(state, 'ผู้มีฐานะระดับ 20 ตำลึงทองขึ้นไปไม่จำเป็นต้องรับจ้างรายวันแล้ว');
   }
   if (getActivityRemaining(state, 'commoner_job') < 1) {
     return fail(state, 'ปีนี้เจ้ารับจ้างทั่วไปครบโควตาแล้ว ลองปีหน้า');
@@ -3709,6 +3901,267 @@ export function giftHeirloomToNpc(
     `มอบของวิเศษ「${item.name}」ให้แก่${target.name}! อีกฝ่ายซาบซึ้งใจยิ่งนัก (ความสัมพันธ์ +${boost})`,
     'clan',
     'มอบของวิเศษล้ำค่า',
+    'good',
+    rng,
+  );
+}
+
+// ==================== QUEST REWARDS ====================
+
+export function claimQuestReward(
+  state: GameState,
+  questId: string,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const quest = getActiveQuests(state).find((q) => q.id === questId);
+  if (!quest) return fail(state, 'ไม่พบภารกิจนี้ในช่วงวัยปัจจุบัน');
+  if (!quest.completed) return fail(state, `ภารกิจ「${quest.title}」ยังไม่สำเร็จ`);
+  if (quest.claimed) return fail(state, `รับรางวัลภารกิจ「${quest.title}」ไปแล้ว`);
+
+  const reward = quest.reward;
+  const nextStats = { ...state.stats };
+  if (reward.stats) {
+    for (const [k, v] of Object.entries(reward.stats) as Array<[keyof typeof nextStats, number | undefined]>) {
+      if (typeof v === 'number') nextStats[k] += v;
+    }
+  }
+
+  const nextState: GameState = {
+    ...state,
+    silver: state.silver + (reward.silver ?? 0),
+    clanPrestige: clamp(state.clanPrestige + (reward.clanPrestige ?? 0), 0, 100),
+    stats: clampStats(nextStats),
+    court: reward.merit
+      ? { ...state.court, merit: state.court.merit + reward.merit }
+      : state.court,
+    jianghu: reward.jianghuFame
+      ? { ...state.jianghu, jianghuFame: state.jianghu.jianghuFame + reward.jianghuFame }
+      : state.jianghu,
+    claimedQuestIds: Array.from(new Set([...(state.claimedQuestIds ?? []), quest.id])),
+  };
+
+  return okResult(
+    nextState,
+    `รับรางวัลภารกิจ「${quest.title}」สำเร็จ! ได้รับ ${reward.label}`,
+    'milestone',
+    'รางวัลภารกิจชีวิต',
+    'good',
+    rng,
+  );
+}
+
+export function claimAllQuestRewards(
+  state: GameState,
+  rng: RngFn = Math.random,
+): ActionResult {
+  const claimable = getActiveQuests(state).filter((q) => q.completed && !q.claimed);
+  if (claimable.length === 0) return fail(state, 'ยังไม่มีรางวัลภารกิจให้กดรับ');
+  let cur = state;
+  let totalSilver = 0;
+  for (const q of claimable) {
+    const r = claimQuestReward(cur, q.id, rng);
+    if (r.ok) {
+      cur = r.state;
+      totalSilver += q.reward.silver ?? 0;
+    }
+  }
+  return okResult(
+    cur,
+    `รับรางวัลภารกิจทั้งหมด ${claimable.length} รายการ${totalSilver > 0 ? ` (รับเงินรวม ${formatCurrency(totalSilver, { compact: true })})` : ''}`,
+    'milestone',
+    'รับรางวัลภารกิจทั้งหมด',
+    'good',
+    rng,
+  );
+}
+
+// ==================== GRAND PROJECTS (LATE-GAME WEALTH SINKS) ====================
+
+export interface GrandProjectDef {
+  id:
+    | 'relief_granary'
+    | 'frontier_supply'
+    | 'clan_academy'
+    | 'martial_sect_patron'
+    | 'grand_pagoda'
+    | 'ancestral_monument';
+  title: string;
+  subtitle: string;
+  cost: Currency;
+  oncePerLife: boolean;
+  flagKey?: string;
+  minAge: number;
+  effectLabel: string;
+}
+
+export const GRAND_PROJECTS: GrandProjectDef[] = [
+  {
+    id: 'relief_granary',
+    title: 'สร้างยุ้งฉางหลวงช่วยราษฎร',
+    subtitle: 'กักตุนข้าวเปลือกช่วยผู้ประสบภัยแล้งทั่วแคว้น (ทำซ้ำได้)',
+    cost: 150000,
+    oncePerLife: false,
+    minAge: 18,
+    effectLabel: 'แผ่นดินมั่นคง +6 · คุณธรรม +16 · ชื่อเสียง +18 · บารมี +6 · ผลงาน +15',
+  },
+  {
+    id: 'frontier_supply',
+    title: 'ส่งเสบียงหนุนทัพชายแดน',
+    subtitle: 'บริจาคเสบียงและม้าศึกเสริมแนวป้องกันแผ่นดิน (ทำซ้ำได้)',
+    cost: 250000,
+    oncePerLife: false,
+    minAge: 18,
+    effectLabel: 'แผ่นดินมั่นคง +8 · ชื่อเสียง +22 · บารมี +8 · ผลงาน +30 · ความโปรดปราน +10',
+  },
+  {
+    id: 'clan_academy',
+    title: 'ก่อตั้งสำนักศึกษาประจำตระกูล',
+    subtitle: 'เปิดหอตำราอบรมบุตรหลานและบัณฑิตยากไร้ (ครั้งเดียวต่อรุ่น)',
+    cost: 300000,
+    oncePerLife: true,
+    flagKey: 'proj_clan_academy',
+    minAge: 20,
+    effectLabel: 'บารมี +12 · ปัญญา +8 · ความสุข +8 · ลูกหลานสนิท +10 และปัญญา +6',
+  },
+  {
+    id: 'martial_sect_patron',
+    title: 'อุปถัมภ์สำนักยุทธ์สร้างหอฝึก',
+    subtitle: 'บริจาคทรัพย์สร้างลานประลองและซื้อตำราวิชา (ครั้งเดียวต่อรุ่น)',
+    cost: 350000,
+    oncePerLife: true,
+    flagKey: 'proj_martial_sect_patron',
+    minAge: 18,
+    effectLabel: 'ชื่อเสียงยุทธภพ +28 · ปราณ +35 · วรยุทธ์ +8 · บารมี +10',
+  },
+  {
+    id: 'grand_pagoda',
+    title: 'บูรณะมหาเจดีย์และสร้างตำหนักบุญ',
+    subtitle: 'มหากุศลครั้งใหญ่ที่ชาวบ้านกล่าวขานไปทั่วแผ่นดิน (ครั้งเดียวต่อรุ่น)',
+    cost: 500000,
+    oncePerLife: true,
+    flagKey: 'proj_grand_pagoda',
+    minAge: 20,
+    effectLabel: 'คุณธรรม +30 · ความสุข +14 · สุขภาพ +6 · ชื่อเสียง +30 · บารมี +18',
+  },
+  {
+    id: 'ancestral_monument',
+    title: 'สร้างศาลบรรพชนหินอ่อนประจำตระกูล',
+    subtitle: 'สลักชื่อวงศ์ตระกูลไว้กลางนครหลวงให้ลูกหลานสืบไป (ครั้งเดียวต่อรุ่น)',
+    cost: 800000,
+    oncePerLife: true,
+    flagKey: 'proj_ancestral_monument',
+    minAge: 22,
+    effectLabel: 'บารมี +25 · ชื่อเสียง +40 · ความสุข +16 · ความโปรดปราน +12 · กตัญญู +15',
+  },
+];
+
+export function fundGrandProject(
+  state: GameState,
+  projectId: GrandProjectDef['id'],
+  rng: RngFn = Math.random,
+): ActionResult {
+  const def = GRAND_PROJECTS.find((p) => p.id === projectId);
+  if (!def) return fail(state, 'ไม่พบโครงการนี้');
+  if (state.character.age < def.minAge) {
+    return fail(state, `ต้องมีอายุ ${def.minAge} ปีขึ้นไปจึงจะลงทุนโครงการใหญ่ได้`);
+  }
+  if (def.oncePerLife && def.flagKey && state.storyFlags[def.flagKey]) {
+    return fail(state, `เจ้าได้สร้าง「${def.title}」สำเร็จแล้วในชาตินี้`);
+  }
+  if (getActivityRemaining(state, 'grand_project') < 1) {
+    return fail(state, 'ปีนี้เจ้าลงทุนโครงการใหญ่ครบโควตาแล้ว ลองปีหน้า');
+  }
+  if (state.silver < def.cost) {
+    return fail(state, `เงินสดติดตัวไม่พอ (ต้องการ ${formatCurrency(def.cost, { compact: true })})`);
+  }
+
+  let silver = state.silver - def.cost;
+  let clanPrestige = state.clanPrestige;
+  let stats = { ...state.stats };
+  let dynasty = { ...state.dynasty };
+  let court = { ...state.court };
+  let jianghu = { ...state.jianghu };
+  let npcs = state.npcs;
+  const storyFlags = { ...state.storyFlags };
+  let totalCharityGiven = state.character.totalCharityGiven;
+
+  if (def.id === 'relief_granary') {
+    dynasty.stability = clamp(dynasty.stability + 6, 5, 100);
+    dynasty.grainPriceMod = Number(clamp(dynasty.grainPriceMod - 0.18, 0.65, 2.35).toFixed(2));
+    stats = clampStats({ ...stats, karma: stats.karma + 16, reputation: stats.reputation + 18, mind: stats.mind + 5 });
+    clanPrestige = clamp(clanPrestige + 6, 0, 100);
+    court.merit += 15;
+    totalCharityGiven += def.cost;
+  } else if (def.id === 'frontier_supply') {
+    dynasty.stability = clamp(dynasty.stability + 8, 5, 100);
+    stats = clampStats({ ...stats, reputation: stats.reputation + 22, karma: stats.karma + 8 });
+    clanPrestige = clamp(clanPrestige + 8, 0, 100);
+    court.merit += 30;
+    court.emperorFavor = clamp(court.emperorFavor + 10, 0, 100);
+    court.investigationRisk = clamp(court.investigationRisk - 10, 0, 100);
+    totalCharityGiven += def.cost;
+  } else if (def.id === 'clan_academy') {
+    clanPrestige = clamp(clanPrestige + 12, 0, 100);
+    stats = clampStats({ ...stats, intellect: stats.intellect + 8, mind: stats.mind + 8, reputation: stats.reputation + 14 });
+    npcs = npcs.map((n) =>
+      n.alive && n.relation === 'child'
+        ? {
+            ...n,
+            affinity: clamp(n.affinity + 10, -100, 100),
+            stats: { ...n.stats, intellect: clamp(n.stats.intellect + 6, 0, 100) },
+          }
+        : n,
+    );
+  } else if (def.id === 'martial_sect_patron') {
+    jianghu = {
+      ...jianghu,
+      jianghuFame: jianghu.jianghuFame + 28,
+      qiProgress: jianghu.qiProgress + 35,
+    };
+    stats = clampStats({ ...stats, martial: stats.martial + 8, reputation: stats.reputation + 10 });
+    clanPrestige = clamp(clanPrestige + 10, 0, 100);
+  } else if (def.id === 'grand_pagoda') {
+    stats = clampStats({
+      ...stats,
+      karma: stats.karma + 30,
+      mind: stats.mind + 14,
+      health: stats.health + 6,
+      reputation: stats.reputation + 30,
+    });
+    clanPrestige = clamp(clanPrestige + 18, 0, 100);
+    totalCharityGiven += def.cost;
+  } else if (def.id === 'ancestral_monument') {
+    clanPrestige = clamp(clanPrestige + 25, 0, 100);
+    stats = clampStats({
+      ...stats,
+      reputation: stats.reputation + 40,
+      mind: stats.mind + 16,
+      filial: stats.filial + 15,
+    });
+    court.emperorFavor = clamp(court.emperorFavor + 12, 0, 100);
+  }
+
+  if (def.flagKey) {
+    storyFlags[def.flagKey] = true;
+  }
+
+  return okResult(
+    {
+      ...state,
+      silver,
+      clanPrestige,
+      stats,
+      dynasty,
+      court,
+      jianghu,
+      npcs,
+      storyFlags,
+      character: { ...state.character, totalCharityGiven },
+      yearlyActionCounts: markActivityUsed(state, 'grand_project'),
+    },
+    `สำเร็จโครงการ「${def.title}」 (ใช้ทุน ${formatCurrency(def.cost, { compact: true })})! ${def.effectLabel}`,
+    'milestone',
+    'โครงการใหญ่แห่งแผ่นดิน',
     'good',
     rng,
   );

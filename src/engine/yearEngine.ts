@@ -50,10 +50,16 @@ export function getAnnualLivingCost(
       (n.relation === 'spouse' || n.relation === 'concubine' || n.relation === 'child'),
   ).length;
   const base = 250;
-  const bizUpkeep = state.businesses.length * 350;
-  const propUpkeep = state.properties.length * 400;
-  const familyUpkeep = householdMembers * 220;
-  const luxuryUpkeep = (state.ownedLuxuries?.length ?? 0) * 180;
+  const bizUpkeep = state.businesses.reduce(
+    (sum, b) => sum + 350 + Math.max(0, b.level - 1) * 280,
+    0,
+  );
+  const propUpkeep = state.properties.reduce(
+    (sum, p) => sum + Math.max(400, Math.round(p.value * 0.015)),
+    0,
+  );
+  const familyUpkeep = householdMembers * 260;
+  const luxuryUpkeep = (state.ownedLuxuries?.length ?? 0) * 280;
   return base + bizUpkeep + propUpkeep + familyUpkeep + luxuryUpkeep;
 }
 
@@ -267,7 +273,7 @@ export function advanceYear(
             : 0.65;
 
   for (const biz of businesses) {
-    const base = biz.yearlyProfitBase * (1 + (biz.level - 1) * 0.45);
+    const base = biz.yearlyProfitBase * (1 + (biz.level - 1) * 0.35);
     const apothecaryBonus = biz.type === 'apothecary' && (dynasty.mood === 'famine' || dynasty.mood === 'chaos') ? 1.45 : 1;
     const rawProfit = Math.round(base * moodBizMult * apothecaryBonus * (0.85 + rng() * 0.3));
     if (biz.managerHonesty < 62 && rng() < (70 - biz.managerHonesty) / 90) {
@@ -385,9 +391,13 @@ export function advanceYear(
     if (pDef) yearlyIncome += pDef.yearlyAllowance;
   }
 
-  // Taxes (office rank shields part of merchant taxes)
+  // Taxes (office rank shields base merchant taxes; progressive surtax applies to very high annual income)
   const taxRate = court.officeRank !== 0 ? 0.05 : dynasty.mood === 'chaos' ? 0.16 : 0.1;
-  const taxes = yearlyIncome > 0 ? Math.round(yearlyIncome * taxRate) : 0;
+  const baseTax = yearlyIncome > 0 ? Math.round(yearlyIncome * taxRate) : 0;
+  const midExcess = Math.max(0, yearlyIncome - 50000);
+  const highExcess = Math.max(0, yearlyIncome - 150000);
+  const wealthSurtax = Math.round(midExcess * 0.06 + highExcess * 0.1);
+  const taxes = baseTax + wealthSurtax;
   const netIncome = yearlyIncome - taxes;
   silver = Math.max(0, silver + netIncome);
 
@@ -400,7 +410,11 @@ export function advanceYear(
         kind: 'commerce',
         title: `สรุปบัญชีปีที่ ${nextYear}`,
         text: `รายรับสุทธิ ${formatCurrency(netIncome, { compact: true, signed: true })}${
-          taxes > 0 ? ` (หักภาษีแผ่นดิน ${formatCurrency(taxes, { compact: true })})` : ''
+          taxes > 0
+            ? ` (หักภาษีแผ่นดิน ${formatCurrency(baseTax, { compact: true })}${
+                wealthSurtax > 0 ? ` + ภาษีมั่งคั่ง ${formatCurrency(wealthSurtax, { compact: true })}` : ''
+              })`
+            : ''
         }`,
         tone: 'good',
       },

@@ -29,7 +29,7 @@ import { ChinesePortrait } from '../common/ChinesePortrait';
 export type OutcomeTone = 'good' | 'neutral' | 'bad' | 'danger' | 'gold';
 
 export interface OutcomeStatChange {
-  key: StatKey | 'qiProgress' | 'npcAffinity';
+  key: StatKey | 'qiProgress' | 'npcAffinity' | 'clanPrestige' | 'courtMerit' | 'emperorFavor' | 'jianghuFame';
   label: string;
   before: number;
   after: number;
@@ -39,6 +39,13 @@ export interface OutcomeStatChange {
   unit?: string;
   color: string;
   tierLabel: string;
+}
+
+export interface ParsedInlineDelta {
+  label: string;
+  deltaText: string;
+  isPos: boolean;
+  cappedNote?: string;
 }
 
 export interface ActivityOutcomeData {
@@ -55,6 +62,8 @@ export interface ActivityOutcomeData {
   workLevelTitle?: string;
   workLevelPct?: number;
   statChanges: OutcomeStatChange[];
+  /** Inline +/- tokens stripped out of the narrative that were not already shown as animated bars (e.g. capped at 100). */
+  extraDeltas?: ParsedInlineDelta[];
   qiBreakthroughName?: string;
   newConditions: string[];
   curedConditions: string[];
@@ -131,6 +140,19 @@ function getStatTierLabel(key: OutcomeStatChange['key'], value: number): string 
     if (value >= 30) return 'ก้าวหน้า';
     return 'เพาะบ่ม';
   }
+  if (key === 'clanPrestige') {
+    if (value >= 80) return 'เกรียงไกร';
+    if (value >= 50) return 'มั่นคง';
+    if (value >= 25) return 'กำลังเติบโต';
+    return 'เพิ่งก่อร่าง';
+  }
+  if (key === 'courtMerit') return 'ผลงานราชการ';
+  if (key === 'emperorFavor') {
+    if (value >= 80) return 'โปรดปรานยิ่ง';
+    if (value >= 50) return 'ไว้วางใจ';
+    return 'ทั่วไป';
+  }
+  if (key === 'jianghuFame') return 'ชื่อยุทธภพ';
   if (key === 'health') {
     if (value >= 85) return 'แข็งแกร่งดั่งหิน';
     if (value >= 65) return 'แข็งแรงดี';
@@ -188,6 +210,14 @@ function getStatIcon(key: OutcomeStatChange['key']) {
       return <Wind size={14} />;
     case 'npcAffinity':
       return <Users size={14} />;
+    case 'clanPrestige':
+      return <Crown size={14} />;
+    case 'courtMerit':
+      return <Award size={14} />;
+    case 'emperorFavor':
+      return <Crown size={14} />;
+    case 'jianghuFame':
+      return <Swords size={14} />;
   }
 }
 
@@ -225,13 +255,65 @@ function getKindVisual(kind: LogKind, tone: OutcomeTone): {
   }
 }
 
-/** Remove duplicate trailing stat summary e.g. " (กตัญญู +3, ความสุข +5)" when visual bars already show it. */
-function cleanOutcomeMessage(raw: string, hasStatBars: boolean): string {
-  const trimmed = raw.trim();
-  if (!hasStatBars) return trimmed;
-  return trimmed
-    .replace(/\s*\([^()]*[+-]\d+%?(?:\s*,\s*[^()]*[+-]\d+%?)*\)\s*$/, '')
-    .trim();
+/** Extract trailing +/- stat summaries (parenthesized or bare) so prose and stat deltas stay visually separated. */
+function extractNarrativeAndDeltas(raw: string): {
+  narrative: string;
+  parsed: ParsedInlineDelta[];
+} {
+  let narrative = raw.trim();
+  const parsed: ParsedInlineDelta[] = [];
+  const tokenRe = /([ก-๙a-zA-Z\s/]{2,26}?)\s*([+-]\s*\d+(?:\.\d+)?%?)/g;
+
+  const parseSegment = (segment: string): ParsedInlineDelta[] => {
+    const items: ParsedInlineDelta[] = [];
+    const parts = segment
+      .split(/[,·]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      tokenRe.lastIndex = 0;
+      const m = /^([ก-๙a-zA-Z\s/]{1,26}?)\s*([+-]\s*\d+(?:\.\d+)?%?)$/.exec(part);
+      if (m) {
+        const label = m[1].replace(/\s+/g, ' ').trim();
+        const deltaText = m[2].replace(/\s+/g, '');
+        if (label && !label.includes('จ่าย') && !label.includes('ราคา')) {
+          items.push({ label, deltaText, isPos: deltaText.startsWith('+') });
+        }
+      }
+    }
+    return items;
+  };
+
+  // 1) Strip trailing parenthesized delta list e.g. "(กตัญญู +3, ความสุข +5)"
+  const parenMatch = /\s*\(([^()]*[+-]\d+(?:\.\d+)?%?(?:\s*[,·]\s*[^()]*[+-]\d+(?:\.\d+)?%?)*)\)\s*$/.exec(narrative);
+  if (parenMatch) {
+    const extracted = parseSegment(parenMatch[1]);
+    if (extracted.length > 0) {
+      parsed.push(...extracted);
+      narrative = narrative.slice(0, parenMatch.index).trim();
+    }
+  }
+
+  // 2) Strip trailing bare delta list e.g. "ฝึกหมัดมวยกลางลานดิน วรยุทธ์ +6, ลมปราณคืบหน้า +13%"
+  const bareMatch = /\s+([ก-๙a-zA-Z/]{2,22}\s*[+-]\s*\d+(?:\.\d+)?%?(?:\s*[,·]\s*[ก-๙a-zA-Z\s/]{2,24}\s*[+-]\s*\d+(?:\.\d+)?%?)*)\s*$/.exec(narrative);
+  if (bareMatch) {
+    const extracted = parseSegment(bareMatch[1]);
+    if (extracted.length > 0) {
+      parsed.push(...extracted);
+      narrative = narrative.slice(0, bareMatch.index).replace(/[,·\s—-]+$/, '').trim();
+    }
+  }
+
+  // Deduplicate keeping first occurrence
+  const seen = new Set<string>();
+  const unique = parsed.filter((d) => {
+    const k = `${d.label}:${d.deltaText}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  return { narrative: narrative || raw.trim(), parsed: unique };
 }
 
 export function buildOutcomeData(
@@ -356,6 +438,64 @@ export function buildOutcomeData(
     });
   }
 
+  // Additional progression metrics: clanPrestige, court merit, emperorFavor, jianghuFame
+  const prestigeDelta = Math.round(nextState.clanPrestige) - Math.round(prevState.clanPrestige);
+  if (prestigeDelta !== 0) {
+    statChanges.push({
+      key: 'clanPrestige',
+      label: 'บารมีตระกูล',
+      before: Math.round(prevState.clanPrestige),
+      after: Math.round(nextState.clanPrestige),
+      delta: prestigeDelta,
+      min: 0,
+      max: 100,
+      color: '#b8841f',
+      tierLabel: getStatTierLabel('clanPrestige', nextState.clanPrestige),
+    });
+  }
+  const meritDelta = Math.round(nextState.court.merit) - Math.round(prevState.court.merit);
+  if (meritDelta !== 0) {
+    statChanges.push({
+      key: 'courtMerit',
+      label: 'ผลงานราชการ',
+      before: Math.min(100, Math.round(prevState.court.merit)),
+      after: Math.min(100, Math.round(nextState.court.merit)),
+      delta: meritDelta,
+      min: 0,
+      max: 100,
+      color: '#8c6d3f',
+      tierLabel: `${Math.round(nextState.court.merit)}`,
+    });
+  }
+  const favorDelta = Math.round(nextState.court.emperorFavor) - Math.round(prevState.court.emperorFavor);
+  if (favorDelta !== 0) {
+    statChanges.push({
+      key: 'emperorFavor',
+      label: 'ความโปรดปราน',
+      before: Math.round(prevState.court.emperorFavor),
+      after: Math.round(nextState.court.emperorFavor),
+      delta: favorDelta,
+      min: 0,
+      max: 100,
+      color: '#c99738',
+      tierLabel: getStatTierLabel('emperorFavor', nextState.court.emperorFavor),
+    });
+  }
+  const fameDelta = Math.round(nextState.jianghu.jianghuFame) - Math.round(prevState.jianghu.jianghuFame);
+  if (fameDelta !== 0) {
+    statChanges.push({
+      key: 'jianghuFame',
+      label: 'ชื่อเสียงยุทธภพ',
+      before: Math.min(100, Math.round(prevState.jianghu.jianghuFame)),
+      after: Math.min(100, Math.round(nextState.jianghu.jianghuFame)),
+      delta: fameDelta,
+      min: 0,
+      max: 100,
+      color: '#2d6a64',
+      tierLabel: `${Math.round(nextState.jianghu.jianghuFame)}`,
+    });
+  }
+
   const prevCondIds = new Set(prevState.character.conditions.map((c) => c.id));
   const nextCondIds = new Set(nextState.character.conditions.map((c) => c.id));
   const newConditions = nextState.character.conditions
@@ -365,11 +505,47 @@ export function buildOutcomeData(
     .filter((c) => !nextCondIds.has(c.id))
     .map((c) => c.name);
 
+  const { narrative, parsed: inlineDeltas } = extractNarrativeAndDeltas(options.message);
+  const shownStats = statChanges.slice(0, 6);
+  const shownLabelSet = new Set(shownStats.map((s) => s.label));
+  const extraDeltas: ParsedInlineDelta[] = inlineDeltas
+    .filter((d) => {
+      for (const lbl of shownLabelSet) {
+        if (d.label.includes(lbl) || lbl.includes(d.label)) return false;
+      }
+      return true;
+    })
+    .map((d) => {
+      // Tag clearly if the player's stat is already maxed/minned so they know why the bar didn't move
+      let cappedNote: string | undefined;
+      if (d.label.includes('ลมปราณ') && nextState.jianghu.qiRealm >= 5 && nextState.jianghu.qiProgress >= 100) {
+        cappedNote = 'เต็มขั้น 5';
+      } else if (d.label.includes('วรยุทธ์') && nextState.stats.martial >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if (d.label.includes('ปัญญา') && nextState.stats.intellect >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if ((d.label.includes('สุขภาพ') || d.label.includes('กาย')) && nextState.stats.health >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if ((d.label.includes('ความสุข') || d.label.includes('ขวัญ')) && nextState.stats.mind >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if (d.label.includes('เสน่ห์') && nextState.stats.charisma >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if (d.label.includes('กตัญญู') && nextState.stats.filial >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if (d.label.includes('ชื่อเสียง') && nextState.stats.reputation >= 100) {
+        cappedNote = 'เต็ม 100';
+      } else if ((d.label.includes('ธรรมะ') || d.label.includes('คุณธรรม')) && nextState.stats.karma >= 100) {
+        cappedNote = 'เต็ม 100';
+      }
+      return cappedNote ? { ...d, cappedNote } : d;
+    });
+
   const coreNet = statChanges
     .filter((s) => s.key !== 'qiProgress')
     .reduce((sum, s) => sum + s.delta, 0);
+  const hasInlinePositive = extraDeltas.some((d) => d.isPos);
 
-  let qualityLabel = 'เฉยๆ';
+  let qualityLabel = 'บันทึก';
   let qualityTone: ActivityOutcomeData['qualityTone'] = 'neutral';
 
   if (qiBreakthroughName || rawTone === 'gold' || coreNet >= 14 || silverDelta >= 10000) {
@@ -381,21 +557,21 @@ export function buildOutcomeData(
   } else if (rawTone === 'bad' || (coreNet < 0 && silverDelta <= 0 && newConditions.length === 0)) {
     qualityLabel = 'ไม่ราบรื่น';
     qualityTone = 'bad';
-  } else if (rawTone === 'neutral' || (coreNet === 0 && silverDelta === 0 && statChanges.length === 0)) {
-    qualityLabel = 'เฉยๆ';
-    qualityTone = 'neutral';
-  } else if (rawTone === 'good' || coreNet > 0 || silverDelta > 0 || curedConditions.length > 0) {
+  } else if (
+    rawTone === 'good' ||
+    coreNet > 0 ||
+    silverDelta > 0 ||
+    curedConditions.length > 0 ||
+    hasInlinePositive
+  ) {
     qualityLabel = 'ราบรื่น';
     qualityTone = 'good';
   }
 
-  const shownStats = statChanges.slice(0, 4);
-  const message = cleanOutcomeMessage(options.message, shownStats.length > 0);
-
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title,
-    message,
+    message: narrative,
     kind,
     tone: rawTone,
     qualityLabel,
@@ -406,6 +582,7 @@ export function buildOutcomeData(
     workLevelTitle: workInfo?.title,
     workLevelPct,
     statChanges: shownStats,
+    extraDeltas,
     qiBreakthroughName,
     newConditions,
     curedConditions,
@@ -538,8 +715,23 @@ export const ActivityOutcomeModal: React.FC<ActivityOutcomeModalProps> = ({
           </div>
         )}
 
-        {/* Narrative body */}
-        <p className="tm-outcome-message">{data.message}</p>
+        {/* Narrative body (บทความ) clearly separated from stat deltas */}
+        <div className="tm-outcome-story-box">
+          <div className="tm-outcome-section-label">เรื่องราวที่เกิดขึ้น</div>
+          <p className="tm-outcome-message">{data.message}</p>
+        </div>
+
+        {/* Stat/Money/Condition change summary clearly separated */}
+        {(data.silverDelta !== 0 ||
+          data.statChanges.length > 0 ||
+          (data.extraDeltas && data.extraDeltas.length > 0) ||
+          (data.workXpDelta !== undefined && data.workXpDelta > 0) ||
+          data.newConditions.length > 0 ||
+          data.curedConditions.length > 0) && (
+          <div className="tm-outcome-section-label" style={{ marginTop: '0.1rem' }}>
+            ผลต่อสถานะ (+ / -)
+          </div>
+        )}
 
         {/* Money delta line */}
         {data.silverDelta !== 0 && (
@@ -549,6 +741,22 @@ export const ActivityOutcomeModal: React.FC<ActivityOutcomeModalProps> = ({
             </span>
             <span>เงิน</span>
             <strong>{formatCurrencyDelta(data.silverDelta)}</strong>
+          </div>
+        )}
+
+        {/* Extra inline delta pills (e.g. stat gains already capped at 100) */}
+        {data.extraDeltas && data.extraDeltas.length > 0 && (
+          <div className="tm-outcome-extra-chips">
+            {data.extraDeltas.map((d, idx) => (
+              <span
+                key={`${d.label}-${idx}`}
+                className={`tm-outcome-extra-chip ${d.isPos ? 'is-pos' : 'is-neg'}`}
+              >
+                <span>{d.label}</span>
+                <strong>{d.deltaText}</strong>
+                {d.cappedNote && <small>({d.cappedNote})</small>}
+              </span>
+            ))}
           </div>
         )}
 

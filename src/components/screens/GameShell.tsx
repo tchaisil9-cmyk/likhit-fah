@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Coins,
   Crown,
+  Ghost,
   Heart,
   MapPin,
   Menu,
@@ -47,6 +48,7 @@ import {
   computeDangerWarnings,
   getActivityLimit,
   getActivityRemaining,
+  getClaimableQuestCount,
   getKarmaLabel,
   getLifeStageThaiLabel,
   isImprisoned,
@@ -79,6 +81,8 @@ export interface GameShellProps {
   onOpenDrawer: (section?: 'menu' | 'ancestors' | 'achievements' | 'slots' | 'appearance') => void;
   onToggleRoutine?: (habitId: string) => void;
   navRequest?: { target: 'caravan' | 'exam'; nonce: number } | null;
+  isGhostMode?: boolean;
+  onOpenAccount?: () => void;
 }
 
 const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
@@ -118,6 +122,8 @@ export const GameShell: React.FC<GameShellProps> = ({
   onOpenDrawer,
   onToggleRoutine,
   navRequest,
+  isGhostMode = false,
+  onOpenAccount,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [desktopRightTab, setDesktopRightTab] = useState<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'>('activities');
@@ -158,6 +164,7 @@ export const GameShell: React.FC<GameShellProps> = ({
   }, [travelSheetOpen]);
 
   const warnings = computeDangerWarnings(state);
+  const claimableQuestCount = getClaimableQuestCount(state);
   const region = REGIONS[state.character.regionId];
   const moodMeta = ERA_MOOD_META[state.dynasty.mood];
   const seasonMeta = SEASON_META[state.dynasty.season];
@@ -375,6 +382,21 @@ export const GameShell: React.FC<GameShellProps> = ({
             >
               <Target size={14} color="#b22b22" />
               <span>ภารกิจ</span>
+              {claimableQuestCount > 0 && (
+                <span
+                  style={{
+                    background: '#b22b22',
+                    color: '#fff8e8',
+                    borderRadius: 999,
+                    padding: '0 0.4rem',
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {claimableQuestCount}
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -678,7 +700,7 @@ export const GameShell: React.FC<GameShellProps> = ({
       )}
 
       {/* Quests Modal */}
-      <QuestsModal open={questsOpen} state={state} onClose={() => setQuestsOpen(false)} />
+      <QuestsModal open={questsOpen} state={state} onAction={onAction} onClose={() => setQuestsOpen(false)} />
 
       {/* Character Detail Modal */}
       <CharacterDetailModal
@@ -734,7 +756,34 @@ export const GameShell: React.FC<GameShellProps> = ({
               >
                 <Target size={12} color="#b22b22" />
                 <span>ภารกิจ</span>
+                {claimableQuestCount > 0 && (
+                  <span
+                    style={{
+                      background: '#b22b22',
+                      color: '#fff8e8',
+                      borderRadius: 999,
+                      padding: '0 0.36rem',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    {claimableQuestCount}
+                  </span>
+                )}
               </button>
+              {isGhostMode && (
+                <button
+                  type="button"
+                  className="tm-badge tm-badge-cinnabar"
+                  style={{ cursor: 'pointer', border: '1px solid rgba(178,43,34,0.35)' }}
+                  onClick={onOpenAccount}
+                  title="กดเพื่อเข้าสู่ระบบและบันทึกขึ้นคลาวด์"
+                >
+                  <Ghost size={11} />
+                  <span>โหมดผี · ไม่เซฟคลาวด์</span>
+                </button>
+              )}
             </div>
           </div>
 
