@@ -328,7 +328,7 @@ export async function updateDisplayName(
 ): Promise<{ ok: boolean; profile?: UserProfile; error?: string }> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
-  const cleaned = nextName.trim().slice(0, 60);
+  const cleaned = nextName.trim().slice(0, 40);
   if (cleaned.length < 1) {
     return { ok: false, error: 'กรุณากรอกชื่ออย่างน้อย 1 ตัวอักษร' };
   }
@@ -594,32 +594,29 @@ export async function submitAncestorToLeaderboard(
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
 
-  const safeScore = Math.min(10_000_000, Math.max(0, Math.round(record.score || 0)));
-  const safeWealth = Math.max(0, Math.round(record.finalWealth || 0));
-  const safeAge = Math.min(200, Math.max(0, Math.round(record.ageAtDeath || 0)));
+  const safeScore = Math.min(50_000, Math.max(0, Math.round(record.score || 0)));
+  const safeWealth = Math.min(100_000_000_000, Math.max(0, Math.round(record.finalWealth || 0)));
+  const safeAge = Math.min(180, Math.max(1, Math.round(record.ageAtDeath || 1)));
   const safeGen = Math.min(1000, Math.max(1, Math.round(record.generation || 1)));
   const safeQi = Math.min(5, Math.max(0, Math.round(record.qiRealm || 0)));
 
-  const { error } = await supabase.from('leaderboard_entries').upsert(
-    {
-      user_id: userId,
-      ancestor_id: record.id.slice(0, 120),
-      player_display_name: (playerDisplayName.trim() || 'จอมยุทธ์นิรนาม').slice(0, 60),
-      full_name: (record.fullName || 'นิรนาม').slice(0, 60),
-      family_name: (record.familyName || '').slice(0, 40),
-      epitaph_title: (record.epitaphTitle || '').slice(0, 80),
-      office_title: (record.officeTitle || '').slice(0, 80),
-      generation: safeGen,
-      age_at_death: safeAge,
-      qi_realm: safeQi,
-      final_wealth: safeWealth,
-      score: safeScore,
-      cause_of_death: (record.causeOfDeath || '').slice(0, 120),
-    },
-    { onConflict: 'user_id,ancestor_id' },
-  );
+  const { error } = await supabase.from('leaderboard_entries').insert({
+    user_id: userId,
+    ancestor_id: record.id.slice(0, 120),
+    player_display_name: (playerDisplayName.trim() || 'จอมยุทธ์นิรนาม').slice(0, 40),
+    full_name: (record.fullName || 'นิรนาม').slice(0, 60),
+    family_name: (record.familyName || '').slice(0, 40),
+    epitaph_title: (record.epitaphTitle || '').slice(0, 80),
+    office_title: (record.officeTitle || '').slice(0, 80),
+    generation: safeGen,
+    age_at_death: safeAge,
+    qi_realm: safeQi,
+    final_wealth: safeWealth,
+    score: safeScore,
+    cause_of_death: (record.causeOfDeath || '').slice(0, 120),
+  });
 
-  if (error) return { ok: false, error: error.message };
+  if (error && error.code !== '23505') return { ok: false, error: error.message };
 
   void logGameEvent(userId, 'leaderboard_submit', {
     ancestorId: record.id,

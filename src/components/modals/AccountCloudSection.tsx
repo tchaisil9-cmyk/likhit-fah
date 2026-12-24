@@ -353,113 +353,122 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
         </div>
       )}
 
-      {/* Realtime Online Sync Status (regular players) vs 5-Slot Cloud Manager (Admin only) */}
-      {profile && !profile.is_admin && (
-        <div className="tm-card tm-stack" style={{ gap: '0.35rem', padding: '0.72rem 0.85rem' }}>
-          <div className="tm-row-between" style={{ gap: '0.4rem' }}>
-            <strong style={{ fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Cloud size={15} color="var(--accent-jade)" />
-              <span>บันทึกคลาวด์อัตโนมัติ (เรียลไทม์)</span>
-            </strong>
-            <span
-              className={`tm-badge ${
-                cloudSyncStatus === 'error'
-                  ? 'tm-badge-cinnabar'
-                  : cloudSyncStatus === 'syncing'
-                    ? 'tm-badge-gold'
-                    : 'tm-badge-jade'
-              }`}
-            >
-              {cloudSyncStatus === 'syncing'
-                ? 'กำลังซิงก์...'
-                : cloudSyncStatus === 'error'
-                  ? 'ซิงก์ไม่สำเร็จ'
-                  : 'ซิงก์แล้ว'}
-            </span>
-          </div>
-          <div className="tm-muted" style={{ fontSize: '0.76rem', lineHeight: 1.5 }}>
-            ความคืบหน้าของบัญชีนี้ถูกบันทึกและอัปเดตออนไลน์อัตโนมัติทุกการเปลี่ยนแปลง
-            (ช่องเซฟด้วยตนเองเปิดเฉพาะผู้ดูแลระบบ)
-          </div>
-        </div>
-      )}
-
-      {/* Cloud Saves 5 Slots (Admin only) */}
-      {profile?.is_admin && (
+      {/* Realtime Online Sync Status & Cloud Saves (3 slots for players, 5 slots for Admin) */}
+      {profile && (
         <div className="tm-stack" style={{ gap: '0.45rem' }}>
-          <div className="tm-row-between">
-            <strong style={{ fontSize: '0.84rem' }}>ช่องเซฟบนคลาวด์ (5 ช่อง · Admin)</strong>
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm tm-btn-ghost"
-              onClick={onRefreshCloud}
-            >
-              <RefreshCw size={13} />
-              <span>รีเฟรช</span>
-            </button>
+          <div className="tm-card tm-row-between" style={{ gap: '0.4rem', padding: '0.58rem 0.72rem' }}>
+            <strong style={{ fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Cloud size={15} color="var(--accent-jade)" />
+              <span>
+                {profile.is_admin
+                  ? 'ช่องเซฟบนคลาวด์ (5 ช่อง · Admin)'
+                  : 'ช่องเซฟออนไลน์ (3 ช่อง · ซิงก์เรียลไทม์)'}
+              </span>
+            </strong>
+            <div className="tm-row" style={{ gap: '0.3rem' }}>
+              <span
+                className={`tm-badge ${
+                  cloudSyncStatus === 'error'
+                    ? 'tm-badge-cinnabar'
+                    : cloudSyncStatus === 'syncing'
+                      ? 'tm-badge-gold'
+                      : 'tm-badge-jade'
+                }`}
+              >
+                {cloudSyncStatus === 'syncing'
+                  ? 'กำลังซิงก์...'
+                  : cloudSyncStatus === 'error'
+                    ? 'ซิงก์ไม่สำเร็จ'
+                    : 'ซิงก์แล้ว'}
+              </span>
+              <button
+                type="button"
+                className="tm-btn tm-btn-sm tm-btn-ghost"
+                onClick={onRefreshCloud}
+                aria-label="รีเฟรชช่องเซฟคลาวด์"
+              >
+                <RefreshCw size={13} />
+              </button>
+            </div>
           </div>
 
-          {saveSlots.map((local) => {
-            const slotNum = slotIdToNumber(local.slotId);
-            const cloud = cloudBySlot.get(slotNum);
-            const busy = syncBusySlot === local.slotId;
-            return (
-              <div key={local.slotId} className="tm-card" style={{ padding: '0.6rem 0.7rem' }}>
-                <div className="tm-row-between">
-                  <strong style={{ fontSize: '0.84rem' }}>{local.label}</strong>
-                  <span className={`tm-badge ${cloud ? 'tm-badge-gold' : ''}`}>
-                    {cloud ? `คลาวด์ · รุ่น ${cloud.summary.generation}` : 'คลาวด์ว่าง'}
-                  </span>
-                </div>
-                {cloud ? (
-                  <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.2rem' }}>
-                    {cloud.summary.fullName} · อายุ {cloud.summary.age} ปี ·{' '}
-                    {formatCurrency(cloud.summary.silver, { compact: true })} ·{' '}
-                    {formatThaiTime(cloud.client_updated_at || cloud.updated_at)}
+          {saveSlots
+            .filter((local) => {
+              const n = slotIdToNumber(local.slotId);
+              return profile.is_admin ? n >= 1 && n <= 5 : n >= 1 && n <= 3;
+            })
+            .map((local) => {
+              const slotNum = slotIdToNumber(local.slotId);
+              const cloud = cloudBySlot.get(slotNum);
+              const busy = syncBusySlot === local.slotId;
+              const isActiveSlot = gameState?.slotId === local.slotId;
+              return (
+                <div
+                  key={local.slotId}
+                  className="tm-card"
+                  style={{
+                    padding: '0.6rem 0.7rem',
+                    borderColor: isActiveSlot ? 'var(--accent-jade)' : undefined,
+                  }}
+                >
+                  <div className="tm-row-between">
+                    <strong style={{ fontSize: '0.84rem' }}>{local.label}</strong>
+                    <div className="tm-row" style={{ gap: '0.28rem' }}>
+                      {isActiveSlot && <span className="tm-badge tm-badge-jade">กำลังเล่น</span>}
+                      <span className={`tm-badge ${cloud ? 'tm-badge-gold' : ''}`}>
+                        {cloud ? `รุ่น ${cloud.summary.generation}` : 'ว่าง'}
+                      </span>
+                    </div>
                   </div>
-                ) : (
-                  <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.2rem' }}>
-                    ยังไม่ได้สำรองขึ้นคลาวด์
-                  </div>
-                )}
+                  {cloud ? (
+                    <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.2rem' }}>
+                      {cloud.summary.fullName} · อายุ {cloud.summary.age} ปี ·{' '}
+                      {formatCurrency(cloud.summary.silver, { compact: true })} ·{' '}
+                      {formatThaiTime(cloud.client_updated_at || cloud.updated_at)}
+                    </div>
+                  ) : (
+                    <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.2rem' }}>
+                      ช่องเซฟออนไลน์ว่าง — กดบันทึกหรือสลับมาเล่นได้เลย
+                    </div>
+                  )}
 
-                <div className="tm-row" style={{ gap: '0.35rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
-                  {gameState && (
+                  <div className="tm-row" style={{ gap: '0.35rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                    {gameState && (
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-sm tm-btn-primary"
+                        disabled={busy}
+                        onClick={() => requestUpload(local, cloud)}
+                      >
+                        <CloudUpload size={13} />
+                        <span>{busy ? 'กำลังส่ง...' : cloud ? 'บันทึกทับช่องนี้' : 'บันทึกลงช่องนี้'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="tm-btn tm-btn-sm tm-btn-primary"
-                      disabled={busy}
-                      onClick={() => requestUpload(local, cloud)}
+                      className="tm-btn tm-btn-sm"
+                      disabled={!cloud || busy}
+                      onClick={() => cloud && requestDownload(local, cloud)}
                     >
-                      <CloudUpload size={13} />
-                      <span>{busy ? 'กำลังส่ง...' : 'อัปขึ้นคลาวด์'}</span>
+                      <CloudDownload size={13} />
+                      <span>{profile.is_admin ? 'ดึงลงเครื่อง' : 'เล่นช่องนี้'}</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="tm-btn tm-btn-sm"
-                    disabled={!cloud || busy}
-                    onClick={() => cloud && requestDownload(local, cloud)}
-                  >
-                    <CloudDownload size={13} />
-                    <span>ดึงลงเครื่อง</span>
-                  </button>
-                  {cloud && (
-                    <button
-                      type="button"
-                      className="tm-btn tm-btn-sm tm-btn-danger"
-                      disabled={busy}
-                      onClick={() => requestDelete(local, cloud)}
-                      aria-label={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
-                      title={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  )}
+                    {cloud && (
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-sm tm-btn-danger"
+                        disabled={busy}
+                        onClick={() => requestDelete(local, cloud)}
+                        aria-label={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
+                        title={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
       )}
 

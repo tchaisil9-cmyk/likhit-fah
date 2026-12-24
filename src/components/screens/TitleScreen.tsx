@@ -50,6 +50,7 @@ export interface TitleScreenProps {
   authLoading?: boolean;
   supabaseConfigured?: boolean;
   cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
+  cloudSlotsUsed?: number;
   isGhostMode?: boolean;
   onSignInGoogle?: () => void;
   onEnterGhostMode?: () => void;
@@ -86,6 +87,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   authLoading = false,
   supabaseConfigured = true,
   cloudSyncStatus = 'idle',
+  cloudSlotsUsed = 0,
   isGhostMode = false,
   onSignInGoogle,
   onEnterGhostMode,
@@ -159,6 +161,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               >
                 {APP_VERSION}
               </button>
+              <span
+                className="tm-badge tm-badge-cinnabar"
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.03em',
+                  alignSelf: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                เบต้าเทส
+              </span>
             </h1>
             <p className="tm-hero-tagline">ชะตาเหนือแผ่นดิน</p>
             <p className="tm-hero-desc">
@@ -303,7 +317,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </button>
             </div>
 
-            {isAdmin && (
+            {isAdmin ? (
               <button
                 type="button"
                 className="tm-btn tm-btn-sm tm-btn-block tm-hero-tile-btn"
@@ -312,6 +326,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <FolderOpen size={15} />
                 <span>โหลดช่องเซฟ (Admin) {filledSlots > 0 ? `(${filledSlots}/5 ช่องที่มีบันทึก)` : '(ยังว่าง)'}</span>
               </button>
+            ) : (
+              isSignedIn &&
+              onOpenAccount && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-sm tm-btn-block tm-hero-tile-btn"
+                  onClick={onOpenAccount}
+                >
+                  <FolderOpen size={15} />
+                  <span>ช่องเซฟออนไลน์ ({cloudSlotsUsed}/3 ช่อง)</span>
+                </button>
+              )
             )}
 
             {(onOpenAccount || onOpenLeaderboard) && (
@@ -344,11 +370,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div className="tm-hero-callout">
               <div className="tm-hero-callout-title">
                 <AlertTriangle size={15} color="#b8841f" />
-                <span>คำเตือนจากหอลิขิตฟ้า</span>
+                <span>เกมยังอยู่ในช่วงเบต้าเทส (Beta)</span>
               </div>
               <div>
-                เกมนี้จำลองชะตาชีวิตตั้งแต่แรกเกิดวัยทารก 0 ปีจนถึงแก่เฒ่า
-                ทุกบุญคุณความแค้นอาจสืบทอดต่อไปยังรุ่นลูกรุ่นหลาน
+                ระบบ ความสมดุล และข้อมูลเกมอาจมีการปรับปรุงระหว่างช่วงทดสอบ
+                หากพบบั๊กหรือข้อเสนอแนะโปรดแจ้งผู้ดูแลระบบ — เกมจำลองชะตาตั้งแต่ 0 ปีจนแก่เฒ่า
+                ทุกบุญคุณความแค้นอาจสืบทอดถึงรุ่นลูกหลาน
               </div>
             </div>
 

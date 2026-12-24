@@ -12,13 +12,24 @@ export interface ChangelogRelease {
   highlights: ChangelogItem[];
 }
 
-export const APP_VERSION = 'v1.4';
+export const APP_VERSION = 'v1.5';
 
 /**
  * Release notes shown in-game to players (newest first).
  * Pure Thai only, Western/Arabic digits (0-9) only.
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: 'v1.5',
+    date: '25 ธ.ค. 2026',
+    title: 'เปิดช่องเซฟออนไลน์ 3 ช่อง ป้ายแจ้งเบต้าเทส และเสริมความปลอดภัยฐานข้อมูล',
+    highlights: [
+      { kind: 'new', text: 'ขยายช่องเซฟออนไลน์เรียลไทม์สำหรับผู้เล่นปกติเป็น 3 ช่อง (สลับเล่น/บันทึกทับ/ลบได้พร้อมยืนยันกันกดผิด)' },
+      { kind: 'new', text: 'เพิ่มป้ายและข้อความแจ้งสถานะเบต้าเทส (Beta) บนหน้าปกเกมอย่างชัดเจน' },
+      { kind: 'improve', text: 'เสริมความปลอดภัย Supabase RLS และตรวจสอบข้อมูลฝั่งเซิร์ฟเวอร์: ล็อกช่วงค่าเซฟ, ขนาดไฟล์, เพดานคะแนนกระดานผู้นำ, กันแก้คะแนนเดิม และจำกัดอัตราส่ง log' },
+      { kind: 'fix', text: 'ปรับการส่งคะแนนกระดานผู้นำเป็น insert-only และจำกัดชื่อที่แสดงไม่เกิน 40 ตัวอักษร' },
+    ],
+  },
   {
     version: 'v1.4',
     date: '25 ธ.ค. 2026',
