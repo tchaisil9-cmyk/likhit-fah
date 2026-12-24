@@ -89,11 +89,16 @@ const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
   { id: 'activities', label: 'กิจกรรม', icon: <Target size={19} /> },
 ];
 
-const DESKTOP_RIGHT_TABS: { id: 'court' | 'jianghu' | 'clan' | 'wealth'; label: string; icon: React.ReactNode }[] = [
-  { id: 'court', label: 'ราชสำนัก', icon: <Crown size={16} /> },
-  { id: 'jianghu', label: 'ยุทธภพ', icon: <Swords size={16} /> },
-  { id: 'clan', label: 'ความสัมพันธ์', icon: <Users size={16} /> },
-  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Coins size={16} /> },
+const DESKTOP_RIGHT_TABS: {
+  id: 'activities' | 'court' | 'jianghu' | 'clan' | 'wealth';
+  label: string;
+  icon: React.ReactNode;
+}[] = [
+  { id: 'activities', label: 'กิจกรรม', icon: <Target size={17} /> },
+  { id: 'court', label: 'ราชสำนัก', icon: <Crown size={17} /> },
+  { id: 'jianghu', label: 'ยุทธภพ', icon: <Swords size={17} /> },
+  { id: 'clan', label: 'สัมพันธ์', icon: <Users size={17} /> },
+  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Coins size={17} /> },
 ];
 
 export const GameShell: React.FC<GameShellProps> = ({
@@ -115,7 +120,7 @@ export const GameShell: React.FC<GameShellProps> = ({
   navRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
-  const [desktopRightTab, setDesktopRightTab] = useState<'court' | 'jianghu' | 'clan' | 'wealth'>('court');
+  const [desktopRightTab, setDesktopRightTab] = useState<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'>('activities');
   const [wealthSubView, setWealthSubView] = useState<WealthSubView>('hub');
   const [statsExpanded, setStatsExpanded] = useState(false);
 
@@ -169,8 +174,8 @@ export const GameShell: React.FC<GameShellProps> = ({
     const items: string[] = [
       `📜 ${state.dynasty.name} รัชศก${state.dynasty.emperorTitle} ปีที่ ${state.dynasty.reignYear} · ${moodMeta.label}`,
       `🌾 ราคาข้าวสาร${state.dynasty.grainPriceMod >= 1.35 ? 'พุ่งสูง' : state.dynasty.grainPriceMod <= 0.85 ? 'ถูกลง' : 'ทรงตัว'} (${Math.round(state.dynasty.grainPriceMod * 100)}%)`,
-      `📍 พำนัก ณ ${region.name} · ความมั่นคงราชสำนัก ${state.dynasty.stability}%`,
-      `⭐ เกียรติยศ ${state.stats.reputation} · ${getKarmaLabel(state.stats.karma)}`,
+      `📍 อาศัยอยู่ที่ ${region.name} · ความมั่นคงราชสำนัก ${state.dynasty.stability}%`,
+      `⭐ ชื่อเสียง ${state.stats.reputation} · ${getKarmaLabel(state.stats.karma)}`,
     ];
     for (const r of state.marketRumors.slice(0, 2)) {
       items.push(`🏮 ข่าวลือตลาด: ${r.headline}`);
@@ -197,8 +202,35 @@ export const GameShell: React.FC<GameShellProps> = ({
         : stageLabel;
   const gTravel = checkAgeGate(state.character.age, 'travel_region');
 
-  // Global keyboard shortcuts (Space/Enter advance year, M mute, T theme, Ctrl+Z Undo)
+  // Global keyboard shortcuts using physical e.code so they work on BOTH Thai & English layouts
   useEffect(() => {
+    const TAB_ORDER: Array<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'> = [
+      'activities',
+      'court',
+      'jianghu',
+      'clan',
+      'wealth',
+    ];
+    const DIGIT_TO_TAB: Record<string, 'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'> = {
+      Digit1: 'activities',
+      Numpad1: 'activities',
+      Digit2: 'court',
+      Numpad2: 'court',
+      Digit3: 'jianghu',
+      Numpad3: 'jianghu',
+      Digit4: 'clan',
+      Numpad4: 'clan',
+      Digit5: 'wealth',
+      Numpad5: 'wealth',
+    };
+    const DESK_TO_MOBILE_TAB: Record<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth', GameTab> = {
+      activities: 'activities',
+      court: 'work',
+      jianghu: 'work',
+      clan: 'relations',
+      wealth: 'wealth',
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isInput =
@@ -207,7 +239,8 @@ export const GameShell: React.FC<GameShellProps> = ({
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isInput) {
+      // Ctrl/Cmd+Z undo (physical KeyZ works on Thai layout too)
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !isInput) {
         if (canUndo && !imprisoned && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen) {
           e.preventDefault();
           onUndoYear();
@@ -215,16 +248,40 @@ export const GameShell: React.FC<GameShellProps> = ({
         return;
       }
 
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isInput || modalOpen || questsOpen || travelSheetOpen || charDetailOpen) return;
 
-      const lower = e.key.toLowerCase();
-      if (lower === 'm') {
+      // 1-5 jump directly to desktop tabs (works on Thai & English layouts)
+      const mappedTab = DIGIT_TO_TAB[e.code];
+      if (mappedTab) {
+        if (imprisoned) return;
+        e.preventDefault();
+        setDesktopRightTab(mappedTab);
+        setActiveTab(DESK_TO_MOBILE_TAB[mappedTab]);
+        return;
+      }
+
+      // Tab / Shift+Tab cycles right-side tabs in a loop
+      if (e.code === 'Tab') {
+        if (imprisoned) return;
+        e.preventDefault();
+        setDesktopRightTab((prev) => {
+          const idx = TAB_ORDER.indexOf(prev);
+          const step = e.shiftKey ? -1 : 1;
+          const next = TAB_ORDER[(idx + step + TAB_ORDER.length) % TAB_ORDER.length];
+          setActiveTab(DESK_TO_MOBILE_TAB[next]);
+          return next;
+        });
+        return;
+      }
+
+      if (e.code === 'KeyM') {
         e.preventDefault();
         onToggleSound();
-      } else if (lower === 't') {
+      } else if (e.code === 'KeyT') {
         e.preventDefault();
         onToggleTheme();
-      } else if (e.key === ' ' || e.key === 'Enter') {
+      } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
         if (imprisoned) return;
         e.preventDefault();
         onAdvanceYear();
@@ -237,6 +294,18 @@ export const GameShell: React.FC<GameShellProps> = ({
 
   const renderDesktopRightPanel = () => {
     switch (desktopRightTab) {
+      case 'activities':
+        return (
+          <ActivitiesTab
+            state={state}
+            reducedMotion={reducedMotion}
+            onAction={onAction}
+            onOpenTravel={() => setTravelSheetOpen(true)}
+            onOpenCustomize={() => onOpenDrawer('appearance')}
+            onToggleRoutine={onToggleRoutine}
+            onOpenCaravan={handleOpenCaravan}
+          />
+        );
       case 'court':
         return <CourtTab state={state} onAction={onAction} />;
       case 'jianghu':
@@ -256,10 +325,10 @@ export const GameShell: React.FC<GameShellProps> = ({
   };
 
   const miniStats = [
-    { label: 'ขวัญใจ', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
+    { label: 'ความสุข', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
     { label: 'กาย', val: state.stats.health, color: 'var(--stat-health)', icon: <BicepsFlexed size={14} color="var(--stat-health)" /> },
     { label: 'ปัญญา', val: state.stats.intellect, color: 'var(--stat-intellect)', icon: <Brain size={14} color="var(--stat-intellect)" /> },
-    { label: 'รูปโฉม', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
+    { label: 'เสน่ห์', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
     { label: 'วรยุทธ์', val: state.stats.martial, color: 'var(--stat-martial)', icon: <Swords size={14} color="var(--stat-martial)" /> },
   ];
 
@@ -274,7 +343,7 @@ export const GameShell: React.FC<GameShellProps> = ({
               type="button"
               className="tm-jade-icon-btn menu-plain"
               onClick={() => onOpenDrawer('menu')}
-              aria-label="เปิดสารบบเมนู"
+              aria-label="เปิดเมนูหลัก"
             >
               <Menu size={21} />
             </button>
@@ -469,13 +538,13 @@ export const GameShell: React.FC<GameShellProps> = ({
           {statsExpanded ? (
             <div className="tm-mini-stats-expanded">
               {[
-                { label: 'ขวัญใจ', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
-                { label: 'พลานามัย', val: state.stats.health, color: 'var(--stat-health)', icon: <BicepsFlexed size={14} color="var(--stat-health)" /> },
+                { label: 'ความสุข', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
+                { label: 'สุขภาพ', val: state.stats.health, color: 'var(--stat-health)', icon: <BicepsFlexed size={14} color="var(--stat-health)" /> },
                 { label: 'ปัญญา', val: state.stats.intellect, color: 'var(--stat-intellect)', icon: <Brain size={14} color="var(--stat-intellect)" /> },
-                { label: 'รูปโฉม', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
+                { label: 'เสน่ห์', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
                 { label: 'วรยุทธ์', val: state.stats.martial, color: 'var(--stat-martial)', icon: <Swords size={14} color="var(--stat-martial)" /> },
                 {
-                  label: 'เกียรติยศ',
+                  label: 'ชื่อเสียง',
                   val: Math.max(0, Math.min(100, Math.round((state.stats.reputation + 100) / 2))),
                   displayVal: String(state.stats.reputation),
                   color: 'var(--stat-reputation)',
@@ -684,13 +753,7 @@ export const GameShell: React.FC<GameShellProps> = ({
                 } else if (w.id.includes('debt') || w.id.includes('pawn') || w.id.includes('wealth')) {
                   setDesktopRightTab('wealth');
                 } else {
-                  // Health / illness / mind / general warnings: scroll center activities into view
-                  const centerCol = document.querySelector('.tm-desk-col .tm-oml-list');
-                  if (centerCol) {
-                    centerCol.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-                  } else {
-                    setDesktopRightTab('court');
-                  }
+                  setDesktopRightTab('activities');
                 }
               }}
             />
@@ -698,16 +761,16 @@ export const GameShell: React.FC<GameShellProps> = ({
 
           <div className="tm-card tm-stack" style={{ gap: '0.45rem' }}>
             <div className="tm-stat-grid">
-              <StatBar label="พลานามัย" value={state.stats.health} color="var(--stat-health)" dangerBelow={30} compact reducedMotion={reducedMotion} />
-              <StatBar label="ขวัญใจ" value={state.stats.mind} color="var(--stat-mind)" dangerBelow={20} compact reducedMotion={reducedMotion} />
+              <StatBar label="สุขภาพ" value={state.stats.health} color="var(--stat-health)" dangerBelow={30} compact reducedMotion={reducedMotion} />
+              <StatBar label="ความสุข" value={state.stats.mind} color="var(--stat-mind)" dangerBelow={20} compact reducedMotion={reducedMotion} />
               <StatBar label="ปัญญา" value={state.stats.intellect} color="var(--stat-intellect)" compact reducedMotion={reducedMotion} />
-              <StatBar label="รูปโฉม" value={state.stats.charisma} color="var(--stat-charisma)" compact reducedMotion={reducedMotion} />
+              <StatBar label="เสน่ห์" value={state.stats.charisma} color="var(--stat-charisma)" compact reducedMotion={reducedMotion} />
               <StatBar label="วรยุทธ์" value={state.stats.martial} color="var(--stat-martial)" compact reducedMotion={reducedMotion} />
               <StatBar label="กตัญญู" value={state.stats.filial} color="var(--stat-filial)" compact reducedMotion={reducedMotion} />
             </div>
-            <StatBar label="เกียรติยศ" value={state.stats.reputation} signed color="var(--stat-reputation)" compact reducedMotion={reducedMotion} />
+            <StatBar label="ชื่อเสียง" value={state.stats.reputation} signed color="var(--stat-reputation)" compact reducedMotion={reducedMotion} />
             <StatBar
-              label={`ธรรมะ/อธรรม (${getKarmaLabel(state.stats.karma)})`}
+              label={`คุณธรรม (${getKarmaLabel(state.stats.karma)})`}
               value={state.stats.karma}
               signed
               color="var(--accent-gold-bright)"
@@ -752,7 +815,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             </div>
             <button type="button" className="tm-btn tm-btn-sm tm-btn-block" onClick={() => onOpenDrawer('menu')}>
               <Award size={14} />
-              <span>สารบบ · เซฟ · บรรพชน · ตราความสำเร็จ</span>
+              <span>เมนู · เซฟ · บรรพชน · ตราความสำเร็จ</span>
             </button>
           </div>
         </aside>
@@ -828,7 +891,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             </div>
           </div>
 
-          {imprisoned && state.phase === 'playing' ? (
+          {imprisoned && state.phase === 'playing' && (
             state.prison && state.prison.yearsRemaining > 0 ? (
               <PrisonPanel
                 gameState={state}
@@ -842,27 +905,19 @@ export const GameShell: React.FC<GameShellProps> = ({
                 <span className="tm-muted">เหลือโทษอีก {state.underworld.inPrisonYears} ปี ไม่อาจดำเนินกิจการภายนอกได้</span>
               </div>
             )
-          ) : (
-            <ActivitiesTab
-              state={state}
-              reducedMotion={reducedMotion}
-              onAction={onAction}
-              onOpenTravel={() => setTravelSheetOpen(true)}
-              onOpenCustomize={() => onOpenDrawer('appearance')}
-              onToggleRoutine={onToggleRoutine}
-              onOpenCaravan={handleOpenCaravan}
-            />
           )}
 
-          <div className="tm-card-elevated">
+          <div className="tm-card-elevated tm-desk-journal-card">
             <div className="tm-section-header">
               <h2 className="tm-section-title">
-                <ScrollText size={16} />
+                <ScrollText size={17} />
                 <span>บันทึกชะตาชีวิต</span>
               </h2>
-              <span className="tm-muted" style={{ fontSize: '0.78rem' }}>{state.logs.length} บันทึก</span>
+              <span className="tm-badge tm-badge-gold">{state.logs.length} บันทึก</span>
             </div>
-            <JournalTimeline logs={state.logs} />
+            <div className="tm-desk-journal-scroll">
+              <JournalTimeline logs={state.logs} />
+            </div>
           </div>
         </section>
 

@@ -315,8 +315,8 @@ export function advanceYear(
           year: nextYear,
           age: nextAge,
           kind: 'court',
-          title: 'ระงับเบี้ยหวัดราชการชั่วคราว',
-          text: 'เบี้ยหวัดประจำปีและคดีความราชสำนักถูกระงับระหว่างต้องโทษในคุกหลวง',
+          title: 'ระงับเงินเดือนราชการชั่วคราว',
+          text: 'เงินเดือนประจำปีและคดีความราชสำนักถูกระงับระหว่างต้องโทษในคุกหลวง',
           tone: 'bad',
         },
         rng,
@@ -586,7 +586,7 @@ export function advanceYear(
       fatalCause =
         character.conditions.length > 0
           ? `ป่วยหนักด้วย${character.conditions[0].name}จนสิ้นอายุขัย`
-          : 'พลานามัยทรุดโทรมเกินเยียวยา สิ้นลมอย่างสงบ';
+          : 'สุขภาพทรุดโทรมเกินเยียวยา สิ้นลมอย่างสงบ';
     } else if (nextAge >= 74 + qiLifespanBonus) {
       const oldDeathChance = clamp((nextAge - (70 + qiLifespanBonus)) * 0.055, 0.04, 0.72);
       if (rng() < oldDeathChance) {
@@ -605,7 +605,7 @@ export function advanceYear(
         year: nextYear,
         age: nextAge,
         kind: 'life',
-        text: `ล่วงเข้าปีที่ ${nextYear} (รัชศก${dynasty.emperorTitle} ปีที่ ${dynasty.reignYear}) — ${headerLog}`,
+        text: `เข้าสู่ปีที่ ${nextYear} (รัชศก${dynasty.emperorTitle} ปีที่ ${dynasty.reignYear}) — ${headerLog}`,
         tone: 'neutral',
       },
       rng,

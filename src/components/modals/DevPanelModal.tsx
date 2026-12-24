@@ -137,7 +137,7 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
         yearlyActionCounts: {},
         court: { ...state.court, lastExamYear: 0 },
       },
-      '[Dev] รีเซ็ตโควตากิจกรรมปีนี้และสิทธิ์สอบเคอจวี่แล้ว',
+      '[Dev] รีเซ็ตโควตากิจกรรมปีนี้และสิทธิ์สอบขุนนางแล้ว',
     );
   };
 
@@ -200,7 +200,7 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
   const applyRankPreset = (rank: ExamRank, officeRank: number, label: string) => {
     const civilTitle =
       officeRank === 0
-        ? 'ราษฎรสามัญ'
+        ? 'ชาวบ้านทั่วไป'
         : CIVIL_RANKS.find((r) => r.rank === officeRank)?.title ?? `ขุนนางขั้น ${officeRank}`;
     onApplyState(
       {
@@ -526,7 +526,7 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
         },
         {
           key: 'health',
-          label: 'พลานามัย',
+          label: 'สุขภาพ',
           before: Math.max(0, state.stats.health - 4),
           after: state.stats.health,
           delta: qualityTone === 'danger' ? -12 : 4,
@@ -651,12 +651,12 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
             <div className="tm-dev-stat-list">
               {(
                 [
-                  ['health', 'พลานามัย'],
-                  ['mind', 'ขวัญใจ'],
+                  ['health', 'สุขภาพ'],
+                  ['mind', 'ความสุข'],
                   ['intellect', 'ปัญญา'],
                   ['martial', 'วรยุทธ์'],
-                  ['charisma', 'รูปโฉม/บารมี'],
-                  ['reputation', 'เกียรติยศ'],
+                  ['charisma', 'เสน่ห์'],
+                  ['reputation', 'ชื่อเสียง'],
                   ['karma', 'ธรรมะ'],
                 ] as Array<[keyof GameState['stats'], string]>
               ).map(([key, label]) => (
@@ -754,7 +754,7 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
                 <Sparkles size={13} /> สุ่มเหตุการณ์จร
               </button>
               <button type="button" className="tm-btn tm-btn-sm" onClick={launchExam}>
-                <ScrollText size={13} /> สอบเคอจวี่
+                <ScrollText size={13} /> สอบขุนนาง
               </button>
               <button type="button" className="tm-btn tm-btn-sm" onClick={launchDuel}>
                 <Swords size={13} /> ประลองยุทธ์

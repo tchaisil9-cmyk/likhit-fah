@@ -468,7 +468,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                     <div style={{ minWidth: 0 }}>
                       <strong style={{ fontSize: '0.86rem' }}>{item.name}</strong>
                       <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
-                        {LUXURY_CAT_LABELS[item.category]} · รูปโฉม +{item.charismaBonus}, เกียรติยศ +{item.reputationBonus}
+                        {LUXURY_CAT_LABELS[item.category]} · เสน่ห์ +{item.charismaBonus}, ชื่อเสียง +{item.reputationBonus}
                       </div>
                     </div>
                     <span className="tm-badge tm-badge-jade" style={{ flexShrink: 0 }}>ครอบครองแล้ว</span>
@@ -676,7 +676,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                       {item.desc}
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--accent-jade)', marginTop: '0.18rem', fontWeight: 600 }}>
-                      รูปโฉม +{item.charismaBonus} · เกียรติยศ +{item.reputationBonus}
+                      เสน่ห์ +{item.charismaBonus} · ชื่อเสียง +{item.reputationBonus}
                     </div>
                   </div>
                   {owned ? (

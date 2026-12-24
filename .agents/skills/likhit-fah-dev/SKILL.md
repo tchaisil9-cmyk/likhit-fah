@@ -12,12 +12,12 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1.1`** (Service Worker `likhit-fah-v9` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.2`** (Service Worker `likhit-fah-v10` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
 - **Title:** `ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)` with golden `v1` pill on `TitleScreen`.
-- **Pure Thai UI (`ไทยล้วน`):** **0** player-facing Chinese characters anywhere in UI, modals, SVG labels, or share cards.
+- **Pure Thai UI (`ไทยล้วน`):** **0** player-facing Chinese characters anywhere in UI, modals, SVG labels, or share cards. **Use Western/Arabic numerals (`0-9`) everywhere — never Thai numerals (`๐-๙`).**
   - `src/components/common/SealBadge.tsx` renders Thai text on one centered auto-sized line (detects `/[\u0e00-\u0e7f]/`) so combining Thai vowels/tone marks never split.
 - **No skip / auto-resolve** in any minigame (exams, duels, Fan-Tan, Sic Bo, Pai Gow, caravan haggle, 4 career minigames).
 - **Per-activity yearly quotas** — never introduce a shared `แรงกาย` / AP / stamina pool.
@@ -35,10 +35,10 @@ Current Version: **`v1.1`** (Service Worker `likhit-fah-v9` in `public/sw.js`, `
   - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
 - **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1` → `v1.1` → `v1.2` → `v1.3` ...) across:
-  1. `src/components/screens/TitleScreen.tsx` (`.tm-hero-version` pill + footer `ลิขิตฟ้า · vX.Y`)
+  1. `src/data/changelog.ts` (`APP_VERSION` + prepend new release entry to `CHANGELOG_RELEASES`)
   2. `package.json` (`"version": "X.Y.0"`)
   3. `src/utils/sentry.ts` (`release: 'likhit-fah@X.Y.0'`)
-  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v8` → `likhit-fah-v9`)
+  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v9` → `likhit-fah-v10`)
   Then run `typecheck`, `test`, `build`, commit & push to `main`, and publish `dist/` to `gh-pages`.
 
 ## 2. Quick Start & Commands (PC — macOS / Windows / Linux)

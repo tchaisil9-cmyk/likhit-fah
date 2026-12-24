@@ -12,6 +12,7 @@ import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
 import { LeaderboardModal } from './components/modals/LeaderboardModal';
 import { AdminDashboardModal } from './components/modals/AdminDashboardModal';
+import { ChangelogModal } from './components/modals/ChangelogModal';
 import {
   ActivityOutcomeModal,
   buildOutcomeData,
@@ -121,6 +122,7 @@ export const App: React.FC = () => {
   const [drawerSection, setDrawerSection] = useState<DrawerSection>('menu');
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [cloudSaves, setCloudSaves] = useState<CloudSaveRow[]>([]);
@@ -433,10 +435,10 @@ export const App: React.FC = () => {
     [commitState, pushToast],
   );
 
-  // Hotkey Ctrl+Shift+D or Alt+D toggles Dev Panel quickly
+  // Hotkey Ctrl+Shift+D or Alt+D toggles Dev Panel quickly (physical KeyD works in Thai & English layouts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') || (e.altKey && e.key.toLowerCase() === 'd')) {
+      if ((e.ctrlKey && e.shiftKey && e.code === 'KeyD') || (e.altKey && e.code === 'KeyD')) {
         e.preventDefault();
         if (!devMode) {
           setDevMode(true);
@@ -702,25 +704,6 @@ export const App: React.FC = () => {
     [commitState, gameState],
   );
 
-  // Number hotkeys 1-4 for active EventModal choices
-  useEffect(() => {
-    if (!gameState?.activeEvent || gameState.phase !== 'event') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
-      const num = Number(e.key);
-      if (num >= 1 && num <= 4) {
-        const choice = gameState.activeEvent?.choices[num - 1];
-        if (choice && !choice.disabled) {
-          e.preventDefault();
-          handleEventChoice(choice.id);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState, handleEventChoice]);
-
   const handleUpdateMinigame = useCallback(
     (nextSession: MinigameSession) => {
       if (!gameState) return;
@@ -964,6 +947,7 @@ export const App: React.FC = () => {
     drawerOpen ||
       leaderboardOpen ||
       adminOpen ||
+      changelogOpen ||
       showYearlyModal ||
       outcomePopup ||
       birthModalOpen ||
@@ -1009,6 +993,7 @@ export const App: React.FC = () => {
           accountDisplayName={profile?.display_name ?? null}
           onOpenAccount={() => handleOpenDrawer('cloud')}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
+          onOpenChangelog={() => setChangelogOpen(true)}
         />
       )}
 
@@ -1256,6 +1241,14 @@ export const App: React.FC = () => {
           setDrawerOpen(false);
           setAdminOpen(true);
         }}
+        onOpenChangelog={() => setChangelogOpen(true)}
+      />
+
+      {/* In-Game Changelog / Release Notes Modal */}
+      <ChangelogModal
+        open={changelogOpen}
+        reducedMotion={settings.reducedMotion}
+        onClose={() => setChangelogOpen(false)}
       />
 
       {/* Global Leaderboard Modal */}

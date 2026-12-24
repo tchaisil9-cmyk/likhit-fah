@@ -102,7 +102,6 @@ export const EventModal: React.FC<EventModalProps> = ({
               onClick={() => onChoose(choice.id)}
             >
               <div className="tm-row" style={{ alignItems: 'flex-start', width: '100%' }}>
-                <span className="tm-choice-hotkey">{idx + 1}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{choice.label}</div>
                   {choice.hint && (
@@ -140,10 +139,6 @@ export const EventModal: React.FC<EventModalProps> = ({
               </div>
             </button>
           ))}
-        </div>
-
-        <div className="tm-muted" style={{ marginTop: '0.7rem', fontSize: '0.76rem', textAlign: 'center' }}>
-          กดปุ่มตัวเลข 1–{Math.min(4, event.choices.length)} เพื่อตัดสินใจอย่างรวดเร็ว
         </div>
       </div>
     </div>

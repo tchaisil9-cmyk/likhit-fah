@@ -81,7 +81,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
         ? court.innerPalaceTitle
         : sect
           ? `${sect.rankTitles[jianghu.sectRank]} · ${sect.name}`
-          : 'ราษฎรสามัญ';
+          : 'ชาวบ้านทั่วไป';
 
   return createPortal(
     <div
@@ -200,16 +200,16 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
             <h3 className="tm-section-title">ค่าสถานะทั้ง 8 ประการ</h3>
           </div>
           <div className="tm-stat-grid">
-            <StatBar label="พลานามัย" value={stats.health} color="var(--stat-health)" dangerBelow={30} reducedMotion={reducedMotion} />
-            <StatBar label="ขวัญกำลังใจ" value={stats.mind} color="var(--stat-mind)" dangerBelow={20} reducedMotion={reducedMotion} />
+            <StatBar label="สุขภาพ" value={stats.health} color="var(--stat-health)" dangerBelow={30} reducedMotion={reducedMotion} />
+            <StatBar label="ความสุข" value={stats.mind} color="var(--stat-mind)" dangerBelow={20} reducedMotion={reducedMotion} />
             <StatBar label="ปัญญา" value={stats.intellect} color="var(--stat-intellect)" reducedMotion={reducedMotion} />
-            <StatBar label="รูปโฉม/บารมี" value={stats.charisma} color="var(--stat-charisma)" reducedMotion={reducedMotion} />
+            <StatBar label="เสน่ห์" value={stats.charisma} color="var(--stat-charisma)" reducedMotion={reducedMotion} />
             <StatBar label="วรยุทธ์" value={stats.martial} color="var(--stat-martial)" reducedMotion={reducedMotion} />
             <StatBar label="ความกตัญญู" value={stats.filial} color="var(--stat-filial)" reducedMotion={reducedMotion} />
           </div>
-          <StatBar label="เกียรติยศ" value={stats.reputation} signed color="var(--stat-reputation)" reducedMotion={reducedMotion} />
+          <StatBar label="ชื่อเสียง" value={stats.reputation} signed color="var(--stat-reputation)" reducedMotion={reducedMotion} />
           <StatBar
-            label={`ธรรมะ/อธรรม (${getKarmaLabel(stats.karma)})`}
+            label={`คุณธรรม (${getKarmaLabel(stats.karma)})`}
             value={stats.karma}
             signed
             color="var(--accent-gold-bright)"
@@ -265,7 +265,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
             {character.conditions.map((c) => (
               <div key={c.id} className="tm-row-between" style={{ flexWrap: 'wrap', fontSize: '0.82rem' }}>
                 <strong>{c.name}</strong>
-                <span className="tm-badge tm-badge-cinnabar">-{c.yearlyHealthLoss} พลานามัย/ปี</span>
+                <span className="tm-badge tm-badge-cinnabar">-{c.yearlyHealthLoss} สุขภาพ/ปี</span>
               </div>
             ))}
           </div>

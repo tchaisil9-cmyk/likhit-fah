@@ -13,7 +13,7 @@ export function initSentry(): void {
   Sentry.init({
     dsn,
     environment: import.meta.env.PROD ? 'production' : 'development',
-    release: 'likhit-fah@1.1.0',
+    release: 'likhit-fah@1.2.0',
     integrations: [Sentry.browserTracingIntegration()],
     // Lower sampling in production to preserve free quota while still tracking slow loads
     tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,

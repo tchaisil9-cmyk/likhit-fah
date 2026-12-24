@@ -66,12 +66,12 @@ const STAT_META: Record<
   StatKey,
   { label: string; min: number; max: number; color: string }
 > = {
-  health: { label: 'พลานามัย', min: 0, max: 100, color: '#249464' },
-  mind: { label: 'ขวัญใจ', min: 0, max: 100, color: '#d49a2a' },
+  health: { label: 'สุขภาพ', min: 0, max: 100, color: '#249464' },
+  mind: { label: 'ความสุข', min: 0, max: 100, color: '#d49a2a' },
   intellect: { label: 'ปัญญา', min: 0, max: 100, color: '#3b6ea5' },
-  charisma: { label: 'รูปโฉม/บารมี', min: 0, max: 100, color: '#c85a7d' },
+  charisma: { label: 'เสน่ห์', min: 0, max: 100, color: '#c85a7d' },
   martial: { label: 'วรยุทธ์', min: 0, max: 100, color: '#c0392b' },
-  reputation: { label: 'เกียรติยศ', min: -100, max: 100, color: '#8f6b24' },
+  reputation: { label: 'ชื่อเสียง', min: -100, max: 100, color: '#8f6b24' },
   karma: { label: 'ธรรมะ', min: -100, max: 100, color: '#2b7a78' },
   filial: { label: 'ความกตัญญู', min: 0, max: 100, color: '#b84a39' },
 };
@@ -95,7 +95,7 @@ const DEFAULT_TITLES_BY_KIND: Record<LogKind, string> = {
   commerce: 'การค้าและทรัพย์สิน',
   clan: 'เรือนสกุลและครอบครัว',
   underworld: 'วิถีใต้หล้า',
-  health: 'พลานามัยและโอสถ',
+  health: 'สุขภาพและโอสถ',
   warning: 'เหตุเตือนภัย',
   milestone: 'หมุดหมายชีวิต',
   travel: 'การเดินทางข้ามแคว้น',
@@ -225,7 +225,7 @@ function getKindVisual(kind: LogKind, tone: OutcomeTone): {
   }
 }
 
-/** Remove duplicate trailing stat summary e.g. " (กตัญญู +3, ขวัญใจ +5)" when visual bars already show it. */
+/** Remove duplicate trailing stat summary e.g. " (กตัญญู +3, ความสุข +5)" when visual bars already show it. */
 function cleanOutcomeMessage(raw: string, hasStatBars: boolean): string {
   const trimmed = raw.trim();
   if (!hasStatBars) return trimmed;

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AppearanceEditor, ChinesePortrait, SealBadge } from '../common';
 import { AccountCloudSection } from './AccountCloudSection';
+import { APP_VERSION } from '../../data/changelog';
 import { ACHIEVEMENTS } from '../../data';
 import type {
   AncestorRecord,
@@ -78,6 +79,7 @@ export interface DrawerMenuProps {
   onDeleteCloudSlot?: (slotId: string) => void;
   onOpenLeaderboard?: () => void;
   onOpenAdmin?: () => void;
+  onOpenChangelog?: () => void;
 }
 
 export const DrawerMenu: React.FC<DrawerMenuProps> = ({
@@ -119,6 +121,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onDeleteCloudSlot,
   onOpenLeaderboard,
   onOpenAdmin,
+  onOpenChangelog,
 }) => {
   const [section, setSection] = useState<DrawerSection>(initialSection);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -149,12 +152,12 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
       <aside
         className={`tm-drawer-panel ${reducedMotion ? '' : 'anim-ink-reveal'}`}
         onClick={(e) => e.stopPropagation()}
-        aria-label="สารบบและตั้งค่า"
+        aria-label="เมนูหลักและตั้งค่า"
       >
         <div className="tm-row-between">
           <div className="tm-row">
             <SealBadge text="สมุด" size={30} tone="cinnabar" reducedMotion={reducedMotion} />
-            <strong>สารบบแห่งลิขิตฟ้า</strong>
+            <strong>เมนูหลัก</strong>
           </div>
           <button type="button" className="tm-icon-btn" onClick={onClose} aria-label="ปิดหน้าต่าง">
             <X size={18} />
@@ -188,7 +191,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             className={`tm-pill-btn ${section === 'ancestors' ? 'active' : ''}`}
             onClick={() => setSection('ancestors')}
           >
-            หอจดหมายเหตุ
+            ประวัติตระกูล
           </button>
           <button
             type="button"
@@ -224,6 +227,19 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                 <Sparkles size={16} />
                 <span>ลดแอนิเมชันและอนุภาค: {reducedMotion ? 'เปิดใช้งาน' : 'ปิด'}</span>
               </button>
+              {onOpenChangelog && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-gold tm-btn-block"
+                  onClick={() => {
+                    onClose();
+                    onOpenChangelog();
+                  }}
+                >
+                  <ScrollText size={16} />
+                  <span>บันทึกการอัปเดต ({APP_VERSION})</span>
+                </button>
+              )}
               {onToggleDevMode && (
                 <button
                   type="button"
@@ -256,17 +272,37 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                   <span>คีย์ลัดโต๊ะหนังสือ</span>
                 </h3>
               </div>
-              <div className="tm-stack" style={{ gap: '0.35rem', fontSize: '0.82rem' }}>
+              <div className="tm-stack" style={{ gap: '0.4rem', fontSize: '0.84rem' }}>
                 <div className="tm-row-between">
-                  <span>ล่วงไปอีก 1 ปี</span>
+                  <span>ผ่านไป 1 ปี</span>
                   <span>
                     <kbd className="tm-kbd">Space</kbd> / <kbd className="tm-kbd">Enter</kbd>
                   </span>
                 </div>
                 <div className="tm-row-between">
-                  <span>เลือกคำตอบเหตุการณ์</span>
+                  <span>เปิดหน้ากิจกรรม</span>
+                  <kbd className="tm-kbd">1</kbd>
+                </div>
+                <div className="tm-row-between">
+                  <span>เปิดหน้าราชสำนัก</span>
+                  <kbd className="tm-kbd">2</kbd>
+                </div>
+                <div className="tm-row-between">
+                  <span>เปิดหน้ายุทธภพ</span>
+                  <kbd className="tm-kbd">3</kbd>
+                </div>
+                <div className="tm-row-between">
+                  <span>เปิดหน้าสัมพันธ์</span>
+                  <kbd className="tm-kbd">4</kbd>
+                </div>
+                <div className="tm-row-between">
+                  <span>เปิดหน้าทรัพย์สิน</span>
+                  <kbd className="tm-kbd">5</kbd>
+                </div>
+                <div className="tm-row-between">
+                  <span>วนสลับหน้าถัดไป / ย้อนกลับ</span>
                   <span>
-                    <kbd className="tm-kbd">1</kbd> – <kbd className="tm-kbd">4</kbd>
+                    <kbd className="tm-kbd">Tab</kbd> / <kbd className="tm-kbd">Shift+Tab</kbd>
                   </span>
                 </div>
                 <div className="tm-row-between">
@@ -281,12 +317,15 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                   <span>สลับธีมกระดาษซวน/หมึกยามค่ำ</span>
                   <kbd className="tm-kbd">T</kbd>
                 </div>
+                <div className="tm-muted" style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                  * รองรับทั้งคีย์บอร์ดภาษาไทยและภาษาอังกฤษ
+                </div>
               </div>
             </div>
 
             {onReturnToTitle && (
               <button type="button" className="tm-btn tm-btn-danger tm-btn-block" onClick={onReturnToTitle}>
-                <span>กลับสู่หน้าปกม้วนคัมภีร์</span>
+                <span>กลับหน้าแรก</span>
               </button>
             )}
           </div>
@@ -406,7 +445,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
           <div className="tm-stack" style={{ gap: '0.55rem' }}>
             <div className="tm-row">
               <ScrollText size={16} />
-              <strong>หอจดหมายเหตุบรรพชน ({ancestors.length} นาม)</strong>
+              <strong>ประวัติตระกูล ({ancestors.length} นาม)</strong>
             </div>
             {ancestors.length === 0 ? (
               <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>
@@ -486,7 +525,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
           <div className="tm-stack" style={{ gap: '0.55rem' }}>
             <div className="tm-row">
               <Palette size={16} />
-              <strong>ปรับแต่งทรงผมและอาภรณ์</strong>
+              <strong>ปรับแต่งทรงผมและเสื้อผ้า</strong>
             </div>
             <AppearanceEditor
               value={gameState.appearance}

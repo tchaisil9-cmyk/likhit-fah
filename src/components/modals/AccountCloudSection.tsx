@@ -160,7 +160,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
         ) : !profile ? (
           <>
             <div className="tm-muted" style={{ fontSize: '0.78rem', lineHeight: 1.5 }}>
-              เข้าสู่ระบบด้วย Google เพื่อซิงก์เซฟทั้ง 5 ช่อง, ตราความสำเร็จ, หอจดหมายเหตุ
+              เข้าสู่ระบบด้วย Google เพื่อซิงก์เซฟทั้ง 5 ช่อง, ตราความสำเร็จ, ประวัติตระกูล
               และส่งคะแนนขึ้นกระดานผู้นำ (ยังเล่นแบบผู้เยี่ยมชมออฟไลน์ได้เสมอ)
             </div>
             <button

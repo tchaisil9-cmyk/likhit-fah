@@ -45,10 +45,10 @@ export const BirthSummaryModal: React.FC<BirthSummaryModalProps> = ({
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
   const startStats = [
-    { label: 'พลานามัย', val: state.stats.health, color: '#249464', icon: <Heart size={13} /> },
-    { label: 'ขวัญใจ', val: state.stats.mind, color: '#d49a2a', icon: <Smile size={13} /> },
+    { label: 'สุขภาพ', val: state.stats.health, color: '#249464', icon: <Heart size={13} /> },
+    { label: 'ความสุข', val: state.stats.mind, color: '#d49a2a', icon: <Smile size={13} /> },
     { label: 'ปัญญา', val: state.stats.intellect, color: '#3b6ea5', icon: <Brain size={13} /> },
-    { label: 'รูปโฉม', val: state.stats.charisma, color: '#c85a7d', icon: <Sparkles size={13} /> },
+    { label: 'เสน่ห์', val: state.stats.charisma, color: '#c85a7d', icon: <Sparkles size={13} /> },
   ];
 
   return createPortal(

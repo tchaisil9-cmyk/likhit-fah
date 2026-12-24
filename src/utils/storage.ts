@@ -15,11 +15,11 @@ export const ANCESTORS_KEY = 'tianming_ancestors';
 export const SETTINGS_KEY = 'tianming_settings';
 
 const SLOT_LABELS: Record<string, string> = {
-  slot1: 'ม้วนเซฟที่ ๑',
-  slot2: 'ม้วนเซฟที่ ๒',
-  slot3: 'ม้วนเซฟที่ ๓',
-  slot4: 'ม้วนเซฟที่ ๔',
-  slot5: 'ม้วนเซฟที่ ๕',
+  slot1: 'ช่องเซฟที่ 1',
+  slot2: 'ช่องเซฟที่ 2',
+  slot3: 'ช่องเซฟที่ 3',
+  slot4: 'ช่องเซฟที่ 4',
+  slot5: 'ช่องเซฟที่ 5',
 };
 
 function hasStorage(): boolean {
@@ -174,11 +174,12 @@ export function deleteSlot(slotId: string): void {
 export function listSaveSlots(): SaveSlotMeta[] {
   const allMeta = readJson<Record<string, SaveSlotMeta>>(SLOT_META_KEY) ?? {};
   return SAVE_SLOT_IDS.map((slotId) => {
+    const label = SLOT_LABELS[slotId] ?? slotId;
     const existing = allMeta[slotId];
-    if (existing) return existing;
+    if (existing) return { ...existing, label };
     return {
       slotId,
-      label: SLOT_LABELS[slotId] ?? slotId,
+      label,
       updatedAt: '',
       fullName: '',
       familyName: '',

@@ -90,7 +90,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
             ? 'ทารกในอ้อมกอดบิดามารดา'
             : age <= 11
               ? 'นักเรียนสำนักศึกษาหมู่บ้าน'
-              : 'ราษฎรสามัญ (ยังไม่มีสังกัดอาชีพ)';
+              : 'ชาวบ้านทั่วไป (ยังไม่มีสังกัดอาชีพ)';
 
   const progressLabel =
     hasOffice
@@ -158,7 +158,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
           </div>
           <div className="tm-oml-sub">
             {hasOffice
-              ? `${state.court.officeRank === -1 ? 'ยอดขุนนาง' : `ขั้น ${state.court.officeRank}/9`} · ทำมา ${state.court.yearsInOffice} ปี${rankDef ? ` · เบี้ยหวัด ${formatCurrency(rankDef.yearlySalary, { compact: true })}/ปี` : ''}`
+              ? `${state.court.officeRank === -1 ? 'ยอดขุนนาง' : `ขั้น ${state.court.officeRank}/9`} · ทำมา ${state.court.yearsInOffice} ปี${rankDef ? ` · เงินเดือน ${formatCurrency(rankDef.yearlySalary, { compact: true })}/ปี` : ''}`
               : `${stageLabel} · วุฒิ: ${EXAM_RANK_LABELS[state.court.examRank].title} · ปราณ: ${qiDef.name}`}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
@@ -231,7 +231,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
                   {renderQuotaPill(state, 'work_hard')}
                 </div>
                 <div className="tm-oml-sub">
-                  {hasOffice ? 'เพิ่มผลงาน เกียรติยศ และรางวัลพิเศษ' : 'เพิ่มความคืบหน้าลมปราณและชื่อเสียงยุทธภพ'}
+                  {hasOffice ? 'เพิ่มผลงาน ชื่อเสียง และรางวัลพิเศษ' : 'เพิ่มความคืบหน้าลมปราณและชื่อเสียงยุทธภพ'}
                 </div>
               </div>
               <ChevronRight size={17} className="tm-oml-chevron" />
@@ -268,7 +268,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
                   <span>แอบอู้พักผ่อน</span>
                   {renderQuotaPill(state, 'work_slack')}
                 </div>
-                <div className="tm-oml-sub">ฟื้นขวัญกำลังใจ +8 แต่เสี่ยงถูกจับได้</div>
+                <div className="tm-oml-sub">ฟื้นความสุข +8 แต่เสี่ยงถูกจับได้</div>
               </div>
               <ChevronRight size={17} className="tm-oml-chevron" />
             </button>
@@ -284,7 +284,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
                   <span className="tm-oml-icon tone-gold"><Coins size={19} /></span>
                   <div className="tm-oml-body">
                     <div className="tm-oml-title">
-                      <span>ทูลขอเพิ่มเบี้ยหวัด</span>
+                      <span>ทูลขอเพิ่มเงินเดือน</span>
                       {renderQuotaPill(state, 'work_raise')}
                     </div>
                     <div className="tm-oml-sub">ขึ้นกับความโปรดปรานและผลงานราชการ</div>
@@ -364,7 +364,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
           <div className="tm-muted" style={{ fontSize: '0.84rem', lineHeight: 1.55 }}>
             {age <= 11
               ? 'สามารถฝึกฝนพื้นฐานและอ่านตำราได้ในแท็บกิจกรรม เมื่ออายุถึงเกณฑ์จึงจะเปิดเส้นทางขุนนาง สำนักยุทธ์ และนอกคอก'
-              : 'เลือกเส้นทางชีวิตของคุณได้ ทั้งสอบเคอจวี่ ราชสำนัก วังหลัง สำนักยุทธภพ หรือสายนอกคอกในแท็บกิจกรรม'}
+              : 'เลือกเส้นทางชีวิตของคุณได้ ทั้งสอบขุนนาง ราชสำนัก วังหลัง สำนักยุทธภพ หรือสายนอกคอกในแท็บกิจกรรม'}
           </div>
           {onOpenTab && (
             <button

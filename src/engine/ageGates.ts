@@ -89,11 +89,11 @@ export function checkAgeGate(age: number, key: AgeGateKey): AgeGateStatus {
 
 export function getLifeStageThaiLabel(age: number): string {
   if (age <= 3) return 'วัยทารก';
-  if (age <= 11) return 'วัยเยาว์';
+  if (age <= 11) return 'วัยเด็ก';
   if (age <= 17) return 'วัยรุ่น';
-  if (age <= 39) return 'วัยฉกรรจ์';
+  if (age <= 39) return 'วัยหนุ่มสาว';
   if (age <= 59) return 'วัยกลางคน';
-  return 'วัยชรา';
+  return 'วัยสูงอายุ';
 }
 
 export interface LifeQuest {
@@ -115,7 +115,7 @@ export function getActiveQuests(state: GameState): LifeQuest[] {
       {
         id: 'q_baby_health',
         title: 'เติบโตแข็งแรง',
-        description: 'รักษาพลานามัยให้ถึง 75 ในวัยทารก',
+        description: 'รักษาสุขภาพให้ถึง 75 ในวัยทารก',
         progress: Math.min(75, state.stats.health),
         target: 75,
         completed: state.stats.health >= 75,

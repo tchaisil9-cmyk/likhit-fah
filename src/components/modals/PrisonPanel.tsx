@@ -235,7 +235,7 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
         <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: 2 }} />
         <div>
           <strong>คำเตือนคุกหลวง:</strong> ระหว่างถูกจองจำจะไม่สามารถออกไปใช้ชีวิตหรือค้าขายข้างนอกได้ — หาก
-          <strong>วางแผนแหกคุกล้มเหลว</strong> จะถูกทุบตีบาดเจ็บ (พลานามัย -12) และ
+          <strong>วางแผนแหกคุกล้มเหลว</strong> จะถูกทุบตีบาดเจ็บ (สุขภาพ -12) และ
           <strong>ถูกเพิ่มโทษจำคุกอีก +1 ถึง +2 ปี!</strong>
         </div>
       </div>

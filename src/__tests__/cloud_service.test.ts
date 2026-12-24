@@ -22,7 +22,7 @@ describe('Cloud Service helpers', () => {
   it('detects cloud save conflicts accurately', () => {
     const baseLocal: SaveSlotMeta = {
       slotId: 'slot1',
-      label: 'ม้วนเซฟที่ ๑',
+      label: 'ช่องเซฟที่ 1',
       updatedAt: '2026-12-24T12:00:00.000Z',
       fullName: 'หลี่เทียน',
       familyName: 'หลี่',

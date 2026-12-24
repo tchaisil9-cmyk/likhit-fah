@@ -140,7 +140,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           <div className="tm-section-header">
             <h2 className="tm-section-title">
               <User size={16} />
-              <span>รูปลักษณ์และอาภรณ์</span>
+              <span>รูปลักษณ์และเสื้อผ้า</span>
             </h2>
             <span className="tm-badge tm-badge-gold">สด</span>
           </div>
@@ -239,7 +239,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
             {gender === 'female' && (
               <p className="tm-muted" style={{ margin: '0.55rem 0 0', fontSize: '0.8rem' }}>
                 หมายเหตุ: สตรีสามารถเลือกไต่เต้าในวังหลัง เป็นจอมยุทธ์หญิง/แม่ค้า หรือ
-                <strong> ปลอมตัวเป็นชาย</strong> เพื่อแอบสอบเคอจวี่รับราชการได้
+                <strong> ปลอมตัวเป็นชาย</strong> เพื่อแอบสอบขุนนางรับราชการได้
               </p>
             )}
           </div>

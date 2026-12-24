@@ -96,7 +96,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
         <div className="tm-section-header" style={{ marginBottom: 0 }}>
           <h3 className="tm-section-title">
             <Sparkles size={16} />
-            <span>ขอบเขตลมปราณและธรรมะ/อธรรม</span>
+            <span>ขอบเขตลมปราณและคุณธรรม</span>
           </h3>
           <span className="tm-badge tm-badge-jade">
             {qiDef.name}

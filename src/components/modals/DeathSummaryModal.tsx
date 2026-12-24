@@ -53,7 +53,7 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
   };
 
   return (
-    <div className="tm-modal-backdrop" role="dialog" aria-modal="true" aria-label="ป้ายจารึกสรุปชีวิต">
+    <div className="tm-modal-backdrop" role="dialog" aria-modal="true" aria-label="ใบสรุปชีวิต">
       <div className={`tm-modal-panel tm-modal-panel-wide ${reducedMotion ? '' : 'anim-scroll-unfold'}`}>
         <div className="tm-epitaph-plaque">
           <div className="tm-muted" style={{ fontSize: '0.78rem', marginBottom: '0.35rem' }}>
@@ -77,7 +77,7 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
 
           <h2 style={{ margin: '0.2rem 0 0.15rem', fontSize: '1.35rem' }}>{record.fullName}</h2>
           <div className="tm-muted" style={{ fontSize: '0.84rem' }}>
-            ชาตะปีที่ {record.birthYear} — มรณะปีที่ {record.deathYear} (สิริอายุ {record.ageAtDeath} ปี)
+            เกิดปีที่ {record.birthYear} — เสียชีวิตปีที่ {record.deathYear} (อายุ {record.ageAtDeath} ปี)
           </div>
           <div className="tm-muted" style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
             สาเหตุการสิ้นอายุขัย: {record.causeOfDeath}
@@ -148,7 +148,7 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
                 onClick={handleDownloadPng}
               >
                 <Download size={16} />
-                <span>{downloading ? 'กำลังวาดป้ายจารึก...' : 'บันทึกป้ายจารึก (PNG)'}</span>
+                <span>{downloading ? 'กำลังสร้างใบสรุปชีวิต...' : 'บันทึกใบสรุปชีวิต (PNG)'}</span>
               </button>
 
               {onSubmitLeaderboard && signedIn && (

@@ -186,10 +186,10 @@ export const ERA_MOOD_META: Record<EraMood, { label: string; hanzi: string; desc
 };
 
 export const SEASON_META: Record<Season, { label: string; hanzi: string }> = {
-  spring: { label: 'วสันตฤดู', hanzi: '春' },
-  summer: { label: 'คิมหันตฤดู', hanzi: '夏' },
-  autumn: { label: 'สารทฤดู', hanzi: '秋' },
-  winter: { label: 'เหมันตฤดู', hanzi: '冬' },
+  spring: { label: 'ฤดูใบไม้ผลิ', hanzi: '春' },
+  summer: { label: 'ฤดูร้อน', hanzi: '夏' },
+  autumn: { label: 'ฤดูใบไม้ร่วง', hanzi: '秋' },
+  winter: { label: 'ฤดูหนาว', hanzi: '冬' },
 };
 
 export const DEATH_CAUSES_COMMON: string[] = [

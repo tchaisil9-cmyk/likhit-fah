@@ -19,13 +19,13 @@ import { formatCurrency } from '../utils/currency';
 import { clamp, uid, type RngFn } from '../utils/rng';
 
 export const STAT_LABELS_TH: Record<StatKey, string> = {
-  health: 'พลานามัย',
-  mind: 'ขวัญกำลังใจ',
+  health: 'สุขภาพ',
+  mind: 'ความสุข',
   intellect: 'ปัญญา',
-  charisma: 'รูปโฉม/บารมี',
+  charisma: 'เสน่ห์',
   martial: 'วรยุทธ์',
-  reputation: 'เกียรติยศ',
-  karma: 'ธรรมะ/อธรรม',
+  reputation: 'ชื่อเสียง',
+  karma: 'คุณธรรม',
   filial: 'ความกตัญญู',
 };
 
@@ -47,15 +47,15 @@ export const NPC_MEMORY_LABELS_TH: Record<string, string> = {
 };
 
 export const RELATION_LABELS_TH: Record<NpcPerson['relation'], string> = {
-  father: 'บิดา',
-  mother: 'มารดา',
-  spouse: 'คู่ครอง',
-  concubine: 'อนุภรรยา',
-  child: 'บุตร',
+  father: 'พ่อ',
+  mother: 'แม่',
+  spouse: 'คู่แต่งงาน',
+  concubine: 'ภรรยารอง',
+  child: 'ลูก',
   sibling: 'พี่น้อง',
   mentor: 'อาจารย์',
   rival: 'คู่ปรับ',
-  friend: 'สหาย',
+  friend: 'เพื่อน',
   patron: 'ผู้อุปถัมภ์',
 };
 
@@ -215,11 +215,11 @@ export function getTotalNetWorth(state: Pick<GameState, 'silver' | 'properties' 
 }
 
 export function getKarmaLabel(karma: number): string {
-  if (karma >= 70) return 'มหาปราชญ์ผู้เปี่ยมคุณธรรม';
-  if (karma >= 35) return 'ฝ่ายธรรมะเที่ยงตรง';
-  if (karma > -20) return 'กลางกระแสโลก';
-  if (karma > -60) return 'จอมมารเจ้าเล่ห์';
-  return 'อธรรมสะท้านแผ่นดิน';
+  if (karma >= 70) return 'คนดีมีคุณธรรม';
+  if (karma >= 35) return 'ฝ่ายดี';
+  if (karma > -20) return 'เป็นกลาง';
+  if (karma > -60) return 'เจ้าเล่ห์';
+  return 'ฝ่ายร้าย';
 }
 
 export function hasTraitEffect(
@@ -241,8 +241,8 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_low_health',
       severity: state.stats.health <= 15 ? 'critical' : 'warn',
-      title: 'พลานามัยวิกฤต',
-      description: `ร่างกายทรุดโทรมเหลือเพียง ${state.stats.health}/100 เสี่ยงสิ้นอายุขัยหากไม่เร่งรักษา`,
+      title: 'สุขภาพแย่มาก!',
+      description: `ร่างกายทรุดโทรมเหลือเพียง ${state.stats.health}/100 เสี่ยงเสียชีวิตหากไม่รีบรักษา`,
       remedyHint: 'ไปหอโอสถ เชิญหมอหลวง หรือพักผ่อนฟื้นฟูลมปราณทันที',
     });
   }
@@ -252,7 +252,7 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
       id: `warn_cond_${cond.id}`,
       severity: cond.severity >= 3 || state.stats.health <= 35 ? 'critical' : 'warn',
       title: `อาการ${cond.name}กำเริบ`,
-      description: `กำลังบั่นทอนสุขภาพปีละ ${cond.yearlyHealthLoss} หน่วย (เป็นมา ${cond.yearsActive + 1} ปี)`,
+      description: `กำลังลดสุขภาพปีละ ${cond.yearlyHealthLoss} หน่วย (เป็นมา ${cond.yearsActive + 1} ปี)`,
       remedyHint: cond.cureHint,
     });
   }
@@ -261,15 +261,15 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_execution',
       severity: 'critical',
-      title: 'ราชโองการจับกุมจ่อคอ',
+      title: 'กำลังจะถูกจับกุม!',
       description: 'ราชสำนักเตรียมพิจารณาโทษประหารหรือริบทรัพย์ยกครัว!',
-      remedyHint: 'รีบติดสินบนขุนนางใหญ่ ถวายฎีกาขออภัยโทษ หรือหลบหนีออกจากเมืองหลวง',
+      remedyHint: 'รีบติดสินบนขุนนางใหญ่ ยื่นฎีกาขออภัยโทษ หรือหนีออกจากเมืองหลวง',
     });
   } else if (state.court.underInvestigation || state.court.investigationRisk >= 60) {
     warnings.push({
       id: 'warn_investigation',
       severity: 'warn',
-      title: 'ถูกกรมตรวจราชการจับตามอง',
+      title: 'กำลังถูกสอบสวน',
       description: `ความเสี่ยงถูกสอบสวนเรื่องสินบนสูงถึง ${state.court.investigationRisk}%`,
       remedyHint: 'หยุดรับสินบน จ่ายเงินปิดปาก หรือหาขั้วอำนาจหนุนหลัง',
     });
@@ -279,9 +279,9 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_disguise',
       severity: state.court.disguiseRisk >= 80 ? 'critical' : 'warn',
-      title: 'ความลับปลอมตัวใกล้แตก!',
-      description: `มีคนเริ่มสงสัยฐานะที่แท้จริงของเจ้า (ความเสี่ยง ${state.court.disguiseRisk}%)`,
-      remedyHint: 'ถอนตัวจากตำแหน่ง ติดสินบนปิดปาก หรือย้ายไปภูมิภาคอื่นชั่วคราว',
+      title: 'มีคนสงสัยว่าปลอมตัว!',
+      description: `มีคนเริ่มสงสัยตัวจริงของคุณ (ความเสี่ยง ${state.court.disguiseRisk}%)`,
+      remedyHint: 'ลาออกจากตำแหน่ง ติดสินบนปิดปาก หรือย้ายเมืองชั่วคราว',
     });
   }
 
@@ -299,9 +299,9 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_vendetta',
       severity: 'warn',
-      title: `มีหนี้แค้นค้างคา ${state.jianghu.vendettas.length} ราย`,
-      description: 'ศัตรูอาจส่งมือสังหารมาดักซุ่มหรือสืบความแค้นไปถึงทายาท',
-      remedyHint: 'ฝึกวรยุทธ์เตรียมรับมือ หรือสะสางความแค้นในแท็บยุทธภพ',
+      title: `มีศัตรูตามล้างแค้น ${state.jianghu.vendettas.length} ราย`,
+      description: 'ศัตรูอาจส่งมือสังหารมาดักซุ่มหรือสืบความแค้นไปถึงลูกหลาน',
+      remedyHint: 'ฝึกวรยุทธ์เตรียมรับมือ หรือจัดการในหน้ายุทธภพ',
     });
   }
 
@@ -312,9 +312,9 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_jealousy',
       severity: 'warn',
-      title: 'ไฟหึงหวงลุกไหม้เรือนใน',
-      description: `${jealousSpouse.name} กำลังเคียดแค้นริษยา เสี่ยงเกิดเหตุใส่ร้ายหรือวางยาพิษเย็น!`,
-      remedyHint: 'เข้าแท็บวงศ์ตระกูลเพื่อไกล่เกลี่ยหรือมอบของกำนัลปลอบขวัญ',
+      title: 'คู่ครองกำลังหึงหนัก!',
+      description: `${jealousSpouse.name} กำลังโกรธและหึงหวง เสี่ยงเกิดเรื่องใส่ร้ายหรือวางยาพิษ!`,
+      remedyHint: 'เข้าหน้าสัมพันธ์เพื่อพูดคุยหรือให้ของขวัญปลอบใจ',
     });
   }
 
@@ -325,9 +325,9 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_heir_feud',
       severity: 'warn',
-      title: 'เค้าลางศึกชิงมรดก',
-      description: `${disgruntledChild.name} ไม่พอใจการจัดสรรพินัยกรรม อาจกลายเป็นคู่ปรับของทายาทเอก!`,
-      remedyHint: 'ปรับสัดส่วนมรดกในแท็บวงศ์ตระกูลให้สมดุลขึ้น',
+      title: 'ลูกไม่พอใจเรื่องแบ่งมรดก',
+      description: `${disgruntledChild.name} ไม่พอใจการจัดสรรพินัยกรรม อาจกลายเป็นคู่ปรับของทายาทหลัก!`,
+      remedyHint: 'ปรับสัดส่วนมรดกในหน้าสัมพันธ์ให้สมดุลขึ้น',
     });
   }
 
@@ -335,9 +335,9 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
     warnings.push({
       id: 'warn_mind',
       severity: 'warn',
-      title: 'ขวัญกำลังใจดิ่งเหว',
-      description: 'ความเครียดและทุกข์ตรมอาจชักนำมารในใจหรือเจ็บป่วยเรื้อรัง',
-      remedyHint: 'ท่องเที่ยวพักใจ ไกล่เกลี่ยครอบครัว หรือซื้อจวน/สวนตากอากาศ',
+      title: 'ความสุขต่ำมาก!',
+      description: 'ความเครียดสูงอาจทำให้เสียสุขภาพหรือป่วยเรื้อรัง',
+      remedyHint: 'ท่องเที่ยวพักใจ คุยกับครอบครัว หรือซื้อบ้านพักตากอากาศ',
     });
   }
 
@@ -345,8 +345,8 @@ export function computeDangerWarnings(state: GameState): WarningItem[] {
 }
 
 export function getOfficeRankLabel(officeRank: number): string {
-  if (officeRank === -1) return 'ยอดขุนนางเหนือเก้าขั้น';
-  if (officeRank === 0) return 'ราษฎรสามัญ';
+  if (officeRank === -1) return 'ขุนนางสูงสุด';
+  if (officeRank === 0) return 'ชาวบ้านทั่วไป';
   return `ขั้นที่ ${officeRank}`;
 }
 

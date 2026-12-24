@@ -155,14 +155,14 @@ export const CourtTab: React.FC<CourtTabProps> = ({
           <div className="tm-row-between" style={{ marginBottom: '0.35rem', flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>
-                {court.officeTitle || 'ราษฎรสามัญ'}
+                {court.officeTitle || 'ชาวบ้านทั่วไป'}
               </div>
               <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
-                วุฒิเคอจวี่: {examMeta.title} · ผลงานราชการ: {court.merit} · มลทินสินบน: {court.corruption}%
+                วุฒิสอบขุนนาง: {examMeta.title} · ผลงานราชการ: {court.merit} · มลทินสินบน: {court.corruption}%
               </div>
               {annualStipend > 0 && (
                 <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-jade)', marginTop: 2 }}>
-                  ค่าตำแหน่ง / เบี้ยหวัดประจำปี: {formatCurrency(annualStipend, { compact: true })}/ปี
+                  ค่าตำแหน่ง / เงินเดือนประจำปี: {formatCurrency(annualStipend, { compact: true })}/ปี
                 </div>
               )}
             </div>
@@ -208,10 +208,10 @@ export const CourtTab: React.FC<CourtTabProps> = ({
 
           <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }}>
             {court.disguisedAsMale
-              ? 'บัดนี้เจ้ารวบผมสวมชุดบัณฑิตชาย สามารถเข้าสอบเคอจวี่และขึ้นเป็นขุนนางได้ ทว่าหากความลับแตกอาจต้องโทษทัณฑ์!'
+              ? 'บัดนี้เจ้ารวบผมสวมชุดบัณฑิตชาย สามารถเข้าสอบขุนนางและขึ้นเป็นขุนนางได้ ทว่าหากความลับแตกอาจต้องโทษทัณฑ์!'
               : court.innerPalaceRank >= 1
                 ? `ตำแหน่งปัจจุบัน: ${INNER_PALACE_RANKS[court.innerPalaceRank]?.title ?? court.innerPalaceTitle}`
-                : 'สตรีสามารถเลือกเข้าวังหลังเพื่อไต่เต้าสู่ตำแหน่งฮองเฮา หรือปลอมตัวเป็นชายเข้าสอบเคอจวี่ได้'}
+                : 'สตรีสามารถเลือกเข้าวังหลังเพื่อไต่เต้าสู่ตำแหน่งฮองเฮา หรือปลอมตัวเป็นชายเข้าสอบขุนนางได้'}
           </div>
 
           <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
@@ -259,7 +259,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
             <div className="tm-section-header">
               <h3 className="tm-section-title">
                 <ScrollText size={16} />
-                <span>สนามสอบเคอจวี่ (เรียง 3 ขั้น · ข้อสอบ 5 ข้อ)</span>
+                <span>สนามสอบขุนนาง (เรียง 3 ขั้น · ข้อสอบ 5 ข้อ)</span>
               </h3>
               {court.lastExamYear === dynasty.yearNumber && (
                 <span className="tm-badge">ปีนี้เข้าสอบแล้ว</span>
@@ -267,7 +267,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
             </div>
 
             {/* Exam progression stepper */}
-            <div className="tm-exam-stepper" aria-label="ลำดับขั้นการสอบเคอจวี่">
+            <div className="tm-exam-stepper" aria-label="ลำดับขั้นการสอบขุนนาง">
               {[
                 { lv: 1, num: '1', name: 'ระดับอำเภอ', rank: 'ซิ่วไฉ' },
                 { lv: 2, num: '2', name: 'ระดับมณฑล', rank: 'จวี่เหริน' },
@@ -295,7 +295,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
             {character.gender === 'female' && !court.disguisedAsMale && (
               <div className="tm-warning-banner" style={{ marginBottom: '0.5rem' }}>
                 <div className="tm-warning-remedy">
-                  สตรีไม่สามารถเข้าสอบเคอจวี่ได้โดยตรง — โปรดปลอมตัวเป็นชายก่อนในเมนู「วังหลังและเส้นทางปลอมตัว」
+                  สตรีไม่สามารถเข้าสอบขุนนางได้โดยตรง — โปรดปลอมตัวเป็นชายก่อนในเมนู「วังหลังและเส้นทางปลอมตัว」
                 </div>
               </div>
             )}
@@ -394,7 +394,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
             >
               <span className="tm-row" style={{ gap: '0.45rem' }}>
                 <Crown size={16} />
-                <strong>ทำเนียบตำแหน่ง &amp; เบี้ยหวัดประจำปี</strong>
+                <strong>ทำเนียบตำแหน่ง &amp; เงินเดือนประจำปี</strong>
               </span>
               {showRankTable ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
@@ -428,7 +428,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
                 </div>
 
                 <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
-                  ระบบจ่ายเบี้ยหวัดเข้ากระเป๋าให้อัตโนมัติทุกครั้งที่อายุเพิ่ม 1 ปี (ตามขั้นยศที่ถืออยู่)
+                  ระบบจ่ายเงินเดือนเข้ากระเป๋าให้อัตโนมัติทุกครั้งที่อายุเพิ่ม 1 ปี (ตามขั้นยศที่ถืออยู่)
                 </div>
 
                 <div className="tm-stack" style={{ gap: '0.28rem' }}>
@@ -520,7 +520,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
           </div>
           {court.officeRank === 0 && (
             <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }}>
-              ยังมิได้รับตำแหน่งขุนนาง — เข้าสอบเคอจวี่เพื่อบรรจุรับราชการก่อน จึงจะถวายฎีกา ใส่ร้ายคู่ปรับ และเลือกขั้วอำนาจได้
+              ยังมิได้รับตำแหน่งขุนนาง — เข้าสอบขุนนางเพื่อบรรจุรับราชการก่อน จึงจะถวายฎีกา ใส่ร้ายคู่ปรับ และเลือกขั้วอำนาจได้
             </div>
           )}
           <div className="tm-action-grid" style={{ marginBottom: '0.6rem' }}>
@@ -672,7 +672,7 @@ export const CourtTab: React.FC<CourtTabProps> = ({
                 <div className="tm-stack" style={{ gap: '0.2rem' }}>
                   <strong>รางวัลเมื่อปราบดาภิเษกสำเร็จ:</strong>
                   <span>• สถาปนา「ราชวงศ์ต้า{state.familyName}」 รัชศกเทียนมิ่ง ปีที่ 1</span>
-                  <span>• ขึ้นเป็นปฐมกษัตริย์ / จักรพรรดินี (เบี้ยหวัด <strong>11 ทอง/ปี</strong> + ฉลองพระองค์มังกร)</span>
+                  <span>• ขึ้นเป็นปฐมกษัตริย์ / จักรพรรดินี (เงินเดือน <strong>11 ทอง/ปี</strong> + ฉลองพระองค์มังกร)</span>
                   <span>• ล้างค่าหัวและคดีความทั้งหมด · บารมีตระกูลเต็ม 100</span>
                   <span>• โบนัสคะแนนตำนาน <strong>+3,000</strong> และทายาทรุ่นต่อไปเกิดเป็นองค์ชาย/องค์หญิง</span>
                 </div>

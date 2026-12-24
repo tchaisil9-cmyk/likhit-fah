@@ -80,11 +80,11 @@ const ROUTINE_OPTIONS: Array<{
   minAge: number;
   maxAge?: number;
 }> = [
-  { id: 'baby_comfort', label: 'ยิ้มอ้อนบิดามารดา', desc: 'เพิ่มกตัญญูและขวัญใจ (วัยทารก)', minAge: 0, maxAge: 3 },
-  { id: 'baby_steps', label: 'หัดพูดและหัดเดิน / คัดลายมือ', desc: 'เพิ่มพลานามัยและปัญญา', minAge: 0, maxAge: 11 },
+  { id: 'baby_comfort', label: 'ยิ้มอ้อนบิดามารดา', desc: 'เพิ่มกตัญญูและความสุข (วัยทารก)', minAge: 0, maxAge: 3 },
+  { id: 'baby_steps', label: 'หัดพูดและหัดเดิน / คัดลายมือ', desc: 'เพิ่มสุขภาพและปัญญา', minAge: 0, maxAge: 11 },
   { id: 'child_play', label: 'วิ่งเล่นกับสหาย', desc: 'เสริมกายและพื้นฐานยุทธ์', minAge: 4, maxAge: 11 },
-  { id: 'study_books', label: 'ร่ำเรียนคัมภีร์สำนักศึกษา', desc: 'เพิ่มปัญญาเตรียมสอบเคอจวี่', minAge: 6 },
-  { id: 'practice_martial', label: 'ฝึกเพลงหมัดและกระบี่', desc: 'เพิ่มวรยุทธ์และพลานามัย', minAge: 6 },
+  { id: 'study_books', label: 'ร่ำเรียนคัมภีร์สำนักศึกษา', desc: 'เพิ่มปัญญาเตรียมสอบขุนนาง', minAge: 6 },
+  { id: 'practice_martial', label: 'ฝึกเพลงหมัดและกระบี่', desc: 'เพิ่มวรยุทธ์และสุขภาพ', minAge: 6 },
   { id: 'cultivate_qi', label: 'นั่งฌานเดินลมปราณ', desc: 'สะสมพลังปราณเลื่อนขั้น', minAge: 12 },
   { id: 'family_time', label: 'ใช้เวลากับครอบครัว', desc: 'เพิ่มความสนิทสนมทั้งบ้าน', minAge: 4 },
 ];
@@ -183,7 +183,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
 
   if (pathSubView !== 'hub' && pathSubView !== 'gambling') {
     const subViewTitles: Record<Exclude<typeof pathSubView, 'hub' | 'gambling'>, string> = {
-      exam: 'สอบเคอจวี่และไต่เต้าขุนนาง',
+      exam: 'สอบขุนนางและไต่เต้าขุนนาง',
       politics: 'การเมืองราชสำนัก & ขั้วอำนาจ',
       palace: 'วังหลังและเส้นทางปลอมตัว',
       jianghu: 'สำนักยุทธภพ & เคล็ดวิชา',
@@ -382,7 +382,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
                   <span>หัดพูดและหัดเดิน</span>
                   {renderQuotaBadge(state, 'baby_steps')}
                 </div>
-                <div className="tm-oml-sub">เสริมพลานามัยและปัญญาแรกวัย</div>
+                <div className="tm-oml-sub">เสริมสุขภาพและปัญญาแรกวัย</div>
               </div>
               <ChevronRight size={18} className="tm-oml-chevron" />
             </button>
@@ -403,7 +403,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
                   {gListen.unlocked && renderQuotaBadge(state, 'baby_steps')}
                 </div>
                 <div className="tm-oml-sub">
-                  {!gListen.unlocked ? gListen.reason : 'เพิ่มปัญญาและขวัญใจ'}
+                  {!gListen.unlocked ? gListen.reason : 'เพิ่มปัญญาและความสุข'}
                 </div>
               </div>
               <ChevronRight size={18} className="tm-oml-chevron" />
@@ -447,7 +447,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gStudy.unlocked && renderQuotaBadge(state, 'study_books')}
             </div>
             <div className="tm-oml-sub">
-              {!gStudy.unlocked ? gStudy.reason : 'เพิ่มปัญญาเตรียมสอบเคอจวี่'}
+              {!gStudy.unlocked ? gStudy.reason : 'เพิ่มปัญญาเตรียมสอบขุนนาง'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -469,7 +469,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gBody.unlocked && renderQuotaBadge(state, 'practice_martial')}
             </div>
             <div className="tm-oml-sub">
-              {!gBody.unlocked ? gBody.reason : 'เพิ่มวรยุทธ์และพลานามัย'}
+              {!gBody.unlocked ? gBody.reason : 'เพิ่มวรยุทธ์และสุขภาพ'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -539,7 +539,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
               {gOpera.unlocked && renderQuotaBadge(state, 'opera_visit')}
             </div>
             <div className="tm-oml-sub">
-              {!gOpera.unlocked ? gOpera.reason : '300–600 อีแปะ (สุ่มจ่ายไม่เกิน 600) · เสริมขวัญใจและรูปโฉม'}
+              {!gOpera.unlocked ? gOpera.reason : '300–600 อีแปะ (สุ่มจ่ายไม่เกิน 600) · เสริมความสุขและเสน่ห์'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -741,7 +741,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
                 ? gCharity.reason
                 : remCharity < 1
                   ? 'ปีนี้บริจาคครบโควตาแล้ว'
-                  : 'จ่าย 1 ตำลึงเงิน · เพิ่มธรรมะและเกียรติยศ'}
+                  : 'จ่าย 1 ตำลึงเงิน · เพิ่มธรรมะและชื่อเสียง'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -750,7 +750,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
         <button type="button" className="tm-oml-row" onClick={onOpenCustomize}>
           <span className="tm-oml-icon tone-gold"><Palette size={20} /></span>
           <div className="tm-oml-body">
-            <div className="tm-oml-title">แต่งหน้าตา ทรงผม และอาภรณ์</div>
+            <div className="tm-oml-title">แต่งหน้าตา ทรงผม และเสื้อผ้า</div>
             <div className="tm-oml-sub">ปรับโฉมหรือเลือกให้ชุดเปลี่ยนตามยศอัตโนมัติ</div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -820,7 +820,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           <div className="tm-oml-body">
             <div className="tm-oml-title">
               {!gExam.unlocked && <Lock size={14} />}
-              <span>สอบเคอจวี่และไต่เต้าขุนนาง</span>
+              <span>สอบขุนนางและไต่เต้าขุนนาง</span>
               {canQuickExam && remExam > 0 && (
                 <span className="tm-badge tm-badge-jade" style={{ fontSize: '0.64rem' }}>พร้อมสอบ</span>
               )}
@@ -872,7 +872,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
                 <span>วังหลังและเส้นทางปลอมตัว</span>
               </div>
               <div className="tm-oml-sub">
-                {!gPalace.unlocked ? gPalace.reason : 'คัดเลือกเข้าวังหลัง หรือปลอมตัวเป็นชายสอบเคอจวี่'}
+                {!gPalace.unlocked ? gPalace.reason : 'คัดเลือกเข้าวังหลัง หรือปลอมตัวเป็นชายสอบขุนนาง'}
               </div>
             </div>
             <ChevronRight size={18} className="tm-oml-chevron" />

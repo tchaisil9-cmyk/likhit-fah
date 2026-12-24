@@ -17,6 +17,7 @@ import {
   Dice5,
   AlertTriangle,
 } from 'lucide-react';
+import { APP_VERSION } from '../../data/changelog';
 import type { AncestorRecord, GameState, SaveSlotMeta, ThemeMode } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
 
@@ -45,6 +46,7 @@ export interface TitleScreenProps {
   accountDisplayName?: string | null;
   onOpenAccount?: () => void;
   onOpenLeaderboard?: () => void;
+  onOpenChangelog?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -71,6 +73,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   accountDisplayName = null,
   onOpenAccount,
   onOpenLeaderboard,
+  onOpenChangelog,
 }) => {
   const filledSlots = saveSlots.filter((s) => !s.empty).length;
 
@@ -129,7 +132,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span className="tm-hero-title-main">
                 ลิขิต<em className="tm-hero-title-accent">ฟ้า</em>
               </span>
-              <span className="tm-hero-version">v1.1</span>
+              <button
+                type="button"
+                className="tm-hero-version"
+                onClick={onOpenChangelog}
+                title="ดูบันทึกการอัปเดต"
+              >
+                {APP_VERSION}
+              </button>
             </h1>
             <p className="tm-hero-tagline">ชะตาเหนือแผ่นดิน</p>
             <p className="tm-hero-desc">
@@ -183,7 +193,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div className="tm-title-quick-row">
               <button type="button" className="tm-btn tm-hero-tile-btn" onClick={onOpenAncestors}>
                 <ScrollText size={15} />
-                <span>หอจดหมายเหตุ ({ancestors.length})</span>
+                <span>ประวัติตระกูล ({ancestors.length})</span>
               </button>
               <button type="button" className="tm-btn tm-hero-tile-btn" onClick={onOpenAchievements}>
                 <Award size={15} />
@@ -239,7 +249,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
 
             <div className="tm-hero-footer">
-              <span>ลิขิตฟ้า · v1.1</span>
+              <button
+                type="button"
+                className="tm-hero-version-link"
+                onClick={onOpenChangelog}
+              >
+                ลิขิตฟ้า · {APP_VERSION} · บันทึกอัปเดต
+              </button>
               <button
                 type="button"
                 className="tm-hero-install-btn"
