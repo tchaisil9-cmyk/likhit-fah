@@ -1,4 +1,5 @@
 import type { EraMood } from '../types/game';
+import { getSharedAudioContext, unlockAudio } from './audio';
 
 /**
  * Ambient ancient Chinese pentatonic music synthesizer (Web Audio API).
@@ -23,6 +24,8 @@ let musicEnabled = true;
 let currentMood: EraMood = 'prosperous';
 let stepIndex = 0;
 let isPlaying = false;
+let pausedByVisibility = false;
+let visibilityBound = false;
 let droneOsc: OscillatorNode | null = null;
 let droneGain: GainNode | null = null;
 
@@ -32,23 +35,64 @@ function getScaleKey(mood: EraMood): 'bright' | 'melancholy' | 'tense' {
   return 'tense';
 }
 
+function bindVisibilityHandler(): void {
+  if (visibilityBound || typeof document === 'undefined') return;
+  visibilityBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (isPlaying) {
+        pausedByVisibility = true;
+        if (loopTimer !== null) {
+          window.clearInterval(loopTimer);
+          loopTimer = null;
+        }
+        stopDrone();
+        if (audioCtx && audioCtx.state === 'running') {
+          audioCtx.suspend().catch(() => {});
+        }
+      }
+    } else if (pausedByVisibility) {
+      pausedByVisibility = false;
+      if (musicEnabled) {
+        const ctx = unlockAudio();
+        if (ctx && ctx.state === 'running') {
+          beginLoop();
+        } else if (ctx) {
+          ctx.resume().then(() => {
+            if (musicEnabled && isPlaying && !document.hidden) beginLoop();
+          }).catch(() => {});
+        }
+      }
+    }
+  });
+}
+
 function ensureContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const Ctx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return null;
-  if (!audioCtx) {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  if (audioCtx !== ctx || !masterGain) {
     try {
-      audioCtx = new Ctx();
-      masterGain = audioCtx.createGain();
+      audioCtx = ctx;
+      masterGain = ctx.createGain();
       masterGain.gain.value = 0.22;
-      masterGain.connect(audioCtx.destination);
+      masterGain.connect(ctx.destination);
+      droneOsc = null;
+      droneGain = null;
     } catch {
       return null;
     }
   }
+  bindVisibilityHandler();
   return audioCtx;
+}
+
+function beginLoop(): void {
+  if (typeof window === 'undefined' || !musicEnabled || !isPlaying) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (loopTimer !== null) return;
+  tickMusic();
+  const intervalMs = getScaleKey(currentMood) === 'tense' ? 1350 : 1650;
+  loopTimer = window.setInterval(tickMusic, intervalMs);
 }
 
 function playGuzhengPluck(ctx: AudioContext, dest: AudioNode, freq: number, volume = 0.16, duration = 2.4) {
@@ -203,7 +247,7 @@ function tickMusic() {
 
   // Soft bamboo flute melody every 4 beats
   if (stepIndex % 4 === 0) {
-    const fluteFreq = scale[Math.min(scale.length - 1, (noteIdx + 3) % scale.length)] * (key === 'tense' ? 1 : 1);
+    const fluteFreq = scale[Math.min(scale.length - 1, (noteIdx + 3) % scale.length)];
     playFluteNote(ctx, masterGain, fluteFreq, key === 'bright' ? 0.055 : 0.048, 3.6);
   }
 
@@ -221,19 +265,23 @@ export function startAmbientMusic(mood?: EraMood): void {
   const ctx = ensureContext();
   if (!ctx || !masterGain) return;
 
-  if (ctx.state === 'suspended') {
-    ctx.resume().catch(() => {});
+  isPlaying = true;
+  if (ctx.state === 'running') {
+    beginLoop();
+    return;
   }
 
-  if (isPlaying && loopTimer !== null) return;
-  isPlaying = true;
-  tickMusic();
-  const intervalMs = getScaleKey(currentMood) === 'tense' ? 1350 : 1650;
-  loopTimer = window.setInterval(tickMusic, intervalMs);
+  // Do NOT start an eager setInterval while suspended before first user gesture.
+  ctx.resume().then(() => {
+    if (musicEnabled && isPlaying && ctx.state === 'running') {
+      beginLoop();
+    }
+  }).catch(() => {});
 }
 
 export function stopAmbientMusic(): void {
   isPlaying = false;
+  pausedByVisibility = false;
   if (loopTimer !== null) {
     window.clearInterval(loopTimer);
     loopTimer = null;
@@ -268,11 +316,12 @@ export function unlockMusicOnGesture(): void {
   if (!musicEnabled) return;
   const ctx = ensureContext();
   if (!ctx) return;
+  isPlaying = true;
   if (ctx.state === 'suspended') {
     ctx.resume().then(() => {
-      if (musicEnabled) startAmbientMusic(currentMood);
+      if (musicEnabled && isPlaying && ctx.state === 'running') beginLoop();
     }).catch(() => {});
-  } else if (!isPlaying) {
-    startAmbientMusic(currentMood);
+  } else if (loopTimer === null) {
+    beginLoop();
   }
 }

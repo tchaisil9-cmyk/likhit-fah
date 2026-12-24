@@ -88,7 +88,7 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
             }}
           >
             <SealBadge
-              text={record.epitaphHanzi || '天命'}
+              text="ตำนาน"
               size={58}
               tone="cinnabar"
               animate={!reducedMotion}

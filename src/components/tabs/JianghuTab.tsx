@@ -99,7 +99,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
             <span>ขอบเขตลมปราณและธรรมะ/อธรรม</span>
           </h3>
           <span className="tm-badge tm-badge-jade">
-            {qiDef.name} ({qiDef.hanzi})
+            {qiDef.name}
           </span>
         </div>
 
@@ -166,10 +166,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
           <div className="tm-stack" style={{ gap: '0.5rem' }}>
             <div className="tm-row-between">
               <div>
-                <strong>
-                  {activeSect.name}{' '}
-                  <span className="tm-hanzi tm-muted">({activeSect.hanzi})</span>
-                </strong>
+                <strong>{activeSect.name}</strong>
                 <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
                   ตำแหน่ง: {activeSect.rankTitles[jianghu.sectRank]} · {ALIGNMENT_LABEL[activeSect.alignment]}
                 </div>
@@ -214,9 +211,7 @@ export const JianghuTab: React.FC<JianghuTabProps> = ({
                   style={{ padding: '0.58rem 0.7rem', background: 'var(--bg-surface-muted)' }}
                 >
                   <div className="tm-row-between">
-                    <strong>
-                      {sect.name} <span className="tm-hanzi tm-muted">({sect.hanzi})</span>
-                    </strong>
+                    <strong>{sect.name}</strong>
                     <span
                       className={`tm-badge ${
                         sect.alignment === 'righteous'

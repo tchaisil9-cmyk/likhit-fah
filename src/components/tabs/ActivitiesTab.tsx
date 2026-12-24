@@ -152,6 +152,8 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
   const remMartial = getActivityRemaining(state, 'practice_martial');
   const remQi = getActivityRemaining(state, 'cultivate_qi');
   const remTravel = getActivityRemaining(state, 'travel_region');
+  const remCaravan = getActivityRemaining(state, 'caravan');
+  const remCharity = getActivityRemaining(state, 'charity');
   const remDuel = getActivityRemaining(state, 'duel');
   const remDice = getActivityRemaining(state, 'dice_hall');
   const remExam = getActivityRemaining(state, 'exam');
@@ -323,7 +325,7 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
         <div className="tm-oml-list" style={{ marginBottom: '0.35rem' }}>
           <button
             type="button"
-            className="tm-oml-row"
+            className="tm-oml-row is-featured"
             onClick={() => setRoutineOpen(true)}
           >
             <span className="tm-oml-icon tone-gold"><Repeat size={20} /></span>
@@ -494,32 +496,6 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
         </button>
-
-        <button
-          type="button"
-          className="tm-oml-row"
-          onClick={() => {
-            if (firstCondition && firstDef) {
-              onAction(treatCondition(state, firstCondition.id, 'physician'));
-            } else {
-              onAction(babyComfortParents(state));
-            }
-          }}
-        >
-          <span className="tm-oml-icon tone-jade"><Stethoscope size={20} /></span>
-          <div className="tm-oml-body">
-            <div className="tm-oml-title">
-              <span>{firstCondition ? `ให้หมอหลวงรักษา「${firstCondition.name}」` : 'ตรวจสุขภาพ / พบหมอ'}</span>
-              <span className="tm-quota-pill">ไม่จำกัด</span>
-            </div>
-            <div className="tm-oml-sub">
-              {firstCondition && firstDef
-                ? `ค่าหมอ ${formatCurrency(firstDef.physicianCost, { compact: true })}`
-                : 'ขณะนี้ร่างกายแข็งแรงดี ไม่มีโรคภัยเบียดเบียน'}
-            </div>
-          </div>
-          <ChevronRight size={18} className="tm-oml-chevron" />
-        </button>
       </div>
 
       {/* Going out / Leisure */}
@@ -593,8 +569,8 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
 
         <button
           type="button"
-          className={`tm-oml-row ${!gTravel.unlocked ? 'is-locked' : ''}`}
-          disabled={!gTravel.unlocked}
+          className={`tm-oml-row ${!gTravel.unlocked || remCaravan < 1 ? 'is-locked' : ''}`}
+          disabled={!gTravel.unlocked || remCaravan < 1}
           onClick={() => {
             if (onOpenCaravan) onOpenCaravan();
             else onOpenTravel();
@@ -607,9 +583,14 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
             <div className="tm-oml-title">
               {!gTravel.unlocked && <Lock size={14} />}
               <span>ส่งคาราวานสินค้าข้ามเมือง</span>
+              {gTravel.unlocked && renderQuotaBadge(state, 'caravan')}
             </div>
             <div className="tm-oml-sub">
-              {!gTravel.unlocked ? gTravel.reason : 'เปิดกระดานราคา 6 เมืองและส่งคาราวานค้าขาย'}
+              {!gTravel.unlocked
+                ? gTravel.reason
+                : remCaravan < 1
+                  ? 'ปีนี้ส่งคาราวานครบโควตาแล้ว'
+                  : 'เปิดกระดานราคา 6 เมืองและส่งคาราวานค้าขาย'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />
@@ -621,28 +602,31 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
       <div className="tm-oml-list">
         <button
           type="button"
-          className="tm-oml-row"
+          className={`tm-oml-row ${!firstCondition ? 'is-locked' : ''}`}
+          disabled={!firstCondition || !firstDef}
           onClick={() => {
             if (firstCondition && firstDef) {
               onAction(treatCondition(state, firstCondition.id, 'physician'));
-            } else {
-              onAction(babyComfortParents(state));
             }
           }}
         >
-          <span className="tm-oml-icon tone-jade"><Stethoscope size={20} /></span>
+          <span className={`tm-oml-icon ${firstCondition ? 'tone-cinnabar' : 'tone-jade'}`}>
+            <Stethoscope size={20} />
+          </span>
           <div className="tm-oml-body">
             <div className="tm-oml-title">
               <span>{firstCondition ? `ให้หมอหลวงรักษา「${firstCondition.name}」` : 'โรงหมอ / ตรวจสุขภาพ'}</span>
-              <span className="tm-quota-pill">ไม่จำกัด</span>
+              <span className="tm-quota-pill">
+                {firstCondition ? 'รักษาได้ทันที' : 'แข็งแรงดี'}
+              </span>
             </div>
             <div className="tm-oml-sub">
               {firstCondition && firstDef
-                ? `ค่าหมอ ${formatCurrency(firstDef.physicianCost, { compact: true })}`
-                : 'ขณะนี้ร่างกายแข็งแรงดี'}
+                ? `ค่าหมอ ${formatCurrency(firstDef.physicianCost, { compact: true })} · ${firstCondition.cureHint}`
+                : 'ขณะนี้ร่างกายแข็งแรงดี ไม่มีโรคภัยเบียดเบียน'}
             </div>
           </div>
-          <ChevronRight size={18} className="tm-oml-chevron" />
+          {firstCondition && <ChevronRight size={18} className="tm-oml-chevron" />}
         </button>
 
         <button
@@ -739,8 +723,8 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
 
         <button
           type="button"
-          className={`tm-oml-row ${!gCharity.unlocked ? 'is-locked' : ''}`}
-          disabled={!gCharity.unlocked || state.silver < 1000}
+          className={`tm-oml-row ${!gCharity.unlocked || remCharity < 1 || state.silver < 1000 ? 'is-locked' : ''}`}
+          disabled={!gCharity.unlocked || remCharity < 1 || state.silver < 1000}
           onClick={() => onAction(giveCharity(state, 1000))}
         >
           <span className={`tm-oml-icon ${gCharity.unlocked ? 'tone-jade' : 'tone-muted'}`}>
@@ -750,9 +734,14 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
             <div className="tm-oml-title">
               {!gCharity.unlocked && <Lock size={14} />}
               <span>บริจาคโรงทานช่วยผู้ยากไร้</span>
+              {gCharity.unlocked && renderQuotaBadge(state, 'charity')}
             </div>
             <div className="tm-oml-sub">
-              {!gCharity.unlocked ? gCharity.reason : 'จ่าย 1 ตำลึงเงิน · เพิ่มธรรมะและเกียรติยศ'}
+              {!gCharity.unlocked
+                ? gCharity.reason
+                : remCharity < 1
+                  ? 'ปีนี้บริจาคครบโควตาแล้ว'
+                  : 'จ่าย 1 ตำลึงเงิน · เพิ่มธรรมะและเกียรติยศ'}
             </div>
           </div>
           <ChevronRight size={18} className="tm-oml-chevron" />

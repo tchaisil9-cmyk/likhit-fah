@@ -109,12 +109,12 @@ export const CareerMinigameModal: React.FC<CareerMinigameModalProps> = ({
 
   const sealText =
     session.kind === 'petition'
-      ? '奏摺'
+      ? 'ฎีกา'
       : session.kind === 'meridian'
-        ? '經脈'
+        ? 'ปราณ'
         : session.kind === 'abacus'
-          ? '算盤'
-          : '暗鎖';
+          ? 'คิดเงิน'
+          : 'กลอน';
 
   return (
     <div className="tm-modal-backdrop" role="dialog" aria-modal="true" aria-label={session.title}>

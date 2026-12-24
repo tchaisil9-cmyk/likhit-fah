@@ -228,13 +228,13 @@ export const ClanTab: React.FC<ClanTabProps> = ({
           </div>
           {npc.jealousy !== undefined && npc.jealousy > 15 && (
             <div className="tm-npc-bar-row" style={{ marginTop: 3 }}>
-              <span className="tm-npc-bar-label" style={{ color: '#b83227' }}>ไฟหึงหวง</span>
+              <span className="tm-npc-bar-label" style={{ color: 'var(--danger-text)' }}>ไฟหึงหวง</span>
               <div className="tm-npc-bar-track">
                 <div
                   className="tm-npc-bar-fill"
                   style={{
                     width: `${Math.min(100, npc.jealousy)}%`,
-                    background: npc.jealousy >= 65 ? '#b83227' : '#d49a2a',
+                    background: npc.jealousy >= 65 ? 'var(--accent-cinnabar)' : 'var(--accent-gold-bright)',
                   }}
                 />
               </div>
@@ -513,7 +513,7 @@ export const ClanTab: React.FC<ClanTabProps> = ({
               {selectedNpc.jealousy !== undefined && selectedNpc.jealousy > 0 && (
                 <div style={{ marginTop: 8 }}>
                   <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
-                    <span style={{ fontWeight: 700, color: '#b83227' }}>ไฟหึงหวง</span>
+                    <span style={{ fontWeight: 700, color: 'var(--danger-text)' }}>ไฟหึงหวง</span>
                     <span style={{ fontWeight: 700 }}>{selectedNpc.jealousy}%</span>
                   </div>
                   <div className="tm-npc-bar-track" style={{ height: 6, marginTop: 4 }}>
@@ -521,7 +521,7 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                       className="tm-npc-bar-fill"
                       style={{
                         width: `${Math.min(100, selectedNpc.jealousy)}%`,
-                        background: selectedNpc.jealousy >= 65 ? '#b83227' : '#d49a2a',
+                        background: selectedNpc.jealousy >= 65 ? 'var(--accent-cinnabar)' : 'var(--accent-gold-bright)',
                       }}
                     />
                   </div>
@@ -741,7 +741,7 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                         {renderQuotaPill(state, 'educate_child')}
                       </div>
                       <div className="tm-oml-sub">
-                        จ่าย {formatCurrency(2000, { compact: true })} · เสริมปัญญาบุตร
+                        จ่าย {formatCurrency(2000, { compact: true })} · เสริมปัญญาบุตร (ใช้โควตาฝึกอบรมร่วมกัน/ปี)
                       </div>
                     </div>
                     <ChevronRight size={17} className="tm-oml-chevron" />
@@ -760,7 +760,7 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                         {renderQuotaPill(state, 'educate_child')}
                       </div>
                       <div className="tm-oml-sub">
-                        จ่าย {formatCurrency(2000, { compact: true })} · เสริมวรยุทธ์บุตร
+                        จ่าย {formatCurrency(2000, { compact: true })} · เสริมวรยุทธ์บุตร (ใช้โควตาฝึกอบรมร่วมกัน/ปี)
                       </div>
                     </div>
                     <ChevronRight size={17} className="tm-oml-chevron" />

@@ -111,8 +111,27 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         <div className="tm-hero-copy">
-          <h1 className="tm-hero-title">
-            ลิขิต<span>ฟ้า</span>
+          <h1 className="tm-hero-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+            <span>
+              ลิขิต<span>ฟ้า</span>
+            </span>
+            <span
+              style={{
+                fontSize: '0.74rem',
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                padding: '0.16rem 0.48rem',
+                borderRadius: 999,
+                background: 'rgba(224, 184, 90, 0.24)',
+                border: '1px solid rgba(255, 224, 132, 0.72)',
+                color: '#ffe89a',
+                lineHeight: 1.2,
+                verticalAlign: 'middle',
+                transform: 'translateY(-3px)',
+              }}
+            >
+              v1
+            </span>
           </h1>
           <p className="tm-hero-tagline">ชะตาเหนือแผ่นดิน · เกมจำลองชีวิตจีนโบราณ</p>
           <p className="tm-hero-desc">
@@ -199,7 +218,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
 
           <div className="tm-hero-footer">
-            <span>ลิขิตฟ้า · เกมจำลองชีวิตจีนโบราณ</span>
+            <span>ลิขิตฟ้า · v1 · เกมจำลองชีวิตจีนโบราณ</span>
             <button
               type="button"
               onClick={onInstallApp}

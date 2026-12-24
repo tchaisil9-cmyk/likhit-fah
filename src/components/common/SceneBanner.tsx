@@ -91,7 +91,7 @@ export const SceneBanner: React.FC<SceneBannerProps> = ({
   return (
     <div className="tm-scene-banner" aria-label={meta.title}>
       <img
-        src={`./images/scenes/${kind}.webp`}
+        src={`${import.meta.env.BASE_URL}images/scenes/${kind}.webp`}
         alt={meta.title}
         className={`tm-scene-photo ${isInk ? 'is-ink' : ''} ${reducedMotion ? '' : 'anim-scene-pan'}`}
         loading="lazy"
@@ -111,7 +111,7 @@ export const SceneBanner: React.FC<SceneBannerProps> = ({
           size={108}
           theme={theme}
           showFrame={false}
-          showQiAura={qiRealm >= 3}
+          showQiAura={qiRealm >= 1}
           transparentBg
           reducedMotion={reducedMotion}
         />

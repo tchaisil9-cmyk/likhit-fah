@@ -78,6 +78,7 @@ export interface GameShellProps {
   onToggleReducedMotion: () => void;
   onOpenDrawer: (section?: 'menu' | 'ancestors' | 'achievements' | 'slots' | 'appearance') => void;
   onToggleRoutine?: (habitId: string) => void;
+  navRequest?: { target: 'caravan' | 'exam'; nonce: number } | null;
 }
 
 const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
@@ -111,6 +112,7 @@ export const GameShell: React.FC<GameShellProps> = ({
   onToggleReducedMotion,
   onOpenDrawer,
   onToggleRoutine,
+  navRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [desktopRightTab, setDesktopRightTab] = useState<'court' | 'jianghu' | 'clan' | 'wealth'>('court');
@@ -122,9 +124,33 @@ export const GameShell: React.FC<GameShellProps> = ({
     setActiveTab('wealth');
     setDesktopRightTab('wealth');
   };
+
+  useEffect(() => {
+    if (!navRequest) return;
+    if (navRequest.target === 'caravan') {
+      setWealthSubView('caravan');
+      setActiveTab('wealth');
+      setDesktopRightTab('wealth');
+    } else if (navRequest.target === 'exam') {
+      setActiveTab('work');
+      setDesktopRightTab('court');
+    }
+  }, [navRequest]);
   const [questsOpen, setQuestsOpen] = useState(false);
   const [travelSheetOpen, setTravelSheetOpen] = useState(false);
   const [charDetailOpen, setCharDetailOpen] = useState(false);
+
+  useEffect(() => {
+    if (!travelSheetOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setTravelSheetOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [travelSheetOpen]);
 
   const warnings = computeDangerWarnings(state);
   const region = REGIONS[state.character.regionId];
@@ -182,7 +208,7 @@ export const GameShell: React.FC<GameShellProps> = ({
         target?.isContentEditable;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isInput) {
-        if (canUndo && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen) {
+        if (canUndo && !imprisoned && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen) {
           e.preventDefault();
           onUndoYear();
         }
@@ -199,6 +225,7 @@ export const GameShell: React.FC<GameShellProps> = ({
         e.preventDefault();
         onToggleTheme();
       } else if (e.key === ' ' || e.key === 'Enter') {
+        if (imprisoned) return;
         e.preventDefault();
         onAdvanceYear();
       }
@@ -206,7 +233,7 @@ export const GameShell: React.FC<GameShellProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, modalOpen, questsOpen, travelSheetOpen, charDetailOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
+  }, [canUndo, imprisoned, modalOpen, questsOpen, travelSheetOpen, charDetailOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
 
   const renderDesktopRightPanel = () => {
     switch (desktopRightTab) {
@@ -229,11 +256,11 @@ export const GameShell: React.FC<GameShellProps> = ({
   };
 
   const miniStats = [
-    { label: 'ขวัญใจ', val: state.stats.mind, color: '#e0a92d', icon: <Smile size={14} color="#c28e15" /> },
-    { label: 'กาย', val: state.stats.health, color: '#2b9c6e', icon: <BicepsFlexed size={14} color="#2b9c6e" /> },
-    { label: 'ปัญญา', val: state.stats.intellect, color: '#4576b5', icon: <Brain size={14} color="#4576b5" /> },
-    { label: 'รูปโฉม', val: state.stats.charisma, color: '#d46a88', icon: <Sparkles size={14} color="#c95778" /> },
-    { label: 'วรยุทธ์', val: state.stats.martial, color: '#c44536', icon: <Swords size={14} color="#b53728" /> },
+    { label: 'ขวัญใจ', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
+    { label: 'กาย', val: state.stats.health, color: 'var(--stat-health)', icon: <BicepsFlexed size={14} color="var(--stat-health)" /> },
+    { label: 'ปัญญา', val: state.stats.intellect, color: 'var(--stat-intellect)', icon: <Brain size={14} color="var(--stat-intellect)" /> },
+    { label: 'รูปโฉม', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
+    { label: 'วรยุทธ์', val: state.stats.martial, color: 'var(--stat-martial)', icon: <Swords size={14} color="var(--stat-martial)" /> },
   ];
 
   return (
@@ -291,7 +318,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             onClick={() => setCharDetailOpen(true)}
             aria-label="เปิดข้อมูลตัวละคร"
           >
-            <div className="tm-char-avatar-ring">
+            <div className={`tm-char-avatar-ring ${state.jianghu.qiRealm >= 2 ? `tm-qi-avatar-${state.jianghu.qiRealm}` : ''}`.trim()}>
               <ChinesePortrait
                 dna={state.appearance}
                 age={state.character.age}
@@ -347,12 +374,19 @@ export const GameShell: React.FC<GameShellProps> = ({
         className={`tm-mobile-main ${!imprisoned && activeTab === 'life' ? 'has-floating-cta' : ''} ${reducedMotion ? '' : 'anim-tab-stage'}`}
       >
         {imprisoned && state.phase === 'playing' ? (
-          <PrisonPanel
-            gameState={state}
-            theme={theme}
-            reducedMotion={reducedMotion}
-            onAction={onAction}
-          />
+          state.prison && state.prison.yearsRemaining > 0 ? (
+            <PrisonPanel
+              gameState={state}
+              theme={theme}
+              reducedMotion={reducedMotion}
+              onAction={onAction}
+            />
+          ) : (
+            <div className="tm-card tm-stack" style={{ textAlign: 'center', borderColor: 'var(--danger-border)' }}>
+              <strong style={{ color: 'var(--danger-text)' }}>กำลังถูกคุมขังในคุกหลวง</strong>
+              <span className="tm-muted">เหลือโทษอีก {state.underworld.inPrisonYears} ปี ไม่อาจดำเนินกิจการภายนอกได้</span>
+            </div>
+          )
         ) : (
           <>
             {activeTab === 'life' && (
@@ -435,17 +469,17 @@ export const GameShell: React.FC<GameShellProps> = ({
           {statsExpanded ? (
             <div className="tm-mini-stats-expanded">
               {[
-                { label: 'ขวัญใจ', val: state.stats.mind, color: '#e0a92d', icon: <Smile size={14} color="#c28e15" /> },
-                { label: 'พลานามัย', val: state.stats.health, color: '#2b9c6e', icon: <BicepsFlexed size={14} color="#2b9c6e" /> },
-                { label: 'ปัญญา', val: state.stats.intellect, color: '#4576b5', icon: <Brain size={14} color="#4576b5" /> },
-                { label: 'รูปโฉม', val: state.stats.charisma, color: '#d46a88', icon: <Sparkles size={14} color="#c95778" /> },
-                { label: 'วรยุทธ์', val: state.stats.martial, color: '#c44536', icon: <Swords size={14} color="#b53728" /> },
+                { label: 'ขวัญใจ', val: state.stats.mind, color: 'var(--stat-mind)', icon: <Smile size={14} color="var(--stat-mind)" /> },
+                { label: 'พลานามัย', val: state.stats.health, color: 'var(--stat-health)', icon: <BicepsFlexed size={14} color="var(--stat-health)" /> },
+                { label: 'ปัญญา', val: state.stats.intellect, color: 'var(--stat-intellect)', icon: <Brain size={14} color="var(--stat-intellect)" /> },
+                { label: 'รูปโฉม', val: state.stats.charisma, color: 'var(--stat-charisma)', icon: <Sparkles size={14} color="var(--stat-charisma)" /> },
+                { label: 'วรยุทธ์', val: state.stats.martial, color: 'var(--stat-martial)', icon: <Swords size={14} color="var(--stat-martial)" /> },
                 {
                   label: 'เกียรติยศ',
                   val: Math.max(0, Math.min(100, Math.round((state.stats.reputation + 100) / 2))),
                   displayVal: String(state.stats.reputation),
-                  color: '#2e7d67',
-                  icon: <Award size={14} color="#2e7d67" />,
+                  color: 'var(--stat-reputation)',
+                  icon: <Award size={14} color="var(--stat-reputation)" />,
                 },
               ].map((bar) => (
                 <div key={bar.label} className="tm-mini-exp-row">
@@ -521,10 +555,16 @@ export const GameShell: React.FC<GameShellProps> = ({
 
       {/* Travel Bottom Sheet / Modal */}
       {travelSheetOpen && (
-        <div className="tm-modal-backdrop" onClick={() => setTravelSheetOpen(false)}>
+        <div
+          className="tm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="travel-sheet-title"
+          onClick={() => setTravelSheetOpen(false)}
+        >
           <div className="tm-modal-panel anim-ink-reveal" onClick={(e) => e.stopPropagation()}>
             <div className="tm-section-header">
-              <h2 className="tm-section-title">
+              <h2 id="travel-sheet-title" className="tm-section-title">
                 <Compass size={17} />
                 <span>เดินทางข้ามแว่นแคว้น (อยู่: {region.shortTitle})</span>
               </h2>
@@ -604,7 +644,7 @@ export const GameShell: React.FC<GameShellProps> = ({
                 size={184}
                 theme={theme}
                 showFrame
-                showQiAura={state.jianghu.qiRealm >= 2}
+                showQiAura={state.jianghu.qiRealm >= 1}
                 reducedMotion={reducedMotion}
               />
               <div>
@@ -637,10 +677,20 @@ export const GameShell: React.FC<GameShellProps> = ({
               onRemedy={(w) => {
                 if (w.id.includes('disguise') || w.id.includes('investigation') || w.id.includes('execution')) {
                   setDesktopRightTab('court');
-                } else if (w.id.includes('vendetta')) {
+                } else if (w.id.includes('vendetta') || w.id.includes('bounty')) {
                   setDesktopRightTab('jianghu');
                 } else if (w.id.includes('jealousy') || w.id.includes('heir')) {
                   setDesktopRightTab('clan');
+                } else if (w.id.includes('debt') || w.id.includes('pawn') || w.id.includes('wealth')) {
+                  setDesktopRightTab('wealth');
+                } else {
+                  // Health / illness / mind / general warnings: scroll center activities into view
+                  const centerCol = document.querySelector('.tm-desk-col .tm-oml-list');
+                  if (centerCol) {
+                    centerCol.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+                  } else {
+                    setDesktopRightTab('court');
+                  }
                 }
               }}
             />
@@ -669,9 +719,19 @@ export const GameShell: React.FC<GameShellProps> = ({
 
           <div className="tm-card tm-stack" style={{ gap: '0.4rem' }}>
             {canUndo && (
-              <button type="button" className="tm-btn tm-btn-gold tm-btn-block" onClick={onUndoYear}>
+              <button
+                type="button"
+                className="tm-btn tm-btn-gold tm-btn-block"
+                disabled={imprisoned}
+                onClick={onUndoYear}
+                title={imprisoned ? 'ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาได้' : `ย้อนชะตาได้ ${undoCount} ปี (Ctrl+Z)`}
+              >
                 <Undo2 size={16} />
-                <span>ย้อนชะตา 1 ปี (ย้อนได้ {undoCount} ปี · Ctrl+Z)</span>
+                <span>
+                  {imprisoned
+                    ? 'ล็อกย้อนชะตา (ติดคุก)'
+                    : `ย้อนชะตา 1 ปี (ย้อนได้ ${undoCount} ปี · Ctrl+Z)`}
+                </span>
               </button>
             )}
             <div className="tm-row" style={{ gap: '0.3rem' }}>
@@ -729,29 +789,59 @@ export const GameShell: React.FC<GameShellProps> = ({
               <button
                 type="button"
                 className="tm-undo-square-btn"
-                disabled={!canUndo}
+                disabled={!canUndo || imprisoned}
                 onClick={onUndoYear}
-                title={canUndo ? `ย้อนชะตาได้ ${undoCount} ปี` : 'ยังไม่มีย้อนหลัง'}
+                title={
+                  imprisoned
+                    ? 'ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาได้'
+                    : canUndo
+                      ? `ย้อนชะตาได้ ${undoCount} ปี`
+                      : 'ยังไม่มีย้อนหลัง'
+                }
+                aria-label={
+                  imprisoned
+                    ? 'ล็อกย้อนชะตาขณะถูกคุมขัง'
+                    : canUndo
+                      ? `ย้อนชะตาได้ ${undoCount} ปี`
+                      : 'ยังไม่มีย้อนหลัง'
+                }
               >
                 <Undo2 size={20} />
-                {canUndo && undoCount > 0 && (
+                {canUndo && !imprisoned && undoCount > 0 && (
                   <span className="tm-undo-count-pill">{undoCount}</span>
                 )}
               </button>
-              <button type="button" className="tm-jade-age-cta" onClick={onAdvanceYear}>
+              <button
+                type="button"
+                className="tm-jade-age-cta"
+                disabled={imprisoned}
+                onClick={onAdvanceYear}
+                title={imprisoned ? 'กรุณาเลือกคำสั่งในหน้าต่างคุกหลวงแทนการข้ามปี' : 'โตขึ้นอีกปี (Space)'}
+              >
                 <CalendarPlus size={19} />
-                <span>โตขึ้นอีกปี {state.character.age} → {state.character.age + 1} (Space)</span>
+                <span>
+                  {imprisoned
+                    ? 'กำลังรับโทษในคุกหลวง'
+                    : `โตขึ้นอีกปี ${state.character.age} → ${state.character.age + 1} (Space)`}
+                </span>
               </button>
             </div>
           </div>
 
           {imprisoned && state.phase === 'playing' ? (
-            <PrisonPanel
-              gameState={state}
-              theme={theme}
-              reducedMotion={reducedMotion}
-              onAction={onAction}
-            />
+            state.prison && state.prison.yearsRemaining > 0 ? (
+              <PrisonPanel
+                gameState={state}
+                theme={theme}
+                reducedMotion={reducedMotion}
+                onAction={onAction}
+              />
+            ) : (
+              <div className="tm-card tm-stack" style={{ textAlign: 'center', borderColor: 'var(--danger-border)' }}>
+                <strong style={{ color: 'var(--danger-text)' }}>กำลังถูกคุมขังในคุกหลวง</strong>
+                <span className="tm-muted">เหลือโทษอีก {state.underworld.inPrisonYears} ปี ไม่อาจดำเนินกิจการภายนอกได้</span>
+              </div>
+            )
           ) : (
             <ActivitiesTab
               state={state}

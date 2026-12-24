@@ -28,8 +28,10 @@ import {
   appendLog,
   applyStatDelta,
   clampStats,
+  getEffectiveStats,
   getRegionMarketPrice,
   hasTraitEffect,
+  isImprisoned,
 } from './helpers';
 import {
   createPlayerDuelFighter,
@@ -140,7 +142,7 @@ export function isEventEligible(def: EventDefinition, state: GameState): boolean
   if (req.hasCondition && !state.character.conditions.some((c) => c.id === req.hasCondition)) return false;
   if (req.hasVendetta !== undefined && (state.jianghu.vendettas.length > 0) !== req.hasVendetta) return false;
   if (req.isExiled !== undefined && state.court.exiled !== req.isExiled) return false;
-  if (req.inPrison !== undefined && (state.underworld.inPrisonYears > 0) !== req.inPrison) return false;
+  if (req.inPrison !== undefined && isImprisoned(state) !== req.inPrison) return false;
   if (req.minGeneration !== undefined && state.generation < req.minGeneration) return false;
   if (req.maxNotoriety !== undefined && state.underworld.notoriety > req.maxNotoriety) return false;
   if (req.minNotoriety !== undefined && state.underworld.notoriety < req.minNotoriety) return false;
@@ -195,7 +197,7 @@ export function selectYearlyEvent(
 function calcStatCheckChance(state: GameState, choice: EventChoice): number {
   const sc = choice.statCheck;
   if (!sc) return 100;
-  const statVal = state.stats[sc.stat];
+  const statVal = getEffectiveStats(state)[sc.stat];
   let bonus = 0;
   if (sc.bonusTraitKeys) {
     for (const key of sc.bonusTraitKeys) {
@@ -321,6 +323,7 @@ function buildMinigameFromTrigger(state: GameState, trigger: EventMinigameTrigge
       betAmount: trigger.betAmount ?? 2000,
       canDetectCheat: canDetect,
       title: trigger.contextTitle,
+      availableBankroll: state.silver,
     });
   }
   const goodsId = trigger.goodsId ?? 'silk';
@@ -453,18 +456,41 @@ function applySingleEffect(
   if (eff.peopleSupport) underworld.peopleSupport = clamp(underworld.peopleSupport + eff.peopleSupport, 0, 100);
   if (eff.rebellionProgress) underworld.rebellionProgress = clamp(underworld.rebellionProgress + eff.rebellionProgress, 0, 100);
   if (eff.imprisonYears) {
-    underworld.inPrisonYears += eff.imprisonYears;
-    character.yearsImprisoned += eff.imprisonYears;
-    const prevRem = next.prison?.yearsRemaining ?? 0;
-    const prevTotal = next.prison?.totalSentence ?? 0;
-    next.prison = {
-      yearsRemaining: prevRem + eff.imprisonYears,
-      totalSentence: prevTotal + eff.imprisonYears,
-      reason: next.prison?.reason ?? eventTitle,
-      escapeAttempts: next.prison?.escapeAttempts ?? 0,
-      bribeCost: next.prison?.bribeCost ?? Math.max(4000, (prevRem + eff.imprisonYears) * 3500),
-      arrestedYear: next.prison?.arrestedYear ?? dynasty.yearNumber,
-    };
+    const deltaYears = Math.round(eff.imprisonYears);
+    const prevRem = Math.max(0, next.prison?.yearsRemaining ?? underworld.inPrisonYears ?? 0);
+    const prevTotal = Math.max(0, next.prison?.totalSentence ?? prevRem);
+    if (deltaYears > 0) {
+      const nextRem = prevRem + deltaYears;
+      underworld.inPrisonYears = nextRem;
+      character.yearsImprisoned = Math.max(0, character.yearsImprisoned) + deltaYears;
+      next.prison = {
+        inPrison: true,
+        yearsRemaining: nextRem,
+        totalSentence: prevTotal + deltaYears,
+        reason: next.prison?.reason ?? eventTitle,
+        escapeAttempts: next.prison?.escapeAttempts ?? 0,
+        bribeCost: next.prison?.bribeCost ?? Math.max(4000, nextRem * 3500),
+        arrestedYear: next.prison?.arrestedYear ?? dynasty.yearNumber,
+      };
+    } else if (deltaYears < 0) {
+      const nextRem = Math.max(0, prevRem + deltaYears);
+      underworld.inPrisonYears = nextRem;
+      if (nextRem <= 0) {
+        next.prison = next.prison
+          ? { ...next.prison, inPrison: false, yearsRemaining: 0 }
+          : null;
+      } else {
+        next.prison = {
+          inPrison: true,
+          yearsRemaining: nextRem,
+          totalSentence: Math.max(prevTotal, nextRem),
+          reason: next.prison?.reason ?? eventTitle,
+          escapeAttempts: next.prison?.escapeAttempts ?? 0,
+          bribeCost: Math.max(3500, Math.min(next.prison?.bribeCost ?? nextRem * 3500, nextRem * 4000)),
+          arrestedYear: next.prison?.arrestedYear ?? dynasty.yearNumber,
+        };
+      }
+    }
   }
   if (eff.dynastyStability) dynasty.stability = clamp(dynasty.stability + eff.dynastyStability, 0, 100);
   if (eff.clanPrestige) clanPrestige = clamp(clanPrestige + eff.clanPrestige, 0, 100);

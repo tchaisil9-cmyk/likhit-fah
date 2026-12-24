@@ -183,7 +183,7 @@ export async function renderEpitaphShareCard(
   } else {
     ctx.fillStyle = muted;
     ctx.font = 'bold 88px serif';
-    ctx.fillText(record.familyName.slice(0, 1) || '命', width / 2, pY + 165);
+    ctx.fillText(record.familyName.slice(0, 2) || 'ชะตา', width / 2, pY + 165);
   }
   ctx.restore();
 
@@ -217,10 +217,10 @@ export async function renderEpitaphShareCard(
   ctx.lineWidth = 2;
   ctx.strokeRect(-37, -37, 74, 74);
   ctx.fillStyle = '#fff5ea';
-  ctx.font = 'bold 34px serif';
+  ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText((record.epitaphHanzi || '天命').slice(0, 2), 0, 2);
+  ctx.fillText('ลิขิต', 0, 2);
   ctx.restore();
 
   ctx.textAlign = 'left';

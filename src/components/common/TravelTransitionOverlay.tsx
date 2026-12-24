@@ -39,7 +39,7 @@ export const TravelTransitionOverlay: React.FC<TravelTransitionOverlayProps> = (
         <div className="tm-travel-icon">
           <Compass size={26} />
         </div>
-        <div className="tm-travel-hanzi tm-hanzi">{toDef?.hanzi ?? '旅途'}</div>
+        <div className="tm-travel-hanzi">{toDef?.shortTitle ?? toDef?.name ?? 'เดินทาง'}</div>
         <div className="tm-travel-route">
           <span>{fromDef?.shortTitle ?? 'เมืองเดิม'}</span>
           <ArrowRight size={16} />

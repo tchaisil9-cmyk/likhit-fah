@@ -124,7 +124,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           <span>ชะตาฟ้ากำหนด</span>
         </button>
         <div className="tm-row" style={{ width: '100%', minWidth: 0 }}>
-          <SealBadge text="命" size={30} tone="cinnabar" reducedMotion={reducedMotion} />
+          <SealBadge text="ชะตา" size={32} tone="cinnabar" reducedMotion={reducedMotion} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>สลักชะตากำเนิด</div>
             <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
@@ -279,9 +279,6 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                   >
                     <div className="tm-row-between">
                       <strong style={{ fontSize: '0.93rem' }}>{origin.name}</strong>
-                      <span className="tm-hanzi tm-muted" style={{ fontSize: '0.8rem' }}>
-                        {origin.hanzi}
-                      </span>
                     </div>
                     <div
                       className="tm-muted"

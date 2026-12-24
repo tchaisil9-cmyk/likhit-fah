@@ -26,7 +26,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         <div className="tm-row-between" style={{ marginBottom: '0.6rem' }}>
           <div className="tm-row">
             <SealBadge
-              text={event.definition.hanzi || '命'}
+              text="ชะตา"
               size={34}
               tone={event.definition.dangerWarning ? 'cinnabar' : 'gold'}
               animate={!reducedMotion}

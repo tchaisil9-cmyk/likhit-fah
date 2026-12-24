@@ -409,61 +409,227 @@ function getFaceContour(shape: FaceShape): {
   }
 }
 
-function renderQiAura(qiRealm: QiRealm, idPrefix: string, reducedMotion: boolean, isInk: boolean): string {
-  if (qiRealm <= 0) return '';
-  const animClass = reducedMotion
-    ? ''
-    : ' class="anim-qi-aura" style="transform-origin:100px 105px"';
-  if (qiRealm === 1) {
-    return `<g${animClass} opacity="0.55">
-      <circle cx="100" cy="106" r="76" fill="none" stroke="${isInk ? '#8ecae6' : '#5e9692'}" stroke-width="1.2" stroke-dasharray="6 8" />
+function renderBaguaRing(cx: number, cy: number, r: number, color: string, opacity = 0.82): string {
+  // 8 carved trigram bars rotating evenly around a celestial meridian ring
+  return Array.from({ length: 8 }, (_, i) => {
+    const deg = i * 45;
+    const solidTop = i % 2 === 0;
+    const solidMid = i % 3 !== 0;
+    return `<g transform="rotate(${deg} ${cx} ${cy})" opacity="${opacity}">
+      <line x1="${cx - 6}" y1="${cy - r}" x2="${cx + 6}" y2="${cy - r}" stroke="${color}" stroke-width="${solidTop ? '1.8' : '1.4'}" stroke-linecap="round" ${solidTop ? '' : 'stroke-dasharray="4.2 3.6"'} />
+      <line x1="${cx - 5}" y1="${cy - r + 4}" x2="${cx + 5}" y2="${cy - r + 4}" stroke="${color}" stroke-width="1.3" stroke-linecap="round" ${solidMid ? '' : 'stroke-dasharray="3.6 2.8"'} />
+      <circle cx="${cx}" cy="${cy - r - 4.5}" r="1.4" fill="${color}" />
     </g>`;
-  }
-  if (qiRealm === 2) {
-    return `<g${animClass} opacity="0.72">
-      <circle cx="100" cy="106" r="79" fill="url(#${idPrefix}-qi)" />
-      <circle cx="100" cy="106" r="74" fill="none" stroke="${isInk ? '#7dd3be' : '#3a8c76'}" stroke-width="1.6" stroke-dasharray="18 8 5 8" />
-    </g>`;
-  }
-  if (qiRealm === 3) {
-    return `<g${animClass}>
-      <circle cx="100" cy="105" r="84" fill="url(#${idPrefix}-qi)" />
-      <circle cx="100" cy="105" r="78" fill="none" stroke="#4ca88e" stroke-width="2" stroke-dasharray="28 10 6 10" opacity="0.82" />
-      <circle cx="100" cy="105" r="85" fill="none" stroke="#d9b259" stroke-width="1.2" opacity="0.6" />
-      <circle cx="30" cy="70" r="2.2" fill="#d9b259" opacity="0.85" />
-      <circle cx="170" cy="68" r="2.4" fill="#63c2a5" opacity="0.8" />
-      <circle cx="24" cy="126" r="1.8" fill="#63c2a5" opacity="0.7" />
-      <circle cx="175" cy="130" r="2" fill="#d9b259" opacity="0.75" />
-    </g>`;
-  }
-  if (qiRealm === 4) {
-    const petals = Array.from({ length: 8 }, (_, i) => {
-      const angle = (i * 45 * Math.PI) / 180;
-      const x = 100 + Math.cos(angle) * 81;
-      const y = 104 + Math.sin(angle) * 81;
-      return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="3.4" ry="8" transform="rotate(${i * 45 + 90} ${x.toFixed(1)} ${y.toFixed(1)})" fill="#e0b857" opacity="0.52" />`;
-    }).join('');
-    return `<g${animClass}>
-      <circle cx="100" cy="104" r="89" fill="url(#${idPrefix}-qi)" />
-      <circle cx="100" cy="104" r="77" fill="none" stroke="#d9a83b" stroke-width="2.2" opacity="0.86" />
-      <circle cx="100" cy="104" r="85" fill="none" stroke="#53b397" stroke-width="1.5" stroke-dasharray="14 8" opacity="0.78" />
-      ${petals}
-    </g>`;
-  }
-  // Qi Realm 5 — ราชันยุทธภพ
-  const rays = Array.from({ length: 12 }, (_, i) => {
-    const angle = (i * 30 * Math.PI) / 180;
-    const x1 = 100 + Math.cos(angle) * 74;
-    const y1 = 103 + Math.sin(angle) * 74;
-    const x2 = 100 + Math.cos(angle) * 90;
-    const y2 = 103 + Math.sin(angle) * 90;
-    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i % 2 === 0 ? '#e3b542' : '#c94336'}" stroke-width="${i % 2 === 0 ? '2' : '1.2'}" stroke-linecap="round" opacity="0.76" />`;
   }).join('');
-  return `<g${animClass}>
-    <circle cx="100" cy="103" r="93" fill="url(#${idPrefix}-qi)" />
-    <circle cx="100" cy="103" r="75" fill="none" stroke="#e5b842" stroke-width="2.6" opacity="0.92" />
-    <circle cx="100" cy="103" r="86" fill="none" stroke="#c94032" stroke-width="1.6" stroke-dasharray="22 8 6 8" opacity="0.8" />
-    ${rays}
+}
+
+function renderQiAuraBack(
+  qiRealm: QiRealm,
+  idPrefix: string,
+  reducedMotion: boolean,
+  isInk: boolean,
+  useFilter: boolean,
+): string {
+  if (qiRealm <= 0) return '';
+  const glow = useFilter ? ` filter="url(#${idPrefix}-qi-glow)"` : '';
+  const spinCW = reducedMotion ? '' : ' class="anim-qi-spin-cw" style="transform-origin:100px 104px"';
+  const spinCWSlow = reducedMotion ? '' : ' class="anim-qi-spin-cw-slow" style="transform-origin:100px 104px"';
+  const spinCCW = reducedMotion ? '' : ' class="anim-qi-spin-ccw" style="transform-origin:100px 104px"';
+  const pulseCore = reducedMotion ? '' : ' class="anim-qi-core" style="transform-origin:100px 104px"';
+  const flameA = reducedMotion ? '' : ' class="anim-qi-flame"';
+  const flameB = reducedMotion ? '' : ' class="anim-qi-flame-delay"';
+
+  if (qiRealm === 1) {
+    // สัมผัสปราณ: Flowing celadon mist & gentle orbiting spirit motes
+    const jade = isInk ? '#84e0cf' : '#2f8c7a';
+    return `<g opacity="0.72">
+      <circle cx="100" cy="105" r="78" fill="url(#${idPrefix}-qi)" />
+      <g${spinCW}>
+        <circle cx="100" cy="105" r="73" fill="none" stroke="${jade}" stroke-width="1.6" stroke-dasharray="34 18 14 18" stroke-linecap="round" opacity="0.72" />
+        <circle cx="100" cy="32" r="2.6" fill="${jade}" />
+        <circle cx="163" cy="141" r="2.2" fill="#e6cf85" />
+        <circle cx="37" cy="141" r="2.2" fill="${jade}" />
+      </g>
+    </g>`;
+  }
+
+  if (qiRealm === 2) {
+    // รวมปราณ: Swirling jade-cyan vortex rings + rising wisps
+    const jade = isInk ? '#6ff0cb' : '#278f73';
+    const cyan = isInk ? '#7ee4ff' : '#3d8fa8';
+    return `<g${glow}>
+      <circle${pulseCore} cx="100" cy="105" r="88" fill="url(#${idPrefix}-qi)" />
+      <g${spinCW}>
+        <circle cx="100" cy="104" r="76" fill="none" stroke="${jade}" stroke-width="2.1" stroke-dasharray="48 14 16 14" stroke-linecap="round" opacity="0.88" />
+        <circle cx="100" cy="28" r="3" fill="#c7fff0" />
+        <circle cx="176" cy="104" r="2.6" fill="${cyan}" />
+        <circle cx="100" cy="180" r="2.4" fill="#c7fff0" />
+        <circle cx="24" cy="104" r="2.6" fill="${jade}" />
+      </g>
+      <g${spinCCW}>
+        <circle cx="100" cy="104" r="68" fill="none" stroke="${cyan}" stroke-width="1.35" stroke-dasharray="18 12" stroke-linecap="round" opacity="0.72" />
+      </g>
+      <path${flameA} d="M36 168 Q28 136 42 106 Q38 136 46 166 Z" fill="${jade}" opacity="0.42" />
+      <path${flameB} d="M164 168 Q172 136 158 106 Q162 136 154 166 Z" fill="${cyan}" opacity="0.4" />
+    </g>`;
+  }
+
+  if (qiRealm === 3) {
+    // ทะลวงเส้นลมปราณ: Emerald-gold Bagua compass + rushing wind flames
+    const emerald = isInk ? '#5ff5c3' : '#1f9976';
+    const gold = isInk ? '#ffd86b' : '#cf9620';
+    return `<g${glow}>
+      <circle cx="100" cy="104" r="96" fill="url(#${idPrefix}-qi-eclipse)" opacity="0.58" />
+      <circle${pulseCore} cx="100" cy="104" r="90" fill="url(#${idPrefix}-qi)" />
+      <g${spinCWSlow}>
+        <circle cx="100" cy="104" r="82" fill="none" stroke="${emerald}" stroke-width="2.1" opacity="0.88" />
+        ${renderBaguaRing(100, 104, 79, gold, 0.92)}
+      </g>
+      <g${spinCCW}>
+        <circle cx="100" cy="104" r="69" fill="none" stroke="${gold}" stroke-width="1.6" stroke-dasharray="28 10 8 10" stroke-linecap="round" opacity="0.85" />
+        <circle cx="100" cy="35" r="3" fill="#fff0b8" />
+        <circle cx="169" cy="104" r="2.8" fill="${emerald}" />
+        <circle cx="31" cy="104" r="2.8" fill="${emerald}" />
+      </g>
+      <path${flameA} d="M30 176 Q14 134 38 92 Q28 134 44 172 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.62" />
+      <path${flameB} d="M170 176 Q186 134 162 92 Q172 134 156 172 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.62" />
+    </g>`;
+  }
+
+  if (qiRealm === 4) {
+    // ปรมาจารย์ยุทธภพ: Golden-Jade Lotus Mandala + double vortex + roaring spirit flames
+    const gold = '#ffd14f';
+    const jade = '#4de8b8';
+    const petals = Array.from({ length: 8 }, (_, i) => {
+      const rot = i * 45;
+      return `<g transform="rotate(${rot} 100 104)">
+        <path d="M100 16 Q111 32 100 48 Q89 32 100 16 Z" fill="${i % 2 === 0 ? gold : jade}" stroke="#fff4c4" stroke-width="0.9" opacity="0.86" />
+        <path d="M100 22 Q105 32 100 42 Q95 32 100 22 Z" fill="#fff8de" opacity="0.65" />
+      </g>`;
+    }).join('');
+    return `<g${glow}>
+      <circle cx="100" cy="104" r="98" fill="url(#${idPrefix}-qi-eclipse)" opacity="0.82" />
+      <circle${pulseCore} cx="100" cy="104" r="92" fill="url(#${idPrefix}-qi)" />
+      <!-- Back flame plumes -->
+      <path${flameA} d="M22 190 Q4 136 32 76 Q22 130 48 176 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.72" />
+      <path${flameB} d="M178 190 Q196 136 168 76 Q178 130 152 176 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.72" />
+      <path${flameB} d="M62 152 Q52 94 78 50 Q70 96 82 146 Z" fill="${jade}" opacity="0.34" />
+      <path${flameA} d="M138 152 Q148 94 122 50 Q130 96 118 146 Z" fill="${gold}" opacity="0.34" />
+      <!-- Rotating Lotus Mandala -->
+      <g${spinCWSlow}>
+        ${petals}
+        <circle cx="100" cy="104" r="81" fill="none" stroke="${gold}" stroke-width="2.4" opacity="0.92" />
+      </g>
+      <!-- Counter-rotating Bagua & energy ring -->
+      <g${spinCCW}>
+        <circle cx="100" cy="104" r="71" fill="none" stroke="${jade}" stroke-width="2" stroke-dasharray="32 10 8 10" stroke-linecap="round" opacity="0.9" />
+        ${renderBaguaRing(100, 104, 67, '#ffe89c', 0.9)}
+      </g>
+    </g>`;
+  }
+
+  // Realm 5 — ขั้นราชันยุทธภพ: SOVEREIGN ECLIPSE + 16-RAY SUNBURST + CRIMSON DRAGON FLAME + BAGUA MANDALA!
+  const rays = Array.from({ length: 16 }, (_, i) => {
+    const rot = i * 22.5;
+    const isMajor = i % 2 === 0;
+    const tipY = isMajor ? 4 : 16;
+    const halfW = isMajor ? 6.5 : 3.6;
+    return `<polygon transform="rotate(${rot} 100 104)" points="100,${tipY} ${100 + halfW},44 ${100 - halfW},44" fill="${isMajor ? '#ffd859' : '#f04b37'}" opacity="${isMajor ? '0.88' : '0.78'}" />`;
+  }).join('');
+  const orbitNodes = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * 45 * Math.PI) / 180;
+    const x = 100 + Math.cos(a) * 86;
+    const y = 104 + Math.sin(a) * 86;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i % 2 === 0 ? '4.2' : '3'}" fill="${i % 2 === 0 ? '#fff5c4' : '#ff6b4f'}" stroke="#ffbe2e" stroke-width="1.2" />`;
+  }).join('');
+  return `<g${glow}>
+    <!-- Sovereign Dark Eclipse Backdrop so gold/crimson/white lightning EXPLODES on both xuan & ink! -->
+    <circle cx="100" cy="104" r="108" fill="url(#${idPrefix}-qi-eclipse)" opacity="0.96" />
+    <circle${pulseCore} cx="100" cy="104" r="96" fill="url(#${idPrefix}-qi)" />
+    <!-- Blazing Twin Dragon-Flame Plumes -->
+    <path${flameA} d="M12 204 Q-4 134 28 60 Q14 126 52 178 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.88" />
+    <path${flameB} d="M188 204 Q204 134 172 60 Q186 126 148 178 Z" fill="url(#${idPrefix}-qi-flame)" opacity="0.88" />
+    <path${flameB} d="M40 198 Q26 124 62 56 Q48 118 72 172 Z" fill="#ffcf4a" opacity="0.46" />
+    <path${flameA} d="M160 198 Q174 124 138 56 Q152 118 128 172 Z" fill="#ffcf4a" opacity="0.46" />
+    <!-- Outer 16-Ray Imperial Sunburst -->
+    <g${spinCWSlow}>
+      ${rays}
+      <circle cx="100" cy="104" r="88" fill="none" stroke="#ff533b" stroke-width="2.2" stroke-dasharray="22 8 6 8" opacity="0.9" />
+      ${orbitNodes}
+    </g>
+    <!-- Mid Counter-Rotating Golden Celestial Bagua Ring -->
+    <g${spinCCW}>
+      <circle cx="100" cy="104" r="76" fill="none" stroke="#ffd859" stroke-width="3" opacity="0.96" />
+      <circle cx="100" cy="104" r="69" fill="none" stroke="#fff3be" stroke-width="1.4" stroke-dasharray="14 6" opacity="0.88" />
+      ${renderBaguaRing(100, 104, 72, '#ffe994', 0.98)}
+    </g>
+    <!-- Inner Blinding Radiant Halo -->
+    <circle${pulseCore} cx="100" cy="104" r="60" fill="none" stroke="#fff6cf" stroke-width="2.2" opacity="0.82" />
+  </g>`;
+}
+
+function renderQiAuraFront(
+  qiRealm: QiRealm,
+  idPrefix: string,
+  reducedMotion: boolean,
+  useFilter: boolean,
+): string {
+  if (qiRealm < 3) return '';
+  const glow = useFilter ? ` filter="url(#${idPrefix}-qi-glow)"` : '';
+  const boltA = reducedMotion ? '' : ' class="anim-qi-bolt"';
+  const boltB = reducedMotion ? '' : ' class="anim-qi-bolt-alt"';
+  const emberA = reducedMotion ? '' : ' class="anim-qi-ember"';
+  const emberB = reducedMotion ? '' : ' class="anim-qi-ember-delay"';
+
+  if (qiRealm === 3) {
+    return `<g${glow} pointer-events="none">
+      <circle${emberA} cx="26" cy="156" r="2.6" fill="#9effdf" />
+      <circle${emberB} cx="174" cy="148" r="2.4" fill="#ffe484" />
+      <circle${emberA} cx="164" cy="70" r="2.1" fill="#9effdf" />
+      <circle${emberB} cx="34" cy="64" r="2.1" fill="#ffe484" />
+    </g>`;
+  }
+
+  if (qiRealm === 4) {
+    return `<g${glow} pointer-events="none">
+      <!-- Crisp gold-jade lightning sparks framing shoulders/edges (never obscuring face) -->
+      <path${boltA} d="M18 174 L30 146 L22 140 L38 112 L29 108 L42 84" fill="none" stroke="#ffd859" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+      <path${boltA} d="M18 174 L30 146 L22 140 L38 112 L29 108 L42 84" fill="none" stroke="#fff9de" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" />
+      <path${boltB} d="M182 168 L170 140 L179 135 L164 106 L173 102 L159 78" fill="none" stroke="#5ef2c8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+      <path${boltB} d="M182 168 L170 140 L179 135 L164 106 L173 102 L159 78" fill="none" stroke="#f0fffb" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+      <circle${emberA} cx="24" cy="166" r="3" fill="#ffe991" />
+      <circle${emberB} cx="176" cy="158" r="2.8" fill="#7dffda" />
+      <circle${emberA} cx="152" cy="54" r="2.4" fill="#fff5cc" />
+      <circle${emberB} cx="46" cy="50" r="2.4" fill="#ffe06b" />
+    </g>`;
+  }
+
+  // Realm 5 Sovereign: 4 Crackling Imperial White-Gold-Crimson Lightning Bolts + Soaring Golden Embers!
+  return `<g${glow} pointer-events="none">
+    <!-- Left outer blazing bolt -->
+    <g${boltA}>
+      <path d="M14 198 L29 162 L18 156 L38 118 L24 112 L42 74 L33 66 L48 38" fill="none" stroke="#ff4530" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round" opacity="0.72" />
+      <path d="M14 198 L29 162 L18 156 L38 118 L24 112 L42 74 L33 66 L48 38" fill="none" stroke="#ffd859" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M14 198 L29 162 L18 156 L38 118 L24 112 L42 74 L33 66 L48 38" fill="none" stroke="#ffffff" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+    <!-- Right outer blazing bolt -->
+    <g${boltB}>
+      <path d="M186 196 L171 158 L182 152 L162 114 L176 108 L158 72 L168 64 L152 36" fill="none" stroke="#ff4530" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round" opacity="0.72" />
+      <path d="M186 196 L171 158 L182 152 L162 114 L176 108 L158 72 L168 64 L152 36" fill="none" stroke="#ffd859" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M186 196 L171 158 L182 152 L162 114 L176 108 L158 72 L168 64 L152 36" fill="none" stroke="#ffffff" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+    <!-- Upper crown arcing spark -->
+    <g${boltB}>
+      <path d="M58 26 L80 14 L88 22 L100 10 L114 22 L124 14 L144 26" fill="none" stroke="#ffbf2e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.92" />
+      <path d="M58 26 L80 14 L88 22 L100 10 L114 22 L124 14 L144 26" fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+    <!-- Soaring Spirit Embers -->
+    <circle${emberA} cx="20" cy="184" r="3.4" fill="#fff4bd" />
+    <circle${emberB} cx="180" cy="176" r="3.2" fill="#ff7354" />
+    <circle${emberA} cx="166" cy="94" r="2.8" fill="#ffe16b" />
+    <circle${emberB} cx="32" cy="88" r="2.8" fill="#fff4bd" />
+    <circle${emberA} cx="72" cy="40" r="2.4" fill="#ffd859" />
+    <circle${emberB} cx="128" cy="42" r="2.6" fill="#ff8463" />
   </g>`;
 }
 
@@ -482,7 +648,7 @@ function renderBackHair(style: HairStyle, hairColor: string, outline: string): s
       </g>`;
     case 'high_hero_tail':
       return `<g>
-        <path d="M100 38 C134 32 158 58 164 100 C170 138 162 178 142 204 C138 184 140 164 138 142 C132 162 126 176 118 188 C122 152 124 122 124 96 L70 128 L56 88 C56 54 74 42 100 38 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M100 38 C134 32 158 58 164 100 C170 138 162 178 142 204 C138 184 140 164 138 142 C132 162 126 176 118 188 C122 152 124 122 124 96 L118 122 Q100 128 80 122 C66 114 58 102 56 88 C56 54 74 42 100 38 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
         <ellipse cx="102" cy="36" rx="14" ry="11" fill="${hairColor}" stroke="${outline}" stroke-width="1.3" />
         <rect x="92" y="34" width="18" height="7" rx="3" fill="#c9a14a" stroke="${outline}" stroke-width="1" />
         <path d="M148 76 C158 112 156 150 144 184" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.28" />
@@ -572,7 +738,7 @@ function renderBackHair(style: HairStyle, hairColor: string, outline: string): s
       </g>`;
     case 'ponytail':
       return `<g>
-        <path d="M100 44 C132 44 150 64 148 96 C164 126 168 168 152 198 C142 186 138 168 135 144 C131 158 128 166 124 172 C122 144 124 122 126 102 L72 134 L56 96 C54 64 70 44 100 44 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
+        <path d="M100 44 C132 44 150 64 148 96 C164 126 168 168 152 198 C142 186 138 168 135 144 C131 158 128 166 124 172 C122 144 124 122 126 102 L118 124 Q100 130 80 124 C66 116 58 106 56 96 C54 64 70 44 100 44 Z" fill="${hairColor}" stroke="${outline}" stroke-width="1.4" />
         <path d="M142 104 C154 134 156 162 148 184" fill="none" stroke="${sheen}" stroke-width="1.8" opacity="0.26" />
         <path d="M136 112 C145 138 146 164 140 182" fill="none" stroke="${dark}" stroke-width="1.3" opacity="0.58" />
       </g>`;
@@ -1338,7 +1504,7 @@ function renderAutoHeadgear(autoHat: WardrobeColors['autoHat'], outline: string)
   }
 }
 
-function renderAccessory(style: AccessoryStyle, outline: string): string {
+function renderAccessory(style: AccessoryStyle, outline: string, jawY = 142): string {
   switch (style) {
     case 'phoenix_hairpin':
       return `<g>
@@ -1426,15 +1592,21 @@ function renderAccessory(style: AccessoryStyle, outline: string): string {
         <path d="M58 51 Q100 18 142 51 Z" fill="#d9bc7a" stroke="#6e572b" stroke-width="1.5" />
         <path d="M36 53 Q100 62 164 53" fill="none" stroke="#9e7f43" stroke-width="1.1" stroke-dasharray="5 5" opacity="0.7" />
       </g>`;
-    case 'bamboo_hat':
+    case 'bamboo_hat': {
+      const knotY = Math.max(jawY + 4, 145);
       return `<g>
-        <!-- Wide conical bamboo douli hat with radial weave & chin cord -->
-        <path d="M62 66 L74 114 Q100 132 126 114 L138 66" fill="none" stroke="#3c2f1c" stroke-width="1.3" opacity="0.65" />
-        <path d="M12 60 Q100 4 188 60 Q100 46 12 60 Z" fill="#b89758" stroke="#4a391d" stroke-width="1.7" />
-        <path d="M26 57 Q100 18 174 57" fill="none" stroke="#dec083" stroke-width="1.2" opacity="0.55" />
-        <path d="M36 55 L100 16 L164 55 M62 52 L100 16 L138 52 M84 50 L100 16 L116 50" fill="none" stroke="#6e562c" stroke-width="1" opacity="0.62" />
-        <path d="M20 60 Q100 49 180 60" fill="none" stroke="rgba(42,28,16,0.28)" stroke-width="4" />
+        <!-- Conical bamboo douli hat: solid dome matching radial weave ribs & chin tie below jaw -->
+        <path d="M12 60 Q58 39 100 20 Q142 39 188 60 Q100 45 12 60 Z" fill="#b89758" stroke="#4a391d" stroke-width="1.7" stroke-linejoin="round" />
+        <path d="M26 57 Q100 22 174 57" fill="none" stroke="#dec083" stroke-width="1.2" opacity="0.58" />
+        <path d="M44 54 Q100 32 156 54" fill="none" stroke="#d9bc7a" stroke-width="1" opacity="0.5" />
+        <path d="M36 55 L100 21 L164 55 M62 52 L100 21 L138 52 M84 50 L100 21 L116 50" fill="none" stroke="#6e562c" stroke-width="1" opacity="0.62" />
+        <ellipse cx="100" cy="21" rx="6" ry="2.8" fill="#8f723e" stroke="#4a391d" stroke-width="1" />
+        <path d="M20 60 Q100 48 180 60" fill="none" stroke="rgba(42,28,16,0.28)" stroke-width="4" />
+        <!-- Chin tie knot & attached short ribbon tails positioned cleanly below the chin -->
+        <path d="M100 ${knotY} C96 ${knotY + 7} 93 ${knotY + 13} 91 ${knotY + 18} M100 ${knotY} C104 ${knotY + 7} 107 ${knotY + 13} 109 ${knotY + 18}" fill="none" stroke="#4a391d" stroke-width="1.35" stroke-linecap="round" opacity="0.82" />
+        <circle cx="100" cy="${knotY}" r="2.2" fill="#5c4729" stroke="#3c2f1c" stroke-width="0.9" />
       </g>`;
+    }
     case 'none':
     default:
       return '';
@@ -1498,7 +1670,32 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
   const frameInner = isInk ? '#4a3d2b' : '#c9b38e';
 
   const qiInnerColor =
-    qiRealm >= 5 ? 'rgba(230, 180, 62, 0.34)' : qiRealm >= 4 ? 'rgba(217, 172, 68, 0.28)' : 'rgba(76, 168, 142, 0.24)';
+    qiRealm >= 5
+      ? 'rgba(255, 206, 62, 0.72)'
+      : qiRealm >= 4
+        ? 'rgba(255, 198, 62, 0.56)'
+        : qiRealm >= 3
+          ? 'rgba(72, 206, 166, 0.48)'
+          : 'rgba(76, 188, 158, 0.36)';
+  const qiMidColor =
+    qiRealm >= 5
+      ? 'rgba(224, 58, 42, 0.52)'
+      : qiRealm >= 4
+        ? 'rgba(66, 196, 158, 0.32)'
+        : 'rgba(218, 178, 72, 0.2)';
+  const qiEclipseInner =
+    qiRealm >= 5
+      ? '#260b10'
+      : qiRealm >= 4
+        ? '#1a201b'
+        : '#172924';
+  const qiEclipseMid =
+    qiRealm >= 5
+      ? 'rgba(92, 18, 22, 0.62)'
+      : qiRealm >= 4
+        ? 'rgba(54, 42, 16, 0.42)'
+        : 'rgba(26, 66, 56, 0.28)';
+  const useQiGlowFilter = Boolean(showQiAura && qiRealm >= 2 && (options.size ?? 140) >= 52);
 
   const autoHat =
     effectiveRobeMode === 'auto' &&
@@ -1508,9 +1705,10 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
 
   const headgearMarkup = autoHat
     ? renderAutoHeadgear(autoHat, outline)
-    : renderAccessory(dna.accessoryStyle, outline);
+    : renderAccessory(dna.accessoryStyle, outline, face.jawY);
 
-  const qiMarkup = showQiAura ? renderQiAura(qiRealm, idPrefix, reducedMotion, isInk) : '';
+  const qiBackMarkup = showQiAura ? renderQiAuraBack(qiRealm, idPrefix, reducedMotion, isInk, useQiGlowFilter) : '';
+  const qiFrontMarkup = showQiAura ? renderQiAuraFront(qiRealm, idPrefix, reducedMotion, useQiGlowFilter) : '';
   const clipRect = showFrame ? `clip-path="url(#${idPrefix}-frame-clip)"` : '';
 
   // TRUE BABY STAGE (age 0–3): richly varied swaddled infants honoring DNA traits!
@@ -1523,7 +1721,7 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
     }
     const seed = Math.abs(bh);
     const variant = seed % 6; // 0..5 unique hair/cap style per gender
-    const charmChar = ['福', '壽', '平'][seed % 3];
+    const charmChar = ['โชค', 'ยืน', 'สงบ'][seed % 3];
 
     const boyPalettes: Array<[string, string]> = [
       ['#588276', '#e6c57a'], // jade & gold
@@ -1595,7 +1793,7 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
         <circle cx="133" cy="54" r="5" fill="${capTrim}" />
         <path d="M58 76 Q64 40 100 38 Q136 40 142 76 Q100 66 58 76 Z" fill="${capMain}" stroke="${outline}" stroke-width="1.5" />
         <path d="M59 75 Q100 65 141 75" fill="none" stroke="${capTrim}" stroke-width="4.5" stroke-linecap="round" />
-        <text x="100" y="61" font-size="13" font-family="serif" font-weight="800" fill="${capTrim}" text-anchor="middle">王</text>
+        <path d="M90 54 H110 M92 59 H108 M94 64 H106 M100 54 V64" fill="none" stroke="${capTrim}" stroke-width="2" stroke-linecap="round" />
       </g>`;
     } else if (gender === 'female') {
       if (variant === 0) {
@@ -1712,9 +1910,9 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       <path d="M40 220 Q42 152 68 136 Q100 124 132 136 Q158 152 160 220 Z" fill="${swaddleMain}" stroke="${outline}" stroke-width="1.7" />
       <path d="M56 146 Q100 184 148 152" fill="none" stroke="${swaddleTrim}" stroke-width="5" stroke-linecap="round" opacity="0.92" />
       <path d="M48 176 Q100 202 154 178" fill="none" stroke="${swaddleTrim}" stroke-width="3.5" opacity="0.72" />
-      <!-- Auspicious longevity lock charm (福 / 壽 / 平) -->
-      <ellipse cx="100" cy="158" rx="14" ry="9" fill="#e6be58" stroke="#7d5918" stroke-width="1.4" />
-      <text x="100" y="161.5" font-size="9.5" font-family="serif" font-weight="700" fill="#7d1e18" text-anchor="middle">${charmChar}</text>
+      <!-- Auspicious Thai longevity lock charm -->
+      <ellipse cx="100" cy="158" rx="16" ry="9.5" fill="#e6be58" stroke="#7d5918" stroke-width="1.4" />
+      <text x="100" y="161" font-size="8" font-family="sans-serif" font-weight="800" fill="#7d1e18" text-anchor="middle">${charmChar}</text>
       <!-- Tiny ears -->
       <ellipse cx="${100 - headRx - 2}" cy="96" rx="7.5" ry="10.5" fill="${skinTone}" stroke="${outline}" stroke-width="1.4" />
       <ellipse cx="${100 + headRx + 2}" cy="96" rx="7.5" ry="10.5" fill="${skinTone}" stroke="${outline}" stroke-width="1.4" />
@@ -1791,10 +1989,32 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       <stop offset="0%" stop-color="${haloColor}" />
       <stop offset="100%" stop-color="rgba(0,0,0,0)" />
     </radialGradient>
-    <radialGradient id="${idPrefix}-qi" cx="50%" cy="50%" r="50%">
-      <stop offset="40%" stop-color="${qiInnerColor}" />
+    <radialGradient id="${idPrefix}-qi" cx="50%" cy="48%" r="50%">
+      <stop offset="0%" stop-color="${qiInnerColor}" />
+      <stop offset="56%" stop-color="${qiMidColor}" />
       <stop offset="100%" stop-color="rgba(0,0,0,0)" />
     </radialGradient>
+    <radialGradient id="${idPrefix}-qi-eclipse" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="${qiEclipseInner}" />
+      <stop offset="58%" stop-color="${qiEclipseMid}" />
+      <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+    </radialGradient>
+    <linearGradient id="${idPrefix}-qi-flame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="${qiRealm >= 5 ? '#ff3d2e' : qiRealm >= 4 ? '#f59f24' : '#2ea885'}" />
+      <stop offset="55%" stop-color="${qiRealm >= 5 ? '#ffd046' : '#ffe073'}" />
+      <stop offset="100%" stop-color="rgba(255,250,214,0)" />
+    </linearGradient>
+    ${
+      useQiGlowFilter
+        ? `<filter id="${idPrefix}-qi-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="${qiRealm >= 5 ? '3.4' : qiRealm >= 4 ? '2.6' : '2'}" result="qiBlur" />
+      <feMerge>
+        <feMergeNode in="qiBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>`
+        : ''
+    }
     <radialGradient id="${idPrefix}-skin" cx="46%" cy="38%" r="65%">
       <stop offset="0%" stop-color="${skinHighlight}" />
       <stop offset="68%" stop-color="${skinTone}" />
@@ -1814,8 +2034,8 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
     <!-- Soft ink brush halo stroke -->
     <circle cx="100" cy="101" r="68" fill="none" stroke="${isInk ? '#8a7a5c' : '#7a6852'}" stroke-width="1" opacity="0.22" stroke-dasharray="90 12 38 10" />`}
 
-    <!-- Layer 2: Qi Aura Ring -->
-    ${qiMarkup}
+    <!-- Layer 2: Epic Multi-Layer Qi Aura (Back: Eclipse, Mandala, Sunburst, Bagua, Dragon Flames) -->
+    ${qiBackMarkup}
 
     <!-- Layer 3: Back Hair -->
     ${renderBackHair(effectiveHairStyle, aging.effectiveHairColor, outline)}
@@ -1878,6 +2098,9 @@ function buildPortraitSvgInner(options: PortraitRenderOptions, idPrefix: string)
       <!-- Layer 16: Accessories & Official / Imperial Headgear -->
       ${safeHeadgearMarkup}
     </g>
+
+    <!-- Layer 17: Foreground Qi Lightning Arcs & Soaring Spirit Embers -->
+    ${qiFrontMarkup}
   </g>
 
   ${
@@ -1949,6 +2172,7 @@ export const ChinesePortrait = forwardRef<SVGSVGElement, ChinesePortraitProps>(
             showQiAura,
             transparentBg,
             reducedMotion,
+            size,
           },
           idPrefix,
         ),
@@ -1966,9 +2190,19 @@ export const ChinesePortrait = forwardRef<SVGSVGElement, ChinesePortraitProps>(
         showQiAura,
         transparentBg,
         reducedMotion,
+        size,
         idPrefix,
       ],
     );
+
+    const qiFrameClass =
+      showQiAura && qiRealm >= 1
+        ? showFrame
+          ? `tm-qi-frame-${qiRealm}`
+          : transparentBg
+            ? `tm-qi-drop-${qiRealm}`
+            : ''
+        : '';
 
     return (
       <svg
@@ -1980,7 +2214,7 @@ export const ChinesePortrait = forwardRef<SVGSVGElement, ChinesePortraitProps>(
         data-portrait="true"
         role="img"
         aria-label={title ?? 'ภาพเหมือนตัวละคร'}
-        className={`tm-portrait ${className}`.trim()}
+        className={`tm-portrait ${qiFrameClass} ${className}`.trim()}
         style={{
           display: 'block',
           flexShrink: 0,

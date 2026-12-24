@@ -544,7 +544,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
               />
               <span
                 style={{
-                  fontSize: '0.68rem',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
                   color: 'var(--text-primary, #2b221a)',
                   whiteSpace: 'nowrap',
@@ -637,7 +637,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                           ? '2px solid var(--accent-cinnabar, #b22b22)'
                           : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
                         background: active
-                          ? 'rgba(178, 43, 34, 0.08)'
+                          ? 'var(--accent-cinnabar-soft, rgba(178, 43, 34, 0.12))'
                           : 'var(--bg-surface-elevated, #fff9ec)',
                         cursor: 'pointer',
                         minWidth: 0,
@@ -659,7 +659,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         transparentBg
                         reducedMotion
                       />
-                      <span style={{ fontSize: '0.68rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15 }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.2 }}>
                         {o.label}
                       </span>
                     </button>
@@ -670,7 +670,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
 
             <div>
               <div style={sectionLabelStyle}>โครงหน้า</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                 {FACE_OPTIONS.map((o) => {
                   const active = value.faceShape === o.id;
                   return (
@@ -683,13 +683,13 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         flexDirection: 'column',
                         alignItems: 'center',
                         gap: 2,
-                        padding: '3px 2px 4px',
+                        padding: '4px 3px 5px',
                         borderRadius: 10,
                         border: active
                           ? '2px solid var(--accent-cinnabar, #b22b22)'
                           : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
                         background: active
-                          ? 'rgba(178, 43, 34, 0.08)'
+                          ? 'var(--accent-cinnabar-soft, rgba(178, 43, 34, 0.12))'
                           : 'var(--bg-surface-elevated, #fff9ec)',
                         cursor: 'pointer',
                         minWidth: 0,
@@ -711,7 +711,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         transparentBg
                         reducedMotion
                       />
-                      <span style={{ fontSize: '0.64rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
                         {o.label}
                       </span>
                     </button>
@@ -770,7 +770,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
           <>
             <div>
               <div style={sectionLabelStyle}>ดวงตา ({EYE_OPTIONS.length} แบบ)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                 {EYE_OPTIONS.map((o) => {
                   const active = value.eyeStyle === o.id;
                   return (
@@ -782,20 +782,20 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: 2,
-                        padding: '3px 2px 4px',
+                        gap: 3,
+                        padding: '5px 4px 6px',
                         borderRadius: 9,
                         border: active
                           ? '2px solid var(--accent-cinnabar, #b22b22)'
                           : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
                         background: active
-                          ? 'rgba(178, 43, 34, 0.08)'
+                          ? 'var(--accent-cinnabar-soft, rgba(178, 43, 34, 0.12))'
                           : 'var(--bg-surface-elevated, #fff9ec)',
                         cursor: 'pointer',
                         minWidth: 0,
                       }}
                     >
-                      <div style={{ width: 42, height: 24, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#f5ebda' }}>
+                      <div style={{ width: 48, height: 26, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: 'var(--bg-surface-muted)' }}>
                         <div style={{ transform: 'scale(1.65) translateY(2px)' }}>
                           <ChinesePortrait
                             dna={{ ...value, eyeStyle: o.id, accessoryStyle: 'none', overrideRobe: 'custom' }}
@@ -815,7 +815,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                           />
                         </div>
                       </div>
-                      <span style={{ fontSize: '0.58rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
                         {o.label}
                       </span>
                     </button>
@@ -907,7 +907,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
           <>
             <div>
               <div style={sectionLabelStyle}>ทรงผม ({HAIR_OPTIONS.length} แบบ)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                 {HAIR_OPTIONS.map((o) => {
                   const active = value.hairStyle === o.id;
                   return (
@@ -920,13 +920,13 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         flexDirection: 'column',
                         alignItems: 'center',
                         gap: 2,
-                        padding: '3px 2px 4px',
+                        padding: '4px 3px 5px',
                         borderRadius: 10,
                         border: active
                           ? '2px solid var(--accent-cinnabar, #b22b22)'
                           : '1px solid var(--border-subtle, rgba(130, 104, 72, 0.3))',
                         background: active
-                          ? 'rgba(178, 43, 34, 0.08)'
+                          ? 'var(--accent-cinnabar-soft, rgba(178, 43, 34, 0.12))'
                           : 'var(--bg-surface-elevated, #fff9ec)',
                         cursor: 'pointer',
                         minWidth: 0,
@@ -948,7 +948,7 @@ export const AppearanceEditor: React.FC<AppearanceEditorProps> = ({
                         transparentBg
                         reducedMotion
                       />
-                      <span style={{ fontSize: '0.62rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary, #2b221a)', textAlign: 'center', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
                         {o.label}
                       </span>
                     </button>

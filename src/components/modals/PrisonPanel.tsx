@@ -19,7 +19,6 @@ import {
 } from '../../engine';
 import type { GameState, ThemeMode } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
-import { playSound } from '../../utils/audio';
 import { clamp } from '../../utils/rng';
 
 export interface PrisonPanelProps {
@@ -109,7 +108,7 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
         <div style={{ position: 'relative', zIndex: 1 }}>
           <div className="tm-row-between" style={{ marginBottom: '0.65rem', gap: '0.5rem' }}>
             <div className="tm-row" style={{ gap: '0.55rem' }}>
-              <SealBadge text="天牢" size={40} tone="cinnabar" reducedMotion={reducedMotion} />
+              <SealBadge text="คุก" size={40} tone="cinnabar" reducedMotion={reducedMotion} />
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.15rem', color: '#fdf3e2' }}>
                   คุกหลวงแห่งราชสำนัก
@@ -119,7 +118,16 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
                 </div>
               </div>
             </div>
-            <span className="tm-badge tm-badge-cinnabar" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
+            <span
+              className="tm-badge tm-badge-cinnabar"
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                background: 'rgba(184, 50, 39, 0.36)',
+                borderColor: 'rgba(255, 198, 188, 0.55)',
+                color: '#ffe6e1',
+              }}
+            >
               <Lock size={12} />
               เหลือ {prison.yearsRemaining} ปี
             </span>
@@ -233,14 +241,11 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
       </div>
 
       {/* 4 Prison Actions */}
-      <div className="tm-action-grid" style={{ gap: '0.55rem' }}>
+      <div className="tm-action-grid tm-prison-actions" style={{ gap: '0.55rem' }}>
         <button
           type="button"
           className="tm-action-card"
-          onClick={() => {
-            playSound('gong');
-            onAction(servePrisonYear(gameState), 'รอพ้นโทษ (+1 ปี)');
-          }}
+          onClick={() => onAction(servePrisonYear(gameState), 'รอพ้นโทษ (+1 ปี)')}
         >
           <span className="tm-action-card-title">
             <Clock size={16} />
@@ -257,10 +262,7 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
           type="button"
           className="tm-action-card"
           disabled={bribeRem < 1 || !canAffordBribe}
-          onClick={() => {
-            playSound('coin');
-            onAction(bribePrisonGuard(gameState), 'ติดสินบนผู้คุม');
-          }}
+          onClick={() => onAction(bribePrisonGuard(gameState), 'ติดสินบนผู้คุม')}
         >
           <span className="tm-action-card-title">
             <Coins size={16} />
@@ -282,10 +284,7 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
           type="button"
           className="tm-action-card"
           disabled={trainRem < 1}
-          onClick={() => {
-            playSound('sword');
-            onAction(trainInPrison(gameState), 'ฝึกวิชาในคุก');
-          }}
+          onClick={() => onAction(trainInPrison(gameState), 'ฝึกวิชาในคุก')}
         >
           <span className="tm-action-card-title">
             <Swords size={16} />
@@ -303,10 +302,7 @@ export const PrisonPanel: React.FC<PrisonPanelProps> = ({
           style={{
             borderColor: escapeRem > 0 ? 'var(--danger-border)' : undefined,
           }}
-          onClick={() => {
-            playSound('seal');
-            onAction(attemptPrisonEscape(gameState), 'วางแผนแหกคุก');
-          }}
+          onClick={() => onAction(attemptPrisonEscape(gameState), 'วางแผนแหกคุก')}
         >
           <span className="tm-action-card-title" style={{ color: 'var(--danger-text)' }}>
             <KeyRound size={16} />

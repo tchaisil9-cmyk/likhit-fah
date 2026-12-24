@@ -22,6 +22,7 @@ import {
   clampStats,
   getMaxApForState,
   hasTraitEffect,
+  isImprisoned,
 } from './helpers';
 import { buildAncestorRecord, evaluateNewAchievements } from './legacyEngine';
 
@@ -202,13 +203,14 @@ export function advanceYear(
   }
 
   // Prison countdown (supports structured PrisonState and legacy underworld.inPrisonYears)
+  const wasImprisoned = isImprisoned(state);
   let prison = state.prison ? { ...state.prison } : null;
-  if (prison && prison.yearsRemaining > 0) {
-    prison.yearsRemaining -= 1;
+  if (prison && prison.inPrison !== false && prison.yearsRemaining > 0) {
+    prison.yearsRemaining = Math.max(0, prison.yearsRemaining - 1);
     underworld.inPrisonYears = prison.yearsRemaining;
     stats = clampStats({ ...stats, health: stats.health - 4, mind: stats.mind - 6 });
     if (prison.yearsRemaining <= 0) {
-      prison = null;
+      prison = { ...prison, inPrison: false, yearsRemaining: 0 };
       underworld.inPrisonYears = 0;
       logs = appendLog(
         logs,
@@ -224,9 +226,12 @@ export function advanceYear(
       );
     }
   } else if (underworld.inPrisonYears > 0) {
-    underworld.inPrisonYears -= 1;
+    underworld.inPrisonYears = Math.max(0, underworld.inPrisonYears - 1);
     stats = clampStats({ ...stats, health: stats.health - 4, mind: stats.mind - 6 });
     if (underworld.inPrisonYears === 0) {
+      if (prison) {
+        prison = { ...prison, inPrison: false, yearsRemaining: 0 };
+      }
       logs = appendLog(
         logs,
         {
@@ -239,6 +244,11 @@ export function advanceYear(
         },
         rng,
       );
+    }
+  } else {
+    underworld.inPrisonYears = 0;
+    if (prison && prison.yearsRemaining <= 0) {
+      prison = { ...prison, inPrison: false, yearsRemaining: 0 };
     }
   }
 
@@ -295,15 +305,33 @@ export function advanceYear(
 
   // Court salary & Inner Palace allowance
   if (court.officeRank !== 0) {
-    court.yearsInOffice += 1;
-    const list = court.track === 'military' ? MILITARY_RANKS : CIVIL_RANKS;
-    const rankDef = list.find((r) => r.rank === court.officeRank);
-    if (rankDef) {
-      yearlyIncome += rankDef.yearlySalary;
+    if (wasImprisoned) {
+      // Suspend full official salary and stop generating new annual cases while jailed
+      court.annualCase = null;
+      court.annualCaseResolved = true;
+      logs = appendLog(
+        logs,
+        {
+          year: nextYear,
+          age: nextAge,
+          kind: 'court',
+          title: 'ระงับเบี้ยหวัดราชการชั่วคราว',
+          text: 'เบี้ยหวัดประจำปีและคดีความราชสำนักถูกระงับระหว่างต้องโทษในคุกหลวง',
+          tone: 'bad',
+        },
+        rng,
+      );
+    } else {
+      court.yearsInOffice += 1;
+      const list = court.track === 'military' ? MILITARY_RANKS : CIVIL_RANKS;
+      const rankDef = list.find((r) => r.rank === court.officeRank);
+      if (rankDef) {
+        yearlyIncome += rankDef.yearlySalary;
+      }
+      // Prepare fresh annual court case
+      court.annualCase = pick(COURT_CASES, rng);
+      court.annualCaseResolved = false;
     }
-    // Prepare fresh annual court case
-    court.annualCase = pick(COURT_CASES, rng);
-    court.annualCaseResolved = false;
 
     // Investigation & execution risk from corruption
     if (court.corruption >= 50) {
@@ -352,7 +380,7 @@ export function advanceYear(
     }
   }
 
-  if (character.gender === 'female' && !court.disguisedAsMale && court.innerPalaceRank >= 1) {
+  if (character.gender === 'female' && !court.disguisedAsMale && court.innerPalaceRank >= 1 && !wasImprisoned) {
     const pDef = INNER_PALACE_RANKS.find((r) => r.rank === court.innerPalaceRank);
     if (pDef) yearlyIncome += pDef.yearlyAllowance;
   }
@@ -400,7 +428,7 @@ export function advanceYear(
     }
   }
 
-  // Yearly living cost from age 16 if able to pay
+  // Yearly living cost from age 16 with smooth progressive scaling (no cliff at 800 wen)
   const livingCost = getAnnualLivingCost({
     character,
     businesses,
@@ -408,8 +436,10 @@ export function advanceYear(
     npcs,
     ownedLuxuries: state.ownedLuxuries,
   });
-  if (livingCost > 0 && silver > 800) {
-    silver = Math.max(0, silver - Math.min(silver, livingCost));
+  if (livingCost > 0 && silver > 0) {
+    const ratio = silver <= 300 ? 0 : silver >= 1500 ? 1 : (silver - 300) / 1200;
+    const charge = Math.min(silver, Math.round(livingCost * ratio));
+    silver = Math.max(0, silver - charge);
   }
 
   // NPC aging, mortality, jealousy & household schemes

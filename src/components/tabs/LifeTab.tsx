@@ -48,12 +48,18 @@ export const LifeTab: React.FC<LifeTabProps> = ({
           reducedMotion={reducedMotion}
           compact
           onRemedy={(w) => {
+            const hasOfficeOrSect =
+              state.court.officeRank !== 0 ||
+              state.court.innerPalaceRank > 0 ||
+              Boolean(state.jianghu.sectId);
             if (w.id.includes('disguise') || w.id.includes('investigation') || w.id.includes('execution')) {
-              onOpenTab('work');
-            } else if (w.id.includes('vendetta')) {
-              onOpenTab('work');
+              onOpenTab(state.court.officeRank !== 0 || state.court.innerPalaceRank > 0 ? 'work' : 'activities');
+            } else if (w.id.includes('vendetta') || w.id.includes('bounty')) {
+              onOpenTab(hasOfficeOrSect ? 'work' : 'activities');
             } else if (w.id.includes('jealousy') || w.id.includes('heir')) {
               onOpenTab('relations');
+            } else if (w.id.includes('debt') || w.id.includes('pawn') || w.id.includes('wealth')) {
+              onOpenTab('wealth');
             } else {
               onOpenTab('activities');
             }

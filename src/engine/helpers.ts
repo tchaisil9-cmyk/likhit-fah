@@ -92,10 +92,24 @@ export function applyStatDelta(base: CoreStats, delta?: Partial<CoreStats>): Cor
   });
 }
 
-/** Calculate effective stats factoring in active illnesses, poisons, and heirloom bonuses. */
+/** Single source of truth for whether the character is currently imprisoned. */
+export function isImprisoned(
+  state: Pick<GameState, 'prison' | 'underworld'> | {
+    prison?: GameState['prison'];
+    underworld?: Pick<GameState['underworld'], 'inPrisonYears'>;
+  },
+): boolean {
+  const prisonRem =
+    state.prison && state.prison.inPrison !== false ? state.prison.yearsRemaining : 0;
+  const legacyRem = state.underworld?.inPrisonYears ?? 0;
+  return prisonRem > 0 || legacyRem > 0;
+}
+
+/** Calculate effective stats factoring in active illnesses, poisons, and unpawned heirloom bonuses. */
 export function getEffectiveStats(state: Pick<GameState, 'stats' | 'character' | 'heirlooms'>): CoreStats {
   let effective: CoreStats = { ...state.stats };
   for (const heirloom of state.heirlooms) {
+    if (heirloom.pawned) continue;
     effective = applyStatDelta(effective, heirloom.bonuses);
   }
   for (const cond of state.character.conditions) {

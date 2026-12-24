@@ -25,8 +25,11 @@ const SEAL_PALETTE: Record<SealTone, { fill: string; stroke: string; paper: stri
 };
 
 function splitSealChars(raw: string): string[] {
-  const chars = Array.from(raw.trim()).slice(0, 4);
-  return chars.length > 0 ? chars : ['印'];
+  const clean = raw.trim();
+  if (!clean) return ['ตรา'];
+  // Keep Thai words intact on a single line so combining vowels/tone marks never break!
+  if (/[\u0e00-\u0e7f]/.test(clean)) return [clean];
+  return Array.from(clean).slice(0, 4);
 }
 
 export const SealBadge: React.FC<SealBadgeProps> = ({
@@ -50,6 +53,26 @@ export const SealBadge: React.FC<SealBadgeProps> = ({
   const shouldAnimate = animate && !reducedMotion;
 
   const renderChars = () => {
+    const isThai = /[\u0e00-\u0e7f]/.test(chars[0] ?? '');
+    if (isThai) {
+      const label = chars[0];
+      const len = label.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, '').length;
+      const fontSize = len <= 2 ? 33 : len <= 3 ? 27 : len <= 4 ? 22 : len <= 6 ? 17 : 14;
+      return (
+        <text
+          x="50"
+          y="52"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={fg}
+          fontSize={fontSize}
+          fontWeight="800"
+          fontFamily='"Noto Sans Thai", "Sarabun", "Leelawadee UI", sans-serif'
+        >
+          {label}
+        </text>
+      );
+    }
     const fontFamily = '"Noto Serif SC", "PingFang SC", "Songti SC", "KaiTi", serif';
     if (chars.length === 1) {
       return (
@@ -323,21 +346,6 @@ export const StatBar: React.FC<StatBarProps> = ({
           }}
         >
           {icon && <span style={{ display: 'inline-flex', opacity: 0.85 }}>{icon}</span>}
-          {hanzi && (
-            <span
-              style={{
-                fontFamily: '"Noto Serif SC", "Songti SC", serif',
-                fontSize: compact ? '0.68rem' : '0.76rem',
-                color: 'var(--text-muted, #6f5d47)',
-                border: '1px solid var(--border-subtle, rgba(130,104,72,0.35))',
-                borderRadius: 3,
-                padding: '0 3px',
-                lineHeight: 1.15,
-              }}
-            >
-              {hanzi}
-            </span>
-          )}
           <span>{label}</span>
           {sublabel && (
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #7a664f)', fontWeight: 400 }}>
@@ -564,7 +572,7 @@ export const WarningBanner: React.FC<WarningBannerProps> = ({
             }}
           >
             <SealBadge
-              text={isCritical ? '危' : '警'}
+              text={isCritical ? 'ภัย' : 'เตือน'}
               size={compact ? 28 : 34}
               tone={isCritical ? 'cinnabar' : 'gold'}
               animate={isCritical}

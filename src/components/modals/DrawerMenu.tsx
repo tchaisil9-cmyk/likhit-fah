@@ -120,7 +120,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
       >
         <div className="tm-row-between">
           <div className="tm-row">
-            <SealBadge text="錄" size={28} tone="cinnabar" reducedMotion={reducedMotion} />
+            <SealBadge text="สมุด" size={30} tone="cinnabar" reducedMotion={reducedMotion} />
             <strong>สารบบแห่งลิขิตฟ้า</strong>
           </div>
           <button type="button" className="tm-icon-btn" onClick={onClose} aria-label="ปิดหน้าต่าง">
@@ -398,7 +398,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                     className={`tm-achievement-card ${unlocked ? 'unlocked' : 'locked'}`}
                   >
                     <SealBadge
-                      text={ach.hanzi}
+                      text={unlocked ? 'ตรา' : 'ล็อก'}
                       size={32}
                       tone={unlocked ? 'cinnabar' : 'ink'}
                       reducedMotion={reducedMotion}

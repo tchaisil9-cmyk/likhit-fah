@@ -363,8 +363,15 @@ export function startDiceMinigame(params: {
   canDetectCheat: boolean;
   maxRounds?: number;
   title?: string;
+  availableBankroll?: Currency;
 }): DiceMinigameState {
-  const safeBet = Math.max(500, Math.round(params.betAmount));
+  const startingBankroll =
+    params.availableBankroll !== undefined
+      ? Math.max(0, Math.round(params.availableBankroll))
+      : undefined;
+  const rawBet = Math.max(500, Math.round(params.betAmount));
+  const safeBet =
+    startingBankroll !== undefined ? Math.min(rawBet, startingBankroll) : rawBet;
   return {
     kind: 'dice',
     title: params.title ?? 'โต๊ะทอยเต๋าโรงบ่อนกลางเมือง',
@@ -373,10 +380,13 @@ export function startDiceMinigame(params: {
     dice: null,
     dealerSuspicion: 15,
     dealerCheated: false,
+    lastRoundDealerCheated: false,
     canDetectCheat: params.canDetectCheat,
     roundsPlayed: 0,
     maxRounds: params.maxRounds ?? 5,
     netProfit: 0,
+    startingBankroll,
+    availableBankroll: startingBankroll,
     accuseResult: null,
     qiCheatActive: false,
     qiCheatUsedCount: 0,
@@ -395,14 +405,19 @@ function resolveQiCheatDetection(
   playerMartial: number,
   qiRealm: QiRealm,
   rng: RngFn,
+  options?: { cheatCount?: number; highMultiplier?: boolean },
 ): {
   caught: boolean;
   fendedOffThugs: boolean;
   arrestedBySoldiers: boolean;
   narrative: string;
 } {
-  const catchChance =
-    playerSuspicion >= 35 ? clamp((playerSuspicion - 20) / 100, 0.18, 0.85) : 0;
+  const cheatCount = Math.max(1, options?.cheatCount ?? 1);
+  const roundRamp = Math.max(0, cheatCount - 1) * 0.16;
+  const suspRamp = Math.max(0, playerSuspicion) * 0.0025;
+  const multRamp = options?.highMultiplier ? 0.18 : 0;
+  // Real non-zero catch risk starting from the very first cheat use
+  const catchChance = clamp(0.05 + roundRamp + suspRamp + multRamp, 0.06, 0.92);
   if (rng() >= catchChance) {
     return { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
   }
@@ -439,12 +454,21 @@ export function setDiceBet(
   state: DiceMinigameState,
   selectedBet: DiceBetType,
   betAmount?: Currency,
+  maxBankroll?: Currency,
 ): DiceMinigameState {
   if (state.finished) return state;
+  const cap = maxBankroll ?? state.availableBankroll;
+  let nextBet = state.betAmount;
+  if (betAmount !== undefined) {
+    const requested = Math.max(500, Math.round(betAmount));
+    nextBet = cap !== undefined ? Math.min(requested, Math.max(0, Math.floor(cap))) : requested;
+  } else if (cap !== undefined) {
+    nextBet = Math.min(nextBet, Math.max(0, Math.floor(cap)));
+  }
   return {
     ...state,
     selectedBet,
-    betAmount: betAmount !== undefined ? Math.max(500, Math.round(betAmount)) : state.betAmount,
+    betAmount: nextBet,
   };
 }
 
@@ -472,24 +496,45 @@ export function rollDiceRound(
 ): DiceMinigameState {
   if (state.finished) return state;
 
+  if (state.availableBankroll !== undefined && state.availableBankroll <= 0) {
+    return {
+      ...state,
+      betAmount: 0,
+      finished: true,
+      feedbackText: 'ทรัพย์สินในถุงหมดเกลี้ยงแล้ว ไม่สามารถวางเดิมพันต่อได้',
+    };
+  }
+
+  const effectiveBet =
+    state.availableBankroll !== undefined
+      ? Math.min(state.betAmount, state.availableBankroll)
+      : state.betAmount;
+
   let d1 = rangeInt(1, 6, rng);
   let d2 = rangeInt(1, 6, rng);
   let d3 = rangeInt(1, 6, rng);
   let dice: [number, number, number] = [d1, d2, d3];
 
   const baseOutcome = evaluateDiceBet(state.selectedBet, dice);
-  const cheatChance = state.betAmount >= 5000 ? 0.34 : 0.22;
+  // Balanced dealer cheat rate: 10% low stake, 15% high stake
+  const cheatChance = effectiveBet >= 5000 ? 0.15 : 0.10;
   let dealerCheated = false;
 
+  const isHighMultBet = state.selectedBet === 'triple';
   const usedQiCheat = Boolean(state.qiCheatActive);
   let qiCheatUsedCount = state.qiCheatUsedCount ?? 0;
   let playerSuspicion = state.playerSuspicion ?? 0;
 
   if (usedQiCheat) {
     qiCheatUsedCount += 1;
-    playerSuspicion = clamp(playerSuspicion + rangeInt(28, 38, rng), 0, 100);
-    // Force roll to favor player's selected bet with high chance (~85%)
-    if (!baseOutcome.won && rng() < 0.85) {
+    playerSuspicion = clamp(
+      playerSuspicion + (isHighMultBet ? rangeInt(36, 48, rng) : rangeInt(28, 38, rng)),
+      0,
+      100,
+    );
+    // High-multiplier triple bets only nudge odds modestly instead of near-guaranteed payouts
+    const nudgeChance = isHighMultBet ? 0.28 : 0.78;
+    if (!baseOutcome.won && rng() < nudgeChance) {
       if (state.selectedBet === 'big') dice = [4, 5, 6];
       else if (state.selectedBet === 'small') dice = [1, 2, 3];
       else if (state.selectedBet === 'odd') dice = [2, 3, 4];
@@ -514,9 +559,9 @@ export function rollDiceRound(
   }
 
   const finalOutcome = evaluateDiceBet(state.selectedBet, dice);
-  const delta = finalOutcome.won
-    ? Math.round(state.betAmount * finalOutcome.mult)
-    : -state.betAmount;
+  const rawDelta = finalOutcome.won
+    ? Math.round(effectiveBet * finalOutcome.mult)
+    : -effectiveBet;
 
   const sum = dice[0] + dice[1] + dice[2];
   const betLabel: Record<DiceBetType, string> = {
@@ -536,22 +581,42 @@ export function rollDiceRound(
       : '';
 
   const nextRounds = state.roundsPlayed + 1;
-  const nextProfit = state.netProfit + delta;
   const detect = usedQiCheat
-    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng, {
+        cheatCount: qiCheatUsedCount,
+        highMultiplier: isHighMultBet,
+      })
     : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
-  const finished = nextRounds >= state.maxRounds || detect.caught;
+  const thugPenalty = detect.caught && !detect.fendedOffThugs ? effectiveBet : 0;
+
+  let nextAvailable = state.availableBankroll;
+  let nextProfit: number;
+  if (state.availableBankroll !== undefined) {
+    nextAvailable = Math.max(0, state.availableBankroll + rawDelta - thugPenalty);
+    nextProfit =
+      state.startingBankroll !== undefined
+        ? nextAvailable - state.startingBankroll
+        : state.netProfit + (nextAvailable - state.availableBankroll);
+  } else {
+    nextProfit = state.netProfit + rawDelta - thugPenalty;
+  }
+
+  const bustedOut = nextAvailable !== undefined && nextAvailable <= 0;
+  const finished = nextRounds >= state.maxRounds || detect.caught || bustedOut;
   const msg = `ตาที่ ${nextRounds}: ออก [${dice.join('-')}] รวม ${sum} แต้ม (แทง${betLabel[state.selectedBet]}) ${
-    finalOutcome.won ? `ชนะ +${formatCurrency(delta, { compact: true })}` : `แพ้ ${formatCurrency(delta, { compact: true })}`
+    finalOutcome.won ? `ชนะ +${formatCurrency(rawDelta, { compact: true })}` : `แพ้ ${formatCurrency(rawDelta, { compact: true })}`
   }${suspiciousClue}`;
 
   return {
     ...state,
+    betAmount: nextAvailable !== undefined ? Math.min(state.betAmount, nextAvailable) : state.betAmount,
     dice,
     dealerCheated,
+    lastRoundDealerCheated: dealerCheated,
     dealerSuspicion: clamp(state.dealerSuspicion + (dealerCheated ? 28 : 4), 0, 100),
     roundsPlayed: nextRounds,
-    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
+    netProfit: nextProfit,
+    availableBankroll: nextAvailable,
     accuseResult: null,
     qiCheatActive: false,
     qiCheatUsedCount,
@@ -562,9 +627,11 @@ export function rollDiceRound(
     finished,
     feedbackText: detect.caught
       ? detect.narrative
-      : finished
-        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
-        : msg,
+      : bustedOut
+        ? `เงินทุนหมดเกลี้ยงแล้ว! ${msg}`
+        : finished
+          ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+          : msg,
     log: detect.caught
       ? [...state.log.slice(-7), msg, detect.narrative]
       : [...state.log.slice(-8), msg],
@@ -586,13 +653,20 @@ export function accuseDiceDealer(
 
   if (state.dealerCheated && rng() < detectChance) {
     const compensation = Math.round(state.betAmount * 2);
-    const nextProfit = state.netProfit + compensation;
+    const nextAvailable =
+      state.availableBankroll !== undefined ? state.availableBankroll + compensation : undefined;
+    const nextProfit =
+      state.startingBankroll !== undefined && nextAvailable !== undefined
+        ? nextAvailable - state.startingBankroll
+        : state.netProfit + compensation;
     const msg = `จับได้คาหนังคาเขา! ลูกเต๋ามีตะกั่วถ่วง เจ้ามือยอมจ่ายค่าปิดปาก ${formatCurrency(compensation, { compact: true })}`;
     return {
       ...state,
       dealerCheated: false,
+      lastRoundDealerCheated: false,
       dealerSuspicion: 0,
       netProfit: nextProfit,
+      availableBankroll: nextAvailable,
       accuseResult: msg,
       feedbackText: msg,
       finished: true,
@@ -601,7 +675,12 @@ export function accuseDiceDealer(
   }
 
   const penalty = Math.round(state.betAmount);
-  const nextProfit = state.netProfit - penalty;
+  const nextAvailable =
+    state.availableBankroll !== undefined ? Math.max(0, state.availableBankroll - penalty) : undefined;
+  const nextProfit =
+    state.startingBankroll !== undefined && nextAvailable !== undefined
+      ? nextAvailable - state.startingBankroll
+      : state.netProfit - penalty;
   const msg = state.dealerCheated
     ? 'เจ้ามือไหวพริบไวสลับเต๋าทัน เจ้าไม่มีหลักฐานจึงถูกปรับเงินเสียหน้า!'
     : 'ตรวจไม่พบกลโกง เจ้ามือและนักเลงประจำบ่อนไม่พอใจ สั่งปรับเงินชดเชยชื่อเสียง!';
@@ -609,10 +688,12 @@ export function accuseDiceDealer(
   return {
     ...state,
     netProfit: nextProfit,
+    availableBankroll: nextAvailable,
+    betAmount: nextAvailable !== undefined ? Math.min(state.betAmount, nextAvailable) : state.betAmount,
     accuseResult: msg,
     feedbackText: msg,
     dealerSuspicion: clamp(state.dealerSuspicion - 15, 0, 100),
-    finished: state.roundsPlayed >= state.maxRounds,
+    finished: state.roundsPlayed >= state.maxRounds || (nextAvailable !== undefined && nextAvailable <= 0),
     log: [...state.log.slice(-8), msg],
   };
 }
@@ -641,8 +722,15 @@ export function startFanTanMinigame(params: {
   betAmount: Currency;
   maxRounds?: number;
   title?: string;
+  availableBankroll?: Currency;
 }): FanTanMinigameState {
-  const safeBet = Math.max(500, Math.round(params.betAmount));
+  const startingBankroll =
+    params.availableBankroll !== undefined
+      ? Math.max(0, Math.round(params.availableBankroll))
+      : undefined;
+  const rawBet = Math.max(500, Math.round(params.betAmount));
+  const safeBet =
+    startingBankroll !== undefined ? Math.min(rawBet, startingBankroll) : rawBet;
   return {
     kind: 'fantan',
     title: params.title ?? 'ทายถ้วยซ่อนเม็ด (ฟานถาน)',
@@ -653,6 +741,8 @@ export function startFanTanMinigame(params: {
     roundsPlayed: 0,
     maxRounds: params.maxRounds ?? 5,
     netProfit: 0,
+    startingBankroll,
+    availableBankroll: startingBankroll,
     qiCheatActive: false,
     qiCheatUsedCount: 0,
     playerSuspicion: 0,
@@ -669,12 +759,21 @@ export function setFanTanBet(
   state: FanTanMinigameState,
   selectedBet: FanTanBetType,
   betAmount?: Currency,
+  maxBankroll?: Currency,
 ): FanTanMinigameState {
   if (state.finished) return state;
+  const cap = maxBankroll ?? state.availableBankroll;
+  let nextBet = state.betAmount;
+  if (betAmount !== undefined) {
+    const requested = Math.max(500, Math.round(betAmount));
+    nextBet = cap !== undefined ? Math.min(requested, Math.max(0, Math.floor(cap))) : requested;
+  } else if (cap !== undefined) {
+    nextBet = Math.min(nextBet, Math.max(0, Math.floor(cap)));
+  }
   return {
     ...state,
     selectedBet,
-    betAmount: betAmount !== undefined ? Math.max(500, Math.round(betAmount)) : state.betAmount,
+    betAmount: nextBet,
   };
 }
 
@@ -697,6 +796,21 @@ export function playFanTanRound(
   qiRealm: QiRealm = 0,
 ): FanTanMinigameState {
   if (state.finished) return state;
+
+  if (state.availableBankroll !== undefined && state.availableBankroll <= 0) {
+    return {
+      ...state,
+      betAmount: 0,
+      finished: true,
+      feedbackText: 'ทรัพย์สินในถุงหมดเกลี้ยงแล้ว ไม่สามารถวางเดิมพันต่อได้',
+    };
+  }
+
+  const effectiveBet =
+    state.availableBankroll !== undefined
+      ? Math.min(state.betAmount, state.availableBankroll)
+      : state.betAmount;
+
   let beads = rangeInt(12, 36, rng);
   const toRem = (n: number): 1 | 2 | 3 | 4 => ((n % 4) === 0 ? 4 : (n % 4) as 1 | 2 | 3 | 4);
   const evalWin = (bet: FanTanBetType, rem: 1 | 2 | 3 | 4): { won: boolean; mult: number } => {
@@ -706,15 +820,21 @@ export function playFanTanRound(
     return { won: rem === want, mult: 3 };
   };
 
+  const isHighMultBet = state.selectedBet.startsWith('rem');
   const usedQiCheat = state.qiCheatActive;
   let qiCheatUsedCount = state.qiCheatUsedCount;
   let playerSuspicion = state.playerSuspicion;
 
   if (usedQiCheat) {
     qiCheatUsedCount += 1;
-    playerSuspicion = clamp(playerSuspicion + rangeInt(26, 36, rng), 0, 100);
+    playerSuspicion = clamp(
+      playerSuspicion + (isHighMultBet ? rangeInt(30, 42, rng) : rangeInt(26, 36, rng)),
+      0,
+      100,
+    );
     const currentOutcome = evalWin(state.selectedBet, toRem(beads));
-    if (!currentOutcome.won && rng() < 0.85) {
+    const nudgeChance = isHighMultBet ? 0.58 : 0.78;
+    if (!currentOutcome.won && rng() < nudgeChance) {
       if (state.selectedBet === 'odd') beads = beads % 2 === 1 ? beads : beads + 1;
       else if (state.selectedBet === 'even') beads = beads % 2 === 0 ? beads : beads + 1;
       else {
@@ -726,24 +846,42 @@ export function playFanTanRound(
 
   const remainder = toRem(beads);
   const outcome = evalWin(state.selectedBet, remainder);
-  const delta = outcome.won ? Math.round(state.betAmount * outcome.mult) : -state.betAmount;
+  const rawDelta = outcome.won ? Math.round(effectiveBet * outcome.mult) : -effectiveBet;
   const detect = usedQiCheat
-    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng, {
+        cheatCount: qiCheatUsedCount,
+        highMultiplier: isHighMultBet,
+      })
     : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+  const thugPenalty = detect.caught && !detect.fendedOffThugs ? effectiveBet : 0;
+
+  let nextAvailable = state.availableBankroll;
+  let nextProfit: number;
+  if (state.availableBankroll !== undefined) {
+    nextAvailable = Math.max(0, state.availableBankroll + rawDelta - thugPenalty);
+    nextProfit =
+      state.startingBankroll !== undefined
+        ? nextAvailable - state.startingBankroll
+        : state.netProfit + (nextAvailable - state.availableBankroll);
+  } else {
+    nextProfit = state.netProfit + rawDelta - thugPenalty;
+  }
 
   const nextRounds = state.roundsPlayed + 1;
-  const nextProfit = state.netProfit + delta;
-  const finished = nextRounds >= state.maxRounds || detect.caught;
+  const bustedOut = nextAvailable !== undefined && nextAvailable <= 0;
+  const finished = nextRounds >= state.maxRounds || detect.caught || bustedOut;
   const msg = `ตาที่ ${nextRounds}: เปิดถ้วยพบ ${beads} เม็ด (เศษ ${remainder}) แทง${FANTAN_LABELS[state.selectedBet]} ${
-    outcome.won ? `ชนะ +${formatCurrency(delta, { compact: true })}` : `แพ้ ${formatCurrency(delta, { compact: true })}`
+    outcome.won ? `ชนะ +${formatCurrency(rawDelta, { compact: true })}` : `แพ้ ${formatCurrency(rawDelta, { compact: true })}`
   }${usedQiCheat ? ' — แผ่ปราณหยั่งรู้ใต้ถ้วย!' : ''}`;
 
   return {
     ...state,
+    betAmount: nextAvailable !== undefined ? Math.min(state.betAmount, nextAvailable) : state.betAmount,
     beadCount: beads,
     remainder,
     roundsPlayed: nextRounds,
-    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
+    netProfit: nextProfit,
+    availableBankroll: nextAvailable,
     qiCheatActive: false,
     qiCheatUsedCount,
     playerSuspicion,
@@ -753,9 +891,11 @@ export function playFanTanRound(
     finished,
     feedbackText: detect.caught
       ? detect.narrative
-      : finished
-        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
-        : msg,
+      : bustedOut
+        ? `เงินทุนหมดเกลี้ยงแล้ว! ${msg}`
+        : finished
+          ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+          : msg,
     log: detect.caught
       ? [...state.log.slice(-7), msg, detect.narrative]
       : [...state.log.slice(-8), msg],
@@ -777,8 +917,15 @@ export function startPaiGowMinigame(params: {
   betAmount: Currency;
   maxRounds?: number;
   title?: string;
+  availableBankroll?: Currency;
 }): PaiGowMinigameState {
-  const safeBet = Math.max(500, Math.round(params.betAmount));
+  const startingBankroll =
+    params.availableBankroll !== undefined
+      ? Math.max(0, Math.round(params.availableBankroll))
+      : undefined;
+  const rawBet = Math.max(500, Math.round(params.betAmount));
+  const safeBet =
+    startingBankroll !== undefined ? Math.min(rawBet, startingBankroll) : rawBet;
   return {
     kind: 'paigow',
     title: params.title ?? 'ไพ่แต้มจีนโบราณ (ไพ่เก้า)',
@@ -791,6 +938,8 @@ export function startPaiGowMinigame(params: {
     roundsPlayed: 0,
     maxRounds: params.maxRounds ?? 5,
     netProfit: 0,
+    startingBankroll,
+    availableBankroll: startingBankroll,
     qiCheatActive: false,
     qiCheatUsedCount: 0,
     playerSuspicion: 0,
@@ -803,11 +952,18 @@ export function startPaiGowMinigame(params: {
   };
 }
 
-export function setPaiGowBet(state: PaiGowMinigameState, betAmount: Currency): PaiGowMinigameState {
+export function setPaiGowBet(
+  state: PaiGowMinigameState,
+  betAmount: Currency,
+  maxBankroll?: Currency,
+): PaiGowMinigameState {
   if (state.finished) return state;
+  const cap = maxBankroll ?? state.availableBankroll;
+  const requested = Math.max(500, Math.round(betAmount));
+  const nextBet = cap !== undefined ? Math.min(requested, Math.max(0, Math.floor(cap))) : requested;
   return {
     ...state,
-    betAmount: Math.max(500, Math.round(betAmount)),
+    betAmount: nextBet,
   };
 }
 
@@ -830,6 +986,21 @@ export function playPaiGowRound(
   qiRealm: QiRealm = 0,
 ): PaiGowMinigameState {
   if (state.finished) return state;
+
+  if (state.availableBankroll !== undefined && state.availableBankroll <= 0) {
+    return {
+      ...state,
+      betAmount: 0,
+      finished: true,
+      feedbackText: 'ทรัพย์สินในถุงหมดเกลี้ยงแล้ว ไม่สามารถวางเดิมพันต่อได้',
+    };
+  }
+
+  const effectiveBet =
+    state.availableBankroll !== undefined
+      ? Math.min(state.betAmount, state.availableBankroll)
+      : state.betAmount;
+
   let playerTiles: [number, number] = [rangeInt(1, 6, rng), rangeInt(1, 6, rng)];
   let dealerTiles: [number, number] = [rangeInt(1, 6, rng), rangeInt(1, 6, rng)];
 
@@ -845,7 +1016,7 @@ export function playPaiGowRound(
   if (usedQiCheat) {
     qiCheatUsedCount += 1;
     playerSuspicion = clamp(playerSuspicion + rangeInt(27, 37, rng), 0, 100);
-    if (rng() < 0.85) {
+    if (rng() < 0.78) {
       playerTiles = [4, 5]; // 9 points!
       if (dealerTiles[0] === dealerTiles[1]) dealerTiles = [2, 3];
     }
@@ -862,26 +1033,43 @@ export function playPaiGowRound(
     lastOutcome = pEval.mod > dEval.mod ? 'win' : pEval.mod < dEval.mod ? 'lose' : 'push';
   }
 
-  const delta = lastOutcome === 'win' ? state.betAmount : lastOutcome === 'lose' ? -state.betAmount : 0;
+  const rawDelta = lastOutcome === 'win' ? effectiveBet : lastOutcome === 'lose' ? -effectiveBet : 0;
   const detect = usedQiCheat
-    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng)
+    ? resolveQiCheatDetection(playerSuspicion, playerMartial, qiRealm, rng, {
+        cheatCount: qiCheatUsedCount,
+      })
     : { caught: false, fendedOffThugs: false, arrestedBySoldiers: false, narrative: '' };
+  const thugPenalty = detect.caught && !detect.fendedOffThugs ? effectiveBet : 0;
+
+  let nextAvailable = state.availableBankroll;
+  let nextProfit: number;
+  if (state.availableBankroll !== undefined) {
+    nextAvailable = Math.max(0, state.availableBankroll + rawDelta - thugPenalty);
+    nextProfit =
+      state.startingBankroll !== undefined
+        ? nextAvailable - state.startingBankroll
+        : state.netProfit + (nextAvailable - state.availableBankroll);
+  } else {
+    nextProfit = state.netProfit + rawDelta - thugPenalty;
+  }
 
   const nextRounds = state.roundsPlayed + 1;
-  const nextProfit = state.netProfit + delta;
-  const finished = nextRounds >= state.maxRounds || detect.caught;
-  const label = lastOutcome === 'win' ? `ชนะ +${formatCurrency(delta, { compact: true })}` : lastOutcome === 'lose' ? `แพ้ ${formatCurrency(delta, { compact: true })}` : 'เสมอ';
+  const bustedOut = nextAvailable !== undefined && nextAvailable <= 0;
+  const finished = nextRounds >= state.maxRounds || detect.caught || bustedOut;
+  const label = lastOutcome === 'win' ? `ชนะ +${formatCurrency(rawDelta, { compact: true })}` : lastOutcome === 'lose' ? `แพ้ ${formatCurrency(rawDelta, { compact: true })}` : 'เสมอ';
   const msg = `ตาที่ ${nextRounds}: เจ้า [${playerTiles.join('+')}=${pEval.isPair ? 'คู่!' : `${pEval.mod} แต้ม`}] vs เจ้ามือ [${dealerTiles.join('+')}=${dEval.isPair ? 'คู่!' : `${dEval.mod} แต้ม`}] → ${label}${usedQiCheat ? ' — สลับไพ่ด้วยลมปราณ!' : ''}`;
 
   return {
     ...state,
+    betAmount: nextAvailable !== undefined ? Math.min(state.betAmount, nextAvailable) : state.betAmount,
     playerTiles,
     dealerTiles,
     playerScore: pEval.mod,
     dealerScore: dEval.mod,
     lastOutcome,
     roundsPlayed: nextRounds,
-    netProfit: detect.caught && !detect.fendedOffThugs ? nextProfit - state.betAmount : nextProfit,
+    netProfit: nextProfit,
+    availableBankroll: nextAvailable,
     qiCheatActive: false,
     qiCheatUsedCount,
     playerSuspicion,
@@ -891,9 +1079,11 @@ export function playPaiGowRound(
     finished,
     feedbackText: detect.caught
       ? detect.narrative
-      : finished
-        ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
-        : msg,
+      : bustedOut
+        ? `เงินทุนหมดเกลี้ยงแล้ว! ${msg}`
+        : finished
+          ? `ครบ ${state.maxRounds} ตาแล้ว ผลสุทธิ ${formatCurrency(nextProfit, { compact: true, signed: true })}`
+          : msg,
     log: detect.caught
       ? [...state.log.slice(-7), msg, detect.narrative]
       : [...state.log.slice(-8), msg],
@@ -922,6 +1112,7 @@ export function startHaggleMinigame(params: {
   marketPrice: Currency;
   rumorHint: string;
   maxRounds?: number;
+  escortHired?: boolean;
 }): HaggleMinigameState {
   const market = Math.max(100, Math.round(params.marketPrice));
   const merchantPrice =
@@ -961,6 +1152,8 @@ export function startHaggleMinigame(params: {
     finished: false,
     dealClosed: false,
     finalUnitPrice: merchantPrice,
+    escortHired: Boolean(params.escortHired),
+    banditEvent: null,
     feedbackText:
       params.mode === 'buy'
         ? `พ่อค้าเปิดราคาที่ ${formatCurrency(merchantPrice)}/หน่วย (สูงกว่าราคากลาง ${formatCurrency(merchantPrice - market)}) ลองต่อรองหรือยื่นราคายุติธรรมใกล้ราคากลาง`

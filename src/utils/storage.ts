@@ -5,7 +5,7 @@ import type {
   SaveSlotMeta,
 } from '../types/game';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const SAVE_SLOT_IDS = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5'] as const;
 export const AUTO_SAVE_KEY = 'tianming_autosave';
 export const SLOT_KEY_PREFIX = 'tianming_save_';
@@ -254,6 +254,56 @@ export function migrateState(raw: GameState): GameState {
     new Set([...(raw.unlockedAchievements ?? []), ...permanentAch]),
   );
 
+  // Safely reconcile prison & legacy underworld.inPrisonYears (never negative)
+  const rawLegacyPrison = Math.max(0, Math.round(raw.underworld?.inPrisonYears ?? 0));
+  const rawPrison = raw.prison ?? null;
+  let migratedPrison: GameState['prison'] = null;
+  let syncedInPrisonYears = 0;
+
+  if (rawPrison) {
+    const rem = Math.max(0, Math.round(rawPrison.yearsRemaining ?? 0));
+    const active = rem > 0 && rawPrison.inPrison !== false;
+    syncedInPrisonYears = active ? rem : 0;
+    migratedPrison = {
+      ...rawPrison,
+      inPrison: active,
+      yearsRemaining: syncedInPrisonYears,
+      totalSentence: Math.max(syncedInPrisonYears, Math.round(rawPrison.totalSentence ?? syncedInPrisonYears)),
+      reason: rawPrison.reason ?? 'ต้องโทษราชอาญา',
+      escapeAttempts: Math.max(0, Math.round(rawPrison.escapeAttempts ?? 0)),
+      bribeCost: Math.max(0, Math.round(rawPrison.bribeCost ?? Math.max(3500, syncedInPrisonYears * 4000))),
+      arrestedYear: rawPrison.arrestedYear ?? raw.dynasty.yearNumber,
+    };
+  } else if (rawLegacyPrison > 0) {
+    syncedInPrisonYears = rawLegacyPrison;
+    migratedPrison = {
+      inPrison: true,
+      yearsRemaining: rawLegacyPrison,
+      totalSentence: rawLegacyPrison,
+      reason: 'ต้องโทษราชอาญา',
+      escapeAttempts: 0,
+      bribeCost: Math.max(3500, rawLegacyPrison * 4000),
+      arrestedYear: raw.dynasty.yearNumber,
+    };
+  }
+
+  // Safely backfill newly added optional fields on activeMinigame
+  let migratedMinigame = raw.activeMinigame ?? null;
+  if (migratedMinigame && migratedMinigame.kind === 'haggle') {
+    migratedMinigame = {
+      ...migratedMinigame,
+      escortHired: Boolean(migratedMinigame.escortHired),
+      banditEvent: migratedMinigame.banditEvent ?? null,
+    };
+  } else if (migratedMinigame && migratedMinigame.kind === 'dice') {
+    migratedMinigame = {
+      ...migratedMinigame,
+      lastRoundDealerCheated: Boolean(
+        migratedMinigame.lastRoundDealerCheated ?? migratedMinigame.dealerCheated,
+      ),
+    };
+  }
+
   return {
     ...raw,
     schemaVersion: SCHEMA_VERSION,
@@ -261,6 +311,8 @@ export function migrateState(raw: GameState): GameState {
     yearlyActionCounts: raw.yearlyActionCounts ?? {},
     unlockedAchievements: mergedAch,
     pendingAchievementToasts: [],
+    prison: migratedPrison,
+    activeMinigame: migratedMinigame,
     cargo: Array.isArray(raw.cargo) ? raw.cargo : [],
     marketRumors: Array.isArray(raw.marketRumors) ? raw.marketRumors : [],
     triggeredEventIds: Array.isArray(raw.triggeredEventIds)
@@ -284,8 +336,8 @@ export function migrateState(raw: GameState): GameState {
       totalDuelsWon: raw.character?.totalDuelsWon ?? 0,
       totalCaravansCompleted: raw.character?.totalCaravansCompleted ?? 0,
       timesCheaterCaught: raw.character?.timesCheaterCaught ?? 0,
-      yearsExiled: raw.character?.yearsExiled ?? 0,
-      yearsImprisoned: raw.character?.yearsImprisoned ?? 0,
+      yearsExiled: Math.max(0, raw.character?.yearsExiled ?? 0),
+      yearsImprisoned: Math.max(0, raw.character?.yearsImprisoned ?? 0),
       totalCharityGiven: raw.character?.totalCharityGiven ?? 0,
       totalBribesPaid: raw.character?.totalBribesPaid ?? 0,
     },
@@ -329,6 +381,7 @@ export function migrateState(raw: GameState): GameState {
     },
     underworld: {
       ...raw.underworld,
+      inPrisonYears: syncedInPrisonYears,
       rebellionStage: raw.underworld?.rebellionStage ?? 'dormant',
       totalHeists: raw.underworld?.totalHeists ?? 0,
       totalAssassinations: raw.underworld?.totalAssassinations ?? 0,

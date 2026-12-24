@@ -621,9 +621,11 @@ export interface Heirloom {
   pawned?: boolean;
   pawnDebt?: Currency;
   displayed?: boolean;
+  displayBonusApplied?: { prestige: number; charisma: number };
 }
 
 export interface PrisonState {
+  inPrison?: boolean;
   yearsRemaining: number;
   totalSentence: number;
   reason: string;
@@ -913,10 +915,13 @@ export interface DiceMinigameState {
   dice: [number, number, number] | null;
   dealerSuspicion: number; // 0-100, rises when cheating occurs
   dealerCheated: boolean;
+  lastRoundDealerCheated?: boolean;
   canDetectCheat: boolean;
   roundsPlayed: number;
   maxRounds: number;
   netProfit: Currency;
+  startingBankroll?: Currency;
+  availableBankroll?: Currency;
   accuseResult: string | null;
   qiCheatActive?: boolean;
   qiCheatUsedCount?: number;
@@ -941,6 +946,8 @@ export interface FanTanMinigameState {
   roundsPlayed: number;
   maxRounds: number;
   netProfit: Currency;
+  startingBankroll?: Currency;
+  availableBankroll?: Currency;
   qiCheatActive: boolean;
   qiCheatUsedCount: number;
   playerSuspicion: number; // 0-100
@@ -964,6 +971,8 @@ export interface PaiGowMinigameState {
   roundsPlayed: number;
   maxRounds: number;
   netProfit: Currency;
+  startingBankroll?: Currency;
+  availableBankroll?: Currency;
   qiCheatActive: boolean;
   qiCheatUsedCount: number;
   playerSuspicion: number; // 0-100
@@ -996,6 +1005,8 @@ export interface HaggleMinigameState {
   dealClosed: boolean;
   finalUnitPrice: Currency;
   feedbackText: string;
+  escortHired?: boolean;
+  banditEvent?: string | null;
 }
 
 export type PetKind = 'cat' | 'dog' | 'bird' | 'rabbit';

@@ -6,12 +6,16 @@ import {
   Crown,
   Dices,
   Flame,
+  Gem,
   HeartPulse,
+  Lock,
+  PackagePlus,
   RefreshCw,
   ScrollText,
   Skull,
   Sparkles,
   Swords,
+  Unlock,
   Users,
   Wind,
   Wrench,
@@ -33,7 +37,9 @@ import {
   startDiceMinigame,
   startDuelMinigame,
   startExamMinigame,
+  startFanTanMinigame,
   startHaggleMinigame,
+  startPaiGowMinigame,
 } from '../../engine';
 import type { EraMood, ExamRank, GameState, LifeStage, QiRealm, RegionId } from '../../types/game';
 import { clamp } from '../../utils/rng';
@@ -47,6 +53,7 @@ export interface DevPanelModalProps {
   onApplyState: (next: GameState, toastMsg?: string) => void;
   onAdvanceYear: () => void;
   onPreviewOutcome: (data: ActivityOutcomeData) => void;
+  onJumpTo?: (target: 'caravan' | 'exam') => void;
   onDisableDevMode: () => void;
 }
 
@@ -84,6 +91,7 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
   onApplyState,
   onAdvanceYear,
   onPreviewOutcome,
+  onJumpTo,
   onDisableDevMode,
 }) => {
   const [tab, setTab] = useState<DevTab>('time');
@@ -124,8 +132,12 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
 
   const resetQuotas = () => {
     onApplyState(
-      { ...state, yearlyActionCounts: {} },
-      '[Dev] รีเซ็ตโควตากิจกรรมปีนี้ทั้งหมดแล้ว',
+      {
+        ...state,
+        yearlyActionCounts: {},
+        court: { ...state.court, lastExamYear: 0 },
+      },
+      '[Dev] รีเซ็ตโควตากิจกรรมปีนี้และสิทธิ์สอบเคอจวี่แล้ว',
     );
   };
 
@@ -283,6 +295,110 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
     });
     onClose();
     onApplyState({ ...state, phase: 'minigame', activeMinigame: session });
+  };
+
+  const launchFanTan = () => {
+    const session = startFanTanMinigame({
+      betAmount: 1000,
+      title: '[Dev] โรงบ่อนทายถ้วยซ่อนเม็ด (Fan-Tan)',
+    });
+    onClose();
+    onApplyState({ ...state, phase: 'minigame', activeMinigame: session });
+  };
+
+  const launchPaiGow = () => {
+    const session = startPaiGowMinigame({
+      betAmount: 1000,
+      title: '[Dev] โรงบ่อนไพ่แต้มจีน (Pai Gow)',
+    });
+    onClose();
+    onApplyState({ ...state, phase: 'minigame', activeMinigame: session });
+  };
+
+  const imprisonTwoYears = () => {
+    const prevRem = state.prison?.yearsRemaining ?? 0;
+    const nextRem = prevRem + 2;
+    const nextTotal = (state.prison?.totalSentence ?? 0) + 2;
+    onClose();
+    onApplyState(
+      {
+        ...state,
+        phase: 'playing',
+        activeEvent: null,
+        activeMinigame: null,
+        prison: {
+          yearsRemaining: nextRem,
+          totalSentence: nextTotal,
+          reason: '[Dev] ทดสอบต้องโทษคุกหลวง 2 ปี',
+          escapeAttempts: state.prison?.escapeAttempts ?? 0,
+          bribeCost: Math.max(3500, nextRem * 4000),
+          arrestedYear: state.prison?.arrestedYear ?? state.dynasty.yearNumber,
+        },
+        underworld: {
+          ...state.underworld,
+          inPrisonYears: nextRem,
+        },
+      },
+      `[Dev] ส่งเข้าคุกหลวง (+2 ปี → เหลือ ${nextRem} ปี)`,
+    );
+  };
+
+  const releaseFromPrison = () => {
+    onApplyState(
+      {
+        ...state,
+        prison: null,
+        underworld: {
+          ...state.underworld,
+          inPrisonYears: 0,
+        },
+      },
+      '[Dev] ปล่อยตัวออกจากคุกหลวงแล้ว',
+    );
+  };
+
+  const addTestHeirloom = (pawned: boolean) => {
+    const id = `dev-heirloom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const value = pawned ? 12000 : 18000;
+    onApplyState(
+      {
+        ...state,
+        heirlooms: [
+          ...state.heirlooms,
+          {
+            id,
+            name: pawned ? 'ปิ่นหยกจำนำ (ทดสอบ)' : 'จี้หยกมังกร (ทดสอบ)',
+            hanzi: '',
+            category: 'jade',
+            rarity: pawned ? 'rare' : 'imperial',
+            description: pawned
+              ? 'ของวิเศษทดสอบที่ติดจำนำอยู่กับโรงรับจำนำ'
+              : 'ของวิเศษทดสอบสำหรับตรวจสอบการตั้งโชว์ มอบ และขาย',
+            bonuses: { charisma: 3, reputation: 4 },
+            value,
+            generationAcquired: state.generation,
+            pawned,
+            pawnDebt: pawned ? Math.round(value * 0.65) : undefined,
+            displayed: false,
+          },
+        ],
+      },
+      pawned ? '[Dev] เพิ่มของวิเศษติดจำนำ 1 ชิ้นแล้ว' : '[Dev] เพิ่มของวิเศษ 1 ชิ้นเข้ากระเป๋าแล้ว',
+    );
+  };
+
+  const addCaravanCargo = () => {
+    const existing = state.cargo.find((c) => c.goodsId === 'silk');
+    const unitCost = GOODS_DEFS.silk.basePrice;
+    const nextCargo = existing
+      ? state.cargo.map((c) =>
+          c.goodsId === 'silk' ? { ...c, quantity: c.quantity + 5 } : c,
+        )
+      : [...state.cargo, { goodsId: 'silk' as const, quantity: 5, unitCostPaid: unitCost }];
+    onApplyState(
+      { ...state, cargo: nextCargo },
+      '[Dev] เพิ่มผ้าไหม +5 หน่วยลงเกวียนคาราวานแล้ว',
+    );
   };
 
   const launchHaggle = () => {
@@ -646,12 +762,63 @@ export const DevPanelModal: React.FC<DevPanelModalProps> = ({
               <button type="button" className="tm-btn tm-btn-sm" onClick={launchDice}>
                 <Dices size={13} /> ทอยเต๋า
               </button>
+              <button type="button" className="tm-btn tm-btn-sm" onClick={launchFanTan}>
+                <Coins size={13} /> Fan-Tan
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm" onClick={launchPaiGow}>
+                <Sparkles size={13} /> Pai Gow
+              </button>
               <button type="button" className="tm-btn tm-btn-sm" onClick={launchHaggle}>
                 <Coins size={13} /> ต่อรองคาราวาน
               </button>
               <button type="button" className="tm-btn tm-btn-sm tm-btn-danger" onClick={triggerDeathPreview}>
                 <Skull size={13} /> จบชีวิต/ดูมรดก
               </button>
+            </div>
+
+            <div className="tm-muted" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
+              QA รอบ 8: คุกหลวง · ของวิเศษ · คาราวาน
+            </div>
+            <div className="tm-dev-grid">
+              <button type="button" className="tm-btn tm-btn-sm tm-btn-danger" onClick={imprisonTwoYears}>
+                <Lock size={13} /> ขังคุก 2 ปี
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm tm-btn-jade" onClick={releaseFromPrison}>
+                <Unlock size={13} /> ปล่อยพ้นคุก
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm tm-btn-gold" onClick={() => addTestHeirloom(false)}>
+                <Gem size={13} /> +ของวิเศษ
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm" onClick={() => addTestHeirloom(true)}>
+                <Gem size={13} /> +ของติดจำนำ
+              </button>
+              <button type="button" className="tm-btn tm-btn-sm tm-btn-jade" onClick={addCaravanCargo}>
+                <PackagePlus size={13} /> +5 สินค้าคาราวาน
+              </button>
+              {onJumpTo && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-sm"
+                  onClick={() => {
+                    onJumpTo('caravan');
+                    onClose();
+                  }}
+                >
+                  <Coins size={13} /> ไปหน้าคาราวาน
+                </button>
+              )}
+              {onJumpTo && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-sm"
+                  onClick={() => {
+                    onJumpTo('exam');
+                    onClose();
+                  }}
+                >
+                  <ScrollText size={13} /> ไปหน้าสอบ/งาน
+                </button>
+              )}
             </div>
 
             <div className="tm-muted" style={{ fontSize: '0.76rem', fontWeight: 700 }}>

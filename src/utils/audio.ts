@@ -7,7 +7,14 @@ export type SoundName =
   | 'dice'
   | 'coin'
   | 'alert'
-  | 'undo';
+  | 'undo'
+  | 'bowl_shake'
+  | 'bowl_lift'
+  | 'tile_flip'
+  | 'qi_cheat'
+  | 'prison_clang'
+  | 'travel_chime'
+  | 'heirloom_chime';
 
 let sharedAudioCtx: AudioContext | null = null;
 let noiseBufferCache: AudioBuffer | null = null;
@@ -21,7 +28,8 @@ export function isAudioEnabled(): boolean {
   return soundEnabledFlag;
 }
 
-function getAudioContext(): AudioContext | null {
+/** Lazy shared AudioContext singleton shared across SFX and ambient music. */
+export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtor =
     window.AudioContext ||
@@ -35,12 +43,23 @@ function getAudioContext(): AudioContext | null {
       return null;
     }
   }
-  if (sharedAudioCtx.state === 'suspended') {
-    sharedAudioCtx.resume().catch(() => {
+  return sharedAudioCtx;
+}
+
+/** Unlock/resume the shared AudioContext in response to a user gesture. */
+export function unlockAudio(): AudioContext | null {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {
       // Ignore autoplay blocks gracefully
     });
   }
-  return sharedAudioCtx;
+  return ctx;
+}
+
+function getAudioContext(): AudioContext | null {
+  return unlockAudio();
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -233,6 +252,131 @@ function playAlert(ctx: AudioContext, now: number): void {
   });
 }
 
+function playBowlShake(ctx: AudioContext, now: number): void {
+  const hits = [0, 0.06, 0.12, 0.18, 0.25, 0.32];
+  hits.forEach((offset, idx) => {
+    const t = now + offset;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520 + (idx % 3) * 140, t);
+    osc.frequency.exponentialRampToValueAtTime(190, t + 0.045);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.085 - idx * 0.008, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.055);
+  });
+}
+
+function playBowlLift(ctx: AudioContext, now: number): void {
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(420, now);
+  osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.28);
+}
+
+function playTileFlip(ctx: AudioContext, now: number): void {
+  const src = ctx.createBufferSource();
+  src.buffer = getNoiseBuffer(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(2100, now);
+  filter.Q.value = 3.2;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start(now);
+  src.stop(now + 0.065);
+
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(690, now);
+  osc.frequency.exponentialRampToValueAtTime(260, now + 0.05);
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0.09, now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  osc.connect(og).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.07);
+}
+
+function playQiCheat(ctx: AudioContext, now: number): void {
+  [523.25, 783.99, 1046.5].forEach((freq, idx) => {
+    const t = now + idx * 0.04;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.34);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.065 / (idx + 1), t + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.4);
+  });
+}
+
+function playPrisonClang(ctx: AudioContext, now: number): void {
+  [185, 293, 466].forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    osc.type = idx === 0 ? 'square' : 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.9, now + 0.55);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq * 1.8;
+    filter.Q.value = 4.5;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.11 / (idx + 1), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(filter).connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  });
+}
+
+function playTravelChime(ctx: AudioContext, now: number): void {
+  [392.0, 493.88, 587.33].forEach((freq, i) => {
+    const t = now + i * 0.075;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.07, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.48);
+  });
+}
+
+function playHeirloomChime(ctx: AudioContext, now: number): void {
+  [1046.5, 1318.5, 1567.98].forEach((freq, i) => {
+    const t = now + i * 0.06;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.065, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.68);
+  });
+}
+
 export function playSound(name: SoundName, forceEnabled?: boolean): void {
   const enabled = forceEnabled ?? soundEnabledFlag;
   if (!enabled) return;
@@ -268,6 +412,27 @@ export function playSound(name: SoundName, forceEnabled?: boolean): void {
         break;
       case 'alert':
         playAlert(ctx, now);
+        break;
+      case 'bowl_shake':
+        playBowlShake(ctx, now);
+        break;
+      case 'bowl_lift':
+        playBowlLift(ctx, now);
+        break;
+      case 'tile_flip':
+        playTileFlip(ctx, now);
+        break;
+      case 'qi_cheat':
+        playQiCheat(ctx, now);
+        break;
+      case 'prison_clang':
+        playPrisonClang(ctx, now);
+        break;
+      case 'travel_chime':
+        playTravelChime(ctx, now);
+        break;
+      case 'heirloom_chime':
+        playHeirloomChime(ctx, now);
         break;
     }
   } catch {

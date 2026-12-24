@@ -23,6 +23,8 @@ import {
 } from '../../data';
 import {
   askRaiseAtOffice,
+  COMMONER_JOBS,
+  doCommonerJob,
   getActivityLimit,
   getActivityRemaining,
   getLifeStageThaiLabel,
@@ -108,6 +110,7 @@ export const WorkTab: React.FC<WorkTabProps> = ({
   const remSlack = getActivityRemaining(state, 'work_slack');
   const remRaise = getActivityRemaining(state, 'work_raise');
   const remCareerMini = getActivityRemaining(state, 'career_minigame');
+  const remCommonerJob = getActivityRemaining(state, 'commoner_job');
   const workInfo = getWorkLevelInfo(state.workXp);
   const workPct = Math.min(100, Math.round((workInfo.currentXp / Math.max(1, workInfo.nextThreshold)) * 100));
 
@@ -184,6 +187,31 @@ export const WorkTab: React.FC<WorkTabProps> = ({
           )}
         </div>
       </div>
+
+      {/* Standalone career special minigame for merchants (abacus) & underworld (lockpick) */}
+      {!(hasOffice || hasSect) && specialMinigame && (
+        <>
+          <div className="tm-oml-section-label">งานพิเศษประจำเส้นทาง</div>
+          <div className="tm-oml-list">
+            <button
+              type="button"
+              className={`tm-oml-row ${remCareerMini <= 0 ? 'is-locked' : ''}`}
+              disabled={remCareerMini <= 0}
+              onClick={() => onAction(launchCareerMinigame(state, specialMinigame.kind))}
+            >
+              <span className="tm-oml-icon tone-indigo"><Sparkles size={19} /></span>
+              <div className="tm-oml-body">
+                <div className="tm-oml-title">
+                  <span>{specialMinigame.label}</span>
+                  {renderQuotaPill(state, 'career_minigame')}
+                </div>
+                <div className="tm-oml-sub">{specialMinigame.desc}</div>
+              </div>
+              <ChevronRight size={17} className="tm-oml-chevron" />
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Daily Position Actions ("ทำอะไรที่ตำแหน่ง") */}
       {(hasOffice || hasSect) && (
@@ -278,6 +306,43 @@ export const WorkTab: React.FC<WorkTabProps> = ({
                 </button>
               </>
             )}
+          </div>
+        </>
+      )}
+
+      {/* Commoner Day-Labor Jobs (age 14+, 0 silver entry, shared quota 2/yr) */}
+      {age >= 14 && (
+        <>
+          <div className="tm-row-between" style={{ marginTop: '0.15rem' }}>
+            <div className="tm-oml-section-label" style={{ margin: 0 }}>
+              งานรับจ้างสามัญชน (ลงทุน 0 อีแปะ)
+            </div>
+            {renderQuotaPill(state, 'commoner_job')}
+          </div>
+          <div className="tm-oml-list">
+            {COMMONER_JOBS.map((job) => (
+              <button
+                key={job.id}
+                type="button"
+                className={`tm-oml-row ${remCommonerJob <= 0 ? 'is-locked' : ''}`}
+                disabled={remCommonerJob <= 0}
+                onClick={() => onAction(doCommonerJob(state, job.id))}
+              >
+                <span className="tm-oml-icon tone-gold">
+                  <Coins size={19} />
+                </span>
+                <div className="tm-oml-body">
+                  <div className="tm-oml-title">
+                    <span>{job.name}</span>
+                    <span className="tm-badge" style={{ fontSize: '0.64rem' }}>
+                      {job.basePayMin}–{job.basePayMax} อีแปะ
+                    </span>
+                  </div>
+                  <div className="tm-oml-sub">{job.description}</div>
+                </div>
+                <ChevronRight size={17} className="tm-oml-chevron" />
+              </button>
+            ))}
           </div>
         </>
       )}

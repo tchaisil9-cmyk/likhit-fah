@@ -36,6 +36,7 @@ import {
   finishFanTanMinigame,
   finishHaggleMinigame,
   finishPaiGowMinigame,
+  isImprisoned,
   practiceMartial,
   spendTimeWithAllFamily,
   studyBooks,
@@ -69,6 +70,7 @@ import {
   setAudioEnabled,
   setMusicEnabled,
   setMusicMood,
+  unlockAudio,
   unlockMusicOnGesture,
   triggerJsonDownload,
   playSound,
@@ -118,6 +120,7 @@ export const App: React.FC = () => {
     }
   });
   const [devPanelOpen, setDevPanelOpen] = useState(false);
+  const [navRequest, setNavRequest] = useState<{ target: 'caravan' | 'exam'; nonce: number } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<
     (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null
@@ -154,6 +157,10 @@ export const App: React.FC = () => {
     if (metaScheme) {
       metaScheme.setAttribute('content', settings.theme === 'ink' ? 'only dark' : 'only light');
     }
+    const metaSupportedSchemes = document.querySelector('meta[name="supported-color-schemes"]');
+    if (metaSupportedSchemes) {
+      metaSupportedSchemes.setAttribute('content', settings.theme === 'ink' ? 'dark' : 'light');
+    }
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
       metaThemeColor.setAttribute('content', settings.theme === 'ink' ? '#132e26' : '#1d4a3b');
@@ -164,9 +171,10 @@ export const App: React.FC = () => {
     saveSettings(settings);
   }, [settings]);
 
-  // Unlock ambient music on first user gesture (browser autoplay policy)
+  // Unlock shared Web Audio & ambient music on first user gesture (browser autoplay policy)
   useEffect(() => {
     const unlock = () => {
+      unlockAudio();
       unlockMusicOnGesture();
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
@@ -365,6 +373,10 @@ export const App: React.FC = () => {
 
   const handleAdvanceYear = useCallback(() => {
     if (!gameState || gameState.phase !== 'playing') return;
+    if (isImprisoned(gameState)) {
+      pushToast('ขณะถูกคุมขังในคุกหลวง กรุณาเลือกคำสั่งในหน้าต่างคุกหลวงแทนการข้ามปี', 'bad');
+      return;
+    }
     playSound('guzheng');
     let next = advanceYear(gameState, { eventPool: ALL_EVENTS });
     // Auto-run pinned yearly routines cleanly into the Journal timeline (inspired by One More Life's ทำทุกปี)
@@ -390,7 +402,7 @@ export const App: React.FC = () => {
       setYearlyPromptPending(false);
       playSound('seal');
     }
-  }, [commitState, gameState]);
+  }, [commitState, gameState, pushToast]);
 
   const handleToggleRoutine = useCallback(
     (habitId: string) => {
@@ -408,12 +420,21 @@ export const App: React.FC = () => {
 
   const handleRequestUndo = useCallback(() => {
     if (!gameState || !gameState.undoSnapshot) return;
+    if (isImprisoned(gameState)) {
+      pushToast('ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาหนีโทษได้', 'bad');
+      return;
+    }
     setUndoConfirmOpen(true);
-  }, [gameState]);
+  }, [gameState, pushToast]);
 
   const handleConfirmUndo = useCallback(() => {
     if (!gameState || !gameState.undoSnapshot) {
       setUndoConfirmOpen(false);
+      return;
+    }
+    if (isImprisoned(gameState)) {
+      setUndoConfirmOpen(false);
+      pushToast('ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาหนีโทษได้', 'bad');
       return;
     }
     playSound('undo');
@@ -441,10 +462,21 @@ export const App: React.FC = () => {
   const handleAction = useCallback(
     (result: ActionResult) => {
       if (result.ok) {
-        playSound(result.tone === 'bad' || result.tone === 'danger' ? 'alert' : 'brush');
         const prev = gameState;
+        const traveled = Boolean(prev && prev.character.regionId !== result.state.character.regionId);
+        const enteredPrison = Boolean(prev && !isImprisoned(prev) && isImprisoned(result.state));
+        const gainedHeirloom = Boolean(prev && result.state.heirlooms.length > prev.heirlooms.length);
+        if (enteredPrison) {
+          playSound('prison_clang');
+        } else if (traveled) {
+          playSound('travel_chime');
+        } else if (gainedHeirloom) {
+          playSound('heirloom_chime');
+        } else {
+          playSound(result.tone === 'bad' || result.tone === 'danger' ? 'alert' : 'brush');
+        }
         commitState(result.state);
-        if (prev && prev.character.regionId !== result.state.character.regionId) {
+        if (traveled && prev) {
           setTravelAnim({ from: prev.character.regionId, to: result.state.character.regionId });
         }
         // Pop animated One More Life-style outcome modal (skip when entering minigame or death summary)
@@ -711,6 +743,7 @@ export const App: React.FC = () => {
           onToggleReducedMotion={handleToggleReducedMotion}
           onOpenDrawer={handleOpenDrawer}
           onToggleRoutine={handleToggleRoutine}
+          navRequest={navRequest}
         />
       )}
 
@@ -797,7 +830,7 @@ export const App: React.FC = () => {
             >
               <div className="tm-row" style={{ gap: '0.6rem', marginBottom: '0.55rem' }}>
                 <SealBadge
-                  text="回"
+                  text="ย้อน"
                   size={36}
                   tone="gold"
                   animate={!settings.reducedMotion}
@@ -924,6 +957,7 @@ export const App: React.FC = () => {
           onApplyState={handleDevApplyState}
           onAdvanceYear={handleAdvanceYear}
           onPreviewOutcome={(data) => setOutcomePopup(data)}
+          onJumpTo={(target) => setNavRequest({ target, nonce: Date.now() })}
           onDisableDevMode={() => {
             setDevMode(false);
             try {
@@ -963,7 +997,7 @@ export const App: React.FC = () => {
             >
               {toast.tone === 'gold' && (
                 <SealBadge
-                  text="印"
+                  text="ตรา"
                   size={24}
                   tone="cinnabar"
                   reducedMotion={settings.reducedMotion}

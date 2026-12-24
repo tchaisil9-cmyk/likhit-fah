@@ -46,6 +46,7 @@ import {
   getTotalNetWorth,
   getTravelCost,
   giftHeirloomToNpc,
+  HEIRLOOM_SELL_RATIO,
   LUXURY_ITEMS,
   openBusiness,
   pawnHeirloom,
@@ -271,7 +272,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                   const bonusText = formatHeirloomBonuses(h.bonuses);
                   const pawnCash = Math.round(h.value * 0.5);
                   const redeemCost = h.pawnDebt ?? Math.round(h.value * 0.65);
-                  const sellPrice = Math.round(h.value * 0.85);
+                  const sellPrice = Math.round(h.value * HEIRLOOM_SELL_RATIO);
                   const pickerOpen = giftPickerId === h.id;
 
                   return (
@@ -465,9 +466,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                 {ownedLuxuryDefs.map((item) => (
                   <div key={item.id} className="tm-bag-item is-displayed">
                     <div style={{ minWidth: 0 }}>
-                      <strong style={{ fontSize: '0.86rem' }}>
-                        {item.name} <span className="tm-hanzi tm-muted">({item.hanzi})</span>
-                      </strong>
+                      <strong style={{ fontSize: '0.86rem' }}>{item.name}</strong>
                       <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
                         {LUXURY_CAT_LABELS[item.category]} · รูปโฉม +{item.charismaBonus}, เกียรติยศ +{item.reputationBonus}
                       </div>
@@ -670,9 +669,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                 <div className="tm-row-between" style={{ alignItems: 'flex-start', gap: '0.5rem' }}>
                   <div style={{ minWidth: 0 }}>
                     <div className="tm-row tm-wrap" style={{ gap: '0.32rem', alignItems: 'center' }}>
-                      <strong style={{ fontSize: '0.88rem' }}>
-                        {item.name} <span className="tm-hanzi tm-muted">({item.hanzi})</span>
-                      </strong>
+                      <strong style={{ fontSize: '0.88rem' }}>{item.name}</strong>
                       <span className="tm-badge">{LUXURY_CAT_LABELS[item.category]}</span>
                     </div>
                     <div className="tm-muted" style={{ fontSize: '0.74rem', marginTop: '0.18rem' }}>
@@ -727,7 +724,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                 biz.managerHonesty < 50
                   ? 'var(--danger-text)'
                   : biz.managerHonesty < 75
-                    ? '#b5862a'
+                    ? 'var(--accent-gold-bright)'
                     : 'var(--accent-jade)';
               const artSrc = `${WEALTH_ART_BASE}biz_${biz.type}.webp`;
 
@@ -840,9 +837,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                 <div className="tm-wealth-card-body">
                   <div className="tm-row-between" style={{ alignItems: 'flex-start', gap: '0.4rem' }}>
                     <div>
-                      <strong style={{ fontSize: '0.92rem' }}>
-                        {b.name} <span className="tm-hanzi tm-muted">({b.hanzi})</span>
-                      </strong>
+                      <strong style={{ fontSize: '0.92rem' }}>{b.name}</strong>
                       <div className="tm-muted" style={{ fontSize: '0.75rem', marginTop: '0.12rem' }}>
                         {b.description}
                       </div>
@@ -928,9 +923,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                 <div className="tm-wealth-card-body">
                   <div className="tm-row-between" style={{ alignItems: 'flex-start', gap: '0.4rem' }}>
                     <div>
-                      <strong style={{ fontSize: '0.92rem' }}>
-                        {p.name} <span className="tm-hanzi tm-muted">({p.hanzi})</span>
-                      </strong>
+                      <strong style={{ fontSize: '0.92rem' }}>{p.name}</strong>
                       <div className="tm-muted" style={{ fontSize: '0.75rem', marginTop: '0.12rem' }}>
                         {p.description}
                       </div>
@@ -1006,7 +999,7 @@ export const WealthTab: React.FC<WealthTabProps> = ({
             >
               {GOODS_LIST.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.name} ({g.hanzi})
+                  {g.name}
                 </option>
               ))}
             </select>
@@ -1063,9 +1056,6 @@ export const WealthTab: React.FC<WealthTabProps> = ({
                   <div style={{ minWidth: 0 }}>
                     <div className="tm-row tm-wrap" style={{ gap: '0.28rem', alignItems: 'center' }}>
                       <strong>{r.shortTitle}</strong>
-                      <span className="tm-hanzi tm-muted" style={{ fontSize: '0.74rem' }}>
-                        {r.hanzi}
-                      </span>
                       {isCurrent && <span className="tm-badge">เมืองปัจจุบัน</span>}
                       {isBestSell && <span className="tm-badge tm-badge-gold">ขายได้แพงสุด</span>}
                     </div>
@@ -1129,9 +1119,13 @@ export const WealthTab: React.FC<WealthTabProps> = ({
             </div>
           )}
 
-          <div className="tm-row-between" style={{ fontSize: '0.78rem' }}>
-            <span className="tm-muted">ส่วนต่างหากซื้อที่นี่แล้วไปขาย{REGIONS[bestSellRegionId].shortTitle}</span>
-            <strong style={{ color: estBuySpread > 0 ? 'var(--accent-jade)' : 'var(--text-muted)' }}>
+          <div className="tm-row-between" style={{ fontSize: '0.78rem', gap: '0.4rem' }}>
+            <span className="tm-muted">
+              {tradeRegion === bestSellRegionId
+                ? `${REGIONS[tradeRegion].shortTitle}เป็นตลาดที่รับซื้อแพงสุดแล้ว`
+                : `ส่วนต่างเทียบ${REGIONS[tradeRegion].shortTitle} → ขาย${REGIONS[bestSellRegionId].shortTitle}`}
+            </span>
+            <strong style={{ color: estBuySpread > 0 ? 'var(--accent-jade)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
               {estBuySpread > 0 ? `+${formatCurrency(estBuySpread * tradeQty, { compact: true })}` : 'ไม่แนะนำ'}
             </strong>
           </div>
@@ -1226,21 +1220,20 @@ export const WealthTab: React.FC<WealthTabProps> = ({
     <div className="tm-stack" style={{ gap: '0.7rem' }}>
       <h2 className="tm-oml-heading" style={{ marginBottom: 0 }}>ทรัพย์สินส่วนตัว</h2>
 
-      <div className="tm-card tm-card-gold tm-stack" style={{ gap: '0.35rem', padding: '0.7rem 0.85rem' }}>
-        <div className="tm-row-between">
-          <span className="tm-row" style={{ gap: '0.35rem', fontSize: '0.82rem' }}>
-            <Wallet size={16} color="var(--accent-gold)" />
-            <span className="tm-muted">เงินสดติดตัว</span>
-          </span>
-          <strong style={{ fontSize: '1.05rem' }}>{formatCurrency(state.silver)}</strong>
+      <div className="tm-treasury-hero">
+        <div className="tm-row" style={{ gap: '0.38rem', fontSize: '0.78rem', color: 'rgba(255, 244, 212, 0.85)', marginBottom: '0.2rem' }}>
+          <Wallet size={15} color="#ffd86e" />
+          <span>เงินสดติดตัว</span>
         </div>
-        <div className="tm-row-between" style={{ fontSize: '0.78rem' }}>
-          <span className="tm-muted">มรดกสุทธิทั้งหมด</span>
+        <div className="tm-treasury-amount">{formatCurrency(state.silver)}</div>
+        <div className="tm-treasury-divider" />
+        <div className="tm-row-between" style={{ fontSize: '0.78rem', color: 'rgba(255, 248, 232, 0.9)' }}>
+          <span style={{ opacity: 0.8 }}>มรดกสุทธิทั้งหมด</span>
           <strong>{formatCurrency(netWorth, { compact: true })}</strong>
         </div>
-        <div className="tm-row-between" style={{ fontSize: '0.78rem' }}>
-          <span className="tm-muted">ค่าครองชีพโดยประมาณ</span>
-          <span style={{ color: 'var(--danger-text)', fontWeight: 600 }}>
+        <div className="tm-row-between" style={{ fontSize: '0.76rem', color: 'rgba(255, 248, 232, 0.86)', marginTop: '0.2rem' }}>
+          <span style={{ opacity: 0.78 }}>ค่าครองชีพโดยประมาณ</span>
+          <span style={{ color: '#ffb3a8', fontWeight: 700 }}>
             {formatCurrency(annualLivingCost, { compact: true })}/ปี
           </span>
         </div>

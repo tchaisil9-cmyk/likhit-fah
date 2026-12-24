@@ -97,7 +97,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
       >
         <div className="tm-row-between" style={{ marginBottom: '0.65rem' }}>
           <div className="tm-row">
-            <SealBadge text="身" size={32} tone="cinnabar" reducedMotion={reducedMotion} />
+            <SealBadge text="ตน" size={32} tone="cinnabar" reducedMotion={reducedMotion} />
             <div>
               <h2 id="char-detail-title" style={{ margin: 0, fontSize: '1.08rem' }}>
                 ข้อมูลตัวละคร
@@ -139,7 +139,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
             size={112}
             theme={theme}
             showFrame
-            showQiAura={jianghu.qiRealm >= 2}
+            showQiAura={jianghu.qiRealm >= 1}
             reducedMotion={reducedMotion}
           />
           <div style={{ flex: 1, minWidth: 180 }}>

@@ -194,9 +194,7 @@ export const FateTab: React.FC<FateTabProps> = ({
                 style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger-border)' }}
               >
                 <div className="tm-row-between">
-                  <strong>
-                    {cond.name} <span className="tm-hanzi tm-muted">({cond.hanzi})</span>
-                  </strong>
+                  <strong>{cond.name}</strong>
                   <span className="tm-badge tm-badge-cinnabar">
                     บั่นทอน -{cond.yearlyHealthLoss}/ปี
                   </span>

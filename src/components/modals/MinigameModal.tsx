@@ -155,8 +155,8 @@ const DominoTile: React.FC<{
   <div
     className={`tm-domino-tile ${isDealer ? 'is-dealer' : ''} ${revealed ? 'is-revealed' : ''} ${animClass}`}
     style={{
-      width: 58,
-      height: 112,
+      width: 'clamp(42px, 12.5vw, 58px)',
+      height: 'clamp(82px, 24vw, 112px)',
       borderRadius: 10,
       border: isPairHighlight
         ? '2.5px solid var(--accent-gold-bright)'
@@ -175,14 +175,15 @@ const DominoTile: React.FC<{
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '5px 4px',
+      padding: '4px 3px',
       transition: 'transform 0.36s ease, box-shadow 0.36s ease',
       position: 'relative',
+      flexShrink: 0,
     }}
   >
     {revealed ? (
       <>
-        <PipFace value={top} redClassic size={42} />
+        <PipFace value={top} redClassic size={34} />
         <div
           style={{
             width: '78%',
@@ -191,7 +192,7 @@ const DominoTile: React.FC<{
             background: 'rgba(74, 53, 34, 0.4)',
           }}
         />
-        <PipFace value={bottom} redClassic size={42} />
+        <PipFace value={bottom} redClassic size={34} />
       </>
     ) : (
       <div
@@ -209,7 +210,7 @@ const DominoTile: React.FC<{
           fontWeight: 700,
         }}
       >
-        牌
+        ไพ่
       </div>
     )}
   </div>
@@ -254,7 +255,7 @@ const QiCheatControls: React.FC<{
 
   return (
     <div
-      className="tm-cheat-panel"
+      className={`tm-cheat-panel ${active && !reducedMotion ? 'anim-qi-glow' : ''}`}
       style={{
         borderRadius: 12,
         padding: '0.6rem 0.72rem',
@@ -450,7 +451,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
   const handlePlayFanTan = () => {
     if (session.kind !== 'fantan' || session.finished || bowlShaking) return;
-    playSound('dice');
+    playSound('bowl_shake');
     setBowlLifted(false);
     setBowlShaking(true);
     const next = playFanTanRound(
@@ -463,13 +464,13 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     window.setTimeout(() => {
       setBowlShaking(false);
       setBowlLifted(true);
-      playSound(next.caughtCheating ? 'gong' : 'coin');
+      playSound(next.caughtCheating ? 'prison_clang' : 'bowl_lift');
     }, reducedMotion ? 20 : 360);
   };
 
   const handlePlayPaiGow = () => {
     if (session.kind !== 'paigow' || session.finished || tilesFlipping) return;
-    playSound('brush');
+    playSound('tile_flip');
     setTilesFlipping(true);
     const next = playPaiGowRound(
       session,
@@ -480,22 +481,26 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     onUpdateSession(next);
     window.setTimeout(() => {
       setTilesFlipping(false);
-      playSound(next.caughtCheating ? 'gong' : next.lastOutcome === 'win' ? 'coin' : 'dice');
+      if (next.caughtCheating) {
+        playSound('prison_clang');
+      } else if (next.lastOutcome === 'win') {
+        playSound('coin');
+      }
     }, reducedMotion ? 20 : 420);
   };
 
   const sealText =
     session.kind === 'exam'
-      ? '科舉'
+      ? 'สอบ'
       : session.kind === 'duel'
-        ? '比武'
+        ? 'ยุทธ์'
         : session.kind === 'dice'
-          ? '骰寶'
+          ? 'เต๋า'
           : session.kind === 'fantan'
-            ? '番攤'
+            ? 'ทายเศษ'
             : session.kind === 'paigow'
-              ? '牌九'
-              : '商議';
+              ? 'ไพ่เกา'
+              : 'เจรจา';
 
   return (
     <div className="tm-modal-backdrop" role="dialog" aria-modal="true" aria-label={session.title}>
@@ -612,7 +617,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <div className="tm-card tm-card-gold" style={{ textAlign: 'center' }}>
                   <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
                     <SealBadge
-                      text={session.passed ? '及第' : '落榜'}
+                      text={session.passed ? 'ผ่าน' : 'ตก'}
                       size={52}
                       tone={session.passed ? 'cinnabar' : 'ink'}
                       animate={!reducedMotion}
@@ -693,7 +698,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 </div>
 
                 <div style={{ textAlign: 'center', fontWeight: 800, color: 'var(--accent-cinnabar)' }}>
-                  <div className="tm-hanzi" style={{ fontSize: '1.25rem' }}>對決</div>
+                  <div style={{ fontSize: '1.08rem' }}>ประลอง</div>
                   {session.lastDamageToOpponent > 0 && (
                     <div style={{ fontSize: '0.76rem', color: 'var(--accent-jade)' }}>
                       -{session.lastDamageToOpponent}
@@ -870,7 +875,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                       border: '1px solid rgba(226, 180, 92, 0.5)',
                     }}
                   >
-                    <span className="tm-hanzi">盅</span>
+                    <span style={{ fontWeight: 800 }}>เขย่า</span>
                     <span>
                       {diceRolling
                         ? 'กำลังเขย่าถ้วยเต๋า...'
@@ -913,10 +918,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                           <PipFace value={val} redClassic size={48} />
                         ) : (
                           <span
-                            className="tm-hanzi"
-                            style={{ color: 'var(--accent-gold-bright)', fontSize: '1.35rem' }}
+                            style={{ color: 'var(--accent-gold-bright)', fontSize: '0.9rem', fontWeight: 800 }}
                           >
-                            骰
+                            เต๋า
                           </span>
                         )}
                       </div>
@@ -928,10 +932,10 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                   {session.feedbackText}
                 </div>
 
-                {session.dealerSuspicion >= 35 && !session.finished && (
+                {Boolean(session.lastRoundDealerCheated) && !session.finished && (
                   <div className="tm-badge tm-badge-cinnabar" style={{ marginTop: '0.45rem' }}>
                     <AlertTriangle size={12} />
-                    ท่าทีเจ้ามือชวนสงสัย ({session.dealerSuspicion}%) — ลองจับผิดเจ้ามือได้!
+                    ตาที่แล้วเจ้ามือมีพิรุธผิดปกติ! สามารถจับผิดเจ้ามือได้
                   </div>
                 )}
               </div>
@@ -948,7 +952,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 finished={session.finished}
                 reducedMotion={reducedMotion}
                 onToggle={() => {
-                  playSound('brush');
+                  playSound('qi_cheat');
                   onUpdateSession(toggleDiceQiCheat(session));
                 }}
                 hintText="แผ่ปราณบังคับลูกเต๋าให้เข้าข้างที่แทงในตานี้"
@@ -969,11 +973,10 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                     ))}
                   </div>
 
-                  <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
+                  <div className="tm-stack" style={{ gap: '0.45rem' }}>
                     <button
                       type="button"
-                      className="tm-btn tm-btn-primary"
-                      style={{ flex: 1 }}
+                      className="tm-btn tm-btn-primary tm-btn-block"
                       disabled={diceRolling}
                       onClick={handleRollDice}
                     >
@@ -981,28 +984,34 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                       <span>{cheatActive ? 'เขย่าถ้วย (แผ่ปราณโกง!)' : 'เขย่าถ้วยทอยเต๋า'}</span>
                     </button>
 
-                    {session.dice && (
-                      <button
-                        type="button"
-                        className="tm-btn tm-btn-danger"
-                        onClick={() => {
-                          playSound('seal');
-                          onUpdateSession(accuseDiceDealer(session, gameState.stats.intellect));
-                        }}
-                      >
-                        <Eye size={16} />
-                        <span>จับผิดเจ้ามือ</span>
-                      </button>
-                    )}
+                    {(session.dice || session.roundsPlayed >= 1) && (
+                      <div className="tm-row tm-wrap" style={{ gap: '0.45rem' }}>
+                        {session.dice && (
+                          <button
+                            type="button"
+                            className="tm-btn tm-btn-danger"
+                            style={{ flex: 1, minWidth: 140 }}
+                            onClick={() => {
+                              playSound('seal');
+                              onUpdateSession(accuseDiceDealer(session, gameState.stats.intellect));
+                            }}
+                          >
+                            <Eye size={16} />
+                            <span>จับผิดเจ้ามือ</span>
+                          </button>
+                        )}
 
-                    {session.roundsPlayed >= 1 && (
-                      <button
-                        type="button"
-                        className="tm-btn"
-                        onClick={() => onUpdateSession(cashOutDiceSession(session))}
-                      >
-                        <span>เก็บเงินลุกจากโต๊ะ</span>
-                      </button>
+                        {session.roundsPlayed >= 1 && (
+                          <button
+                            type="button"
+                            className="tm-btn"
+                            style={{ flex: 1, minWidth: 140 }}
+                            onClick={() => onUpdateSession(cashOutDiceSession(session))}
+                          >
+                            <span>เก็บเงินลุกจากโต๊ะ</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </>
@@ -1010,10 +1019,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <button
                   type="button"
                   className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
-                  onClick={() => {
-                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
-                    onCompleteSession(session);
-                  }}
+                  onClick={() => onCompleteSession(session)}
                 >
                   <span>
                     {session.arrestedBySoldiers
@@ -1134,7 +1140,11 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                   {/* Ceramic Bowl Cover */}
                   <div
                     className={`tm-fantan-bowl ${showRevealed ? 'is-lifted' : ''} ${
-                      bowlShaking && !reducedMotion ? 'anim-bowl-shake' : ''
+                      bowlShaking && !reducedMotion
+                        ? 'anim-bowl-shake'
+                        : showRevealed && !reducedMotion
+                          ? 'anim-bowl-lift'
+                          : ''
                     }`}
                     style={{
                       position: 'absolute',
@@ -1175,15 +1185,14 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                       }}
                     />
                     <span
-                      className="tm-hanzi"
                       style={{
                         color: '#2d3f5a',
-                        fontSize: '1.45rem',
+                        fontSize: '0.95rem',
                         fontWeight: 800,
                         textShadow: '0 1px 0 rgba(255,255,255,0.6)',
                       }}
                     >
-                      番攤
+                      ถ้วยหยก
                     </span>
                     <span style={{ fontSize: '0.64rem', color: '#463729', fontWeight: 700 }}>
                       {bowlShaking ? 'กำลังเขี่ยเม็ดหยก...' : showRevealed ? 'เปิดถ้วยแล้ว' : 'ครอบเม็ดหยกอยู่'}
@@ -1208,7 +1217,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 finished={session.finished}
                 reducedMotion={reducedMotion}
                 onToggle={() => {
-                  playSound('brush');
+                  playSound('qi_cheat');
                   onUpdateSession(toggleFanTanQiCheat(session));
                 }}
                 hintText="แผ่ปราณสัมผัสจำนวนเม็ดหยกใต้ถ้วยกระเบื้อง"
@@ -1256,10 +1265,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <button
                   type="button"
                   className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
-                  onClick={() => {
-                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
-                    onCompleteSession(session);
-                  }}
+                  onClick={() => onCompleteSession(session)}
                 >
                   <span>
                     {session.arrestedBySoldiers
@@ -1313,11 +1319,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <div
                   className="tm-paigow-board"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
-                    gap: '0.55rem',
-                    alignItems: 'center',
-                    padding: '0.75rem 0.5rem',
+                    padding: '0.68rem 0.42rem',
                     margin: '0.25rem 0 0.5rem',
                     borderRadius: 14,
                     background:
@@ -1328,27 +1330,27 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                   }}
                 >
                   {/* Player Hand */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+                  <div className="tm-paigow-side">
                     <span className="tm-badge tm-badge-jade" style={{ fontSize: '0.7rem' }}>
                       ไพ่ของเจ้า
                     </span>
-                    <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'center' }}>
+                    <div className="tm-paigow-hand">
                       <DominoTile
                         top={session.playerTiles?.[0]}
                         bottom={session.playerTiles?.[0]}
                         revealed={revealed}
                         isPairHighlight={revealed && pPair}
-                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-tile-flip' : ''}
                       />
                       <DominoTile
                         top={session.playerTiles?.[1]}
                         bottom={session.playerTiles?.[1]}
                         revealed={revealed}
                         isPairHighlight={revealed && pPair}
-                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-tile-flip' : ''}
                       />
                     </div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: pPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: pPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
                       {revealed
                         ? pPair
                           ? `คู่ ${session.playerTiles![0]}! (ชนะไพ่เดี่ยว)`
@@ -1358,12 +1360,11 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                   </div>
 
                   {/* Center VS / Result */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem' }}>
+                  <div className="tm-paigow-vs">
                     <span
-                      className="tm-hanzi"
-                      style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-cinnabar)' }}
+                      style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent-cinnabar)' }}
                     >
-                      對
+                      VS
                     </span>
                     {revealed && (
                       <span
@@ -1382,18 +1383,18 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                   </div>
 
                   {/* Dealer Hand */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+                  <div className="tm-paigow-side">
                     <span className="tm-badge tm-badge-cinnabar" style={{ fontSize: '0.7rem' }}>
                       ไพ่เจ้ามือ
                     </span>
-                    <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'center' }}>
+                    <div className="tm-paigow-hand">
                       <DominoTile
                         top={session.dealerTiles?.[0]}
                         bottom={session.dealerTiles?.[0]}
                         revealed={revealed}
                         isDealer
                         isPairHighlight={revealed && dPair}
-                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-tile-flip' : ''}
                       />
                       <DominoTile
                         top={session.dealerTiles?.[1]}
@@ -1401,10 +1402,10 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                         revealed={revealed}
                         isDealer
                         isPairHighlight={revealed && dPair}
-                        animClass={tilesFlipping && !reducedMotion ? 'anim-dice-roll' : ''}
+                        animClass={tilesFlipping && !reducedMotion ? 'anim-tile-flip' : ''}
                       />
                     </div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: dPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: dPair ? 'var(--accent-gold)' : 'var(--text-primary)' }}>
                       {revealed
                         ? dPair
                           ? `คู่ ${session.dealerTiles![0]}!`
@@ -1431,7 +1432,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 finished={session.finished}
                 reducedMotion={reducedMotion}
                 onToggle={() => {
-                  playSound('brush');
+                  playSound('qi_cheat');
                   onUpdateSession(togglePaiGowQiCheat(session));
                 }}
                 hintText="แผ่ปราณสลับไพ่ในแขนเสื้อให้ได้แต้มสูง (9 แต้ม)"
@@ -1479,10 +1480,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <button
                   type="button"
                   className={`tm-btn ${session.arrestedBySoldiers ? 'tm-btn-danger' : 'tm-btn-primary'} tm-btn-block`}
-                  onClick={() => {
-                    playSound(session.arrestedBySoldiers ? 'gong' : 'coin');
-                    onCompleteSession(session);
-                  }}
+                  onClick={() => onCompleteSession(session)}
                 >
                   <span>
                     {session.arrestedBySoldiers
@@ -1587,6 +1585,15 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 {session.feedbackText}
               </div>
 
+              {session.banditEvent && (
+                <div
+                  className="tm-prison-warn-box"
+                  style={{ fontSize: '0.8rem', lineHeight: 1.48 }}
+                >
+                  <strong>เหตุการณ์ระหว่างทางคาราวาน:</strong> {session.banditEvent}
+                </div>
+              )}
+
               {!session.finished ? (
                 <>
                   <div className="tm-card">
@@ -1657,10 +1664,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <button
                   type="button"
                   className="tm-btn tm-btn-primary tm-btn-block"
-                  onClick={() => {
-                    playSound('seal');
-                    onCompleteSession(session);
-                  }}
+                  onClick={() => onCompleteSession(session)}
                 >
                   <span>{session.dealClosed ? 'ลงบัญชีปิดการค้า' : 'เก็บสินค้ากลับเกวียน'}</span>
                 </button>

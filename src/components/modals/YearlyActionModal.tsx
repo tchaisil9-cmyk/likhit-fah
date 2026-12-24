@@ -250,7 +250,7 @@ export const YearlyActionModal: React.FC<YearlyActionModalProps> = ({
         <div className="tm-row-between" style={{ marginBottom: '0.65rem' }}>
           <div className="tm-row">
             <SealBadge
-              text={age <= 3 ? '幼' : '歲'}
+              text={age <= 3 ? 'ทารก' : 'ปี'}
               size={34}
               tone="jade"
               animate={!reducedMotion}
