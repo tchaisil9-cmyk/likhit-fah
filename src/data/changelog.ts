@@ -12,13 +12,27 @@ export interface ChangelogRelease {
   highlights: ChangelogItem[];
 }
 
-export const APP_VERSION = 'v1.2';
+export const APP_VERSION = 'v1.3';
 
 /**
  * Release notes shown in-game to players (newest first).
  * Pure Thai only, Western/Arabic digits (0-9) only.
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: 'v1.3',
+    date: '25 ธ.ค. 2026',
+    title: 'ซิงก์ข้อมูลสดแบบ Real-Time แจ้งเตือนกันกดผิด และอัปเกรดระบบหลังบ้าน',
+    highlights: [
+      { kind: 'new', text: 'รองรับ Real-Time: ข้อความ/ของขวัญจากผู้ดูแลเด้งเข้าบันทึกชะตาชีวิตได้ทันทีไม่ต้องรีเฟรช' },
+      { kind: 'new', text: 'เพิ่มหน้าต่างยืนยันกันกดผิดครบทุกปุ่มเซฟ (อัปทับ, ดึงลงเครื่อง, บันทึกทับ, โหลดทับ, ลบถาวร)' },
+      { kind: 'new', text: 'ซิงก์เซฟคลาวด์ล่าสุดอัตโนมัติเมื่อเปิดเกมหรือกดเล่นต่อ (ยังเล่นออฟไลน์ได้ปกติ)' },
+      { kind: 'improve', text: 'อัปเกรดแผงผู้ดูแลระบบ 6 แท็บ: สถิติเกม, ดู/แก้เซฟรายคน (แยกทอง/เงิน/อีแปะ), ส่งของขวัญ, Audit Log และซ่อนรายการกระดาน' },
+      { kind: 'fix', text: 'ตัวละครคงสีหน้าปกติที่แต่งไว้ ไม่บังคับยิ้มตาหยีตามค่าความสุขสูง' },
+      { kind: 'fix', text: 'ซ่อนและล็อกโหมดนักพัฒนา (Dev Mode) ให้เปิดได้เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น' },
+      { kind: 'fix', text: 'แก้หน้าต่างแก้ไขเซฟและหน้าต่างยืนยันให้แสดงเต็มจอไม่โดนตัดขอบ' },
+    ],
+  },
   {
     version: 'v1.2',
     date: '24 ธ.ค. 2026',

@@ -744,7 +744,7 @@ export function resolveExpression(
   if (eventTone === 'danger') return 'shocked';
   if (stats.health < 25 || (hasSevereCondition && stats.health < 45)) return 'injured';
   if (eventTone === 'bad') return 'angry';
-  if (eventTone === 'good' || stats.mind >= 78) return 'happy';
+  if (eventTone === 'good') return 'happy';
   if (stats.mind <= 30) return 'sad';
   return 'calm';
 }

@@ -1,26 +1,47 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
+  BarChart3,
   Database,
+  Download,
+  Edit3,
   Eye,
+  EyeOff,
+  History,
+  MessageSquarePlus,
   RefreshCw,
-  Shield,
+  Save,
+  Send,
   Trash2,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
 import { SealBadge } from '../common';
+import type { ExportedSaveBundle, GameState } from '../../types/game';
 import {
+  deleteAdminMessage,
   deleteAdminSave,
   deleteLeaderboardEntry,
   deleteOldAdminLogs,
+  fetchAdminAnalytics,
+  fetchAdminAuditLogs,
   fetchAdminLogs,
+  fetchAdminMessages,
   fetchAdminOverview,
   fetchAdminPlayers,
   fetchAdminSavePayload,
   fetchAdminSaves,
+  fetchAdminSavesByUser,
   fetchLeaderboard,
+  logAdminAudit,
+  sendAdminMessage,
+  toggleLeaderboardHidden,
+  updateAdminSavePayload,
+  type AdminAnalyticsData,
+  type AdminAuditLogRow,
+  type AdminMessageRow,
   type AdminOverviewStats,
   type AdminSaveRow,
   type GameLogEventType,
@@ -28,7 +49,8 @@ import {
   type LeaderboardEntry,
   type UserProfile,
 } from '../../utils/cloudService';
-import { formatCurrency } from '../../utils/currency';
+import { breakdownCurrency, formatCurrency, toCash } from '../../utils/currency';
+import { triggerJsonDownload } from '../../utils/storage';
 
 export interface AdminDashboardModalProps {
   open: boolean;
@@ -38,12 +60,19 @@ export interface AdminDashboardModalProps {
   onToast: (msg: string, tone?: 'good' | 'bad' | 'gold' | 'neutral') => void;
 }
 
-type AdminTab = 'overview' | 'players' | 'saves' | 'logs' | 'leaderboard';
+type AdminTab =
+  | 'overview'
+  | 'players'
+  | 'saves'
+  | 'messages'
+  | 'logs'
+  | 'audit'
+  | 'leaderboard';
 
 const EVENT_TYPE_LABELS: Record<GameLogEventType | 'all', string> = {
   all: 'ทั้งหมด',
   life_start: 'เริ่มชีวิต',
-  death: 'สิ้นอายุขัย',
+  death: 'เสียชีวิต',
   age_milestone: 'ช่วงวัยสำคัญ',
   save_sync: 'อัปโหลดเซฟ',
   save_load: 'โหลดเซฟ',
@@ -51,6 +80,18 @@ const EVENT_TYPE_LABELS: Record<GameLogEventType | 'all', string> = {
   auth_login: 'เข้าสู่ระบบ',
   client_error: 'ข้อผิดพลาด',
   leaderboard_submit: 'ส่งกระดาน',
+};
+
+const AUDIT_LABELS: Record<string, string> = {
+  edit_save_quick: 'แก้ไขเซฟ (Quick Edit)',
+  edit_save_json: 'แก้ไขเซฟ (JSON)',
+  inject_save_log: 'แทรกข้อความในเซฟ',
+  delete_save: 'ลบเซฟคลาวด์',
+  send_message: 'ส่งข้อความ/ประกาศ',
+  delete_message: 'ลบข้อความ',
+  leaderboard_hide: 'ซ่อนรายการกระดาน',
+  leaderboard_unhide: 'เลิกซ่อนกระดาน',
+  leaderboard_delete: 'ลบรายการกระดาน',
 };
 
 function fmtDate(iso: string): string {
@@ -64,6 +105,26 @@ function fmtDate(iso: string): string {
   });
 }
 
+function extractState(payload: unknown): { isBundle: boolean; state: GameState | null } {
+  if (!payload || typeof payload !== 'object') return { isBundle: false, state: null };
+  const maybe = payload as Partial<ExportedSaveBundle & GameState>;
+  if (maybe.app === 'tianming-chronicle' && maybe.state && maybe.state.character) {
+    return { isBundle: true, state: maybe.state };
+  }
+  if (maybe.character && maybe.dynasty) {
+    return { isBundle: false, state: maybe as GameState };
+  }
+  return { isBundle: false, state: null };
+}
+
+function wrapStateBack(originalPayload: unknown, nextState: GameState): ExportedSaveBundle | GameState {
+  const maybe = originalPayload as Partial<ExportedSaveBundle>;
+  if (maybe && maybe.app === 'tianming-chronicle' && maybe.state) {
+    return { ...maybe, state: nextState } as ExportedSaveBundle;
+  }
+  return nextState;
+}
+
 export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   open,
   profile,
@@ -73,37 +134,102 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 }) => {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(false);
+
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [players, setPlayers] = useState<UserProfile[]>([]);
+  const [selectedPlayer, setSelectedPlayer] = useState<UserProfile | null>(null);
   const [saves, setSaves] = useState<AdminSaveRow[]>([]);
   const [logs, setLogs] = useState<GameLogRow[]>([]);
   const [logFilter, setLogFilter] = useState<GameLogEventType | 'all'>('all');
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
   const [board, setBoard] = useState<LeaderboardEntry[]>([]);
-  const [inspectPayload, setInspectPayload] = useState<string | null>(null);
+  const [messages, setMessages] = useState<AdminMessageRow[]>([]);
+
+  // Save Editor state
+  const [editingSave, setEditingSave] = useState<AdminSaveRow | null>(null);
+  const [editOriginalPayload, setEditOriginalPayload] = useState<unknown>(null);
+  const [editTab, setEditTab] = useState<'quick' | 'log' | 'json'>('quick');
+  const [jsonDraft, setJsonDraft] = useState('');
+  const [quickForm, setQuickForm] = useState({
+    gold: 0,
+    silverTael: 0,
+    cash: 0,
+    health: 100,
+    mind: 100,
+    intellect: 50,
+    charisma: 50,
+    martial: 50,
+    reputation: 0,
+    karma: 0,
+    qiRealm: 0,
+    releasePrison: false,
+  });
+  const [injectLogForm, setInjectLogForm] = useState({
+    title: 'สารจากสวรรค์',
+    text: '',
+    tone: 'gold' as 'gold' | 'good' | 'neutral' | 'bad' | 'danger',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Send Message state
+  const [msgTargetId, setMsgTargetId] = useState<string>('__ALL__');
+  const [msgTitle, setMsgTitle] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+  const [msgTone, setMsgTone] = useState<AdminMessageRow['tone']>('gold');
+  const [msgGiftGold, setMsgGiftGold] = useState(0);
+  const [msgGiftSilverTael, setMsgGiftSilverTael] = useState(0);
+  const [msgGiftCash, setMsgGiftCash] = useState(0);
+  const [msgGiftHealth, setMsgGiftHealth] = useState(0);
+  const [msgGiftMind, setMsgGiftMind] = useState(0);
+  const [sendingMsg, setSendingMsg] = useState(false);
+
+  const playerNameById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of players) map.set(p.id, p.display_name);
+    return map;
+  }, [players]);
 
   const loadActiveTab = useCallback(
-    async (activeTab: AdminTab, filter: GameLogEventType | 'all') => {
+    async (activeTab: AdminTab, filter: GameLogEventType | 'all', userFilter?: UserProfile | null) => {
       if (!profile?.is_admin) return;
       setLoading(true);
       try {
         if (activeTab === 'overview') {
-          const res = await fetchAdminOverview();
-          if (res.ok && res.stats) setOverview(res.stats);
-          else onToast(res.error ?? 'โหลดภาพรวมไม่สำเร็จ', 'bad');
+          const [ovRes, anRes] = await Promise.all([fetchAdminOverview(), fetchAdminAnalytics()]);
+          if (ovRes.ok && ovRes.stats) setOverview(ovRes.stats);
+          if (anRes.ok && anRes.data) setAnalytics(anRes.data);
+          if (!ovRes.ok) onToast(ovRes.error ?? 'โหลดภาพรวมไม่สำเร็จ', 'bad');
         } else if (activeTab === 'players') {
-          const res = await fetchAdminPlayers(60);
+          const res = await fetchAdminPlayers(80);
           if (res.ok) setPlayers(res.players);
           else onToast(res.error ?? 'โหลดรายชื่อผู้เล่นไม่สำเร็จ', 'bad');
         } else if (activeTab === 'saves') {
-          const res = await fetchAdminSaves(60);
-          if (res.ok) setSaves(res.saves);
-          else onToast(res.error ?? 'โหลดรายการเซฟไม่สำเร็จ', 'bad');
+          const [pRes, sRes] = await Promise.all([
+            players.length === 0 ? fetchAdminPlayers(80) : Promise.resolve({ ok: true, players }),
+            userFilter ? fetchAdminSavesByUser(userFilter.id) : fetchAdminSaves(60),
+          ]);
+          if (pRes.ok && 'players' in pRes) setPlayers(pRes.players);
+          if (sRes.ok) setSaves(sRes.saves);
+          else onToast(sRes.error ?? 'โหลดรายการเซฟไม่สำเร็จ', 'bad');
+        } else if (activeTab === 'messages') {
+          const [pRes, mRes] = await Promise.all([
+            players.length === 0 ? fetchAdminPlayers(80) : Promise.resolve({ ok: true, players }),
+            fetchAdminMessages(60),
+          ]);
+          if (pRes.ok && 'players' in pRes) setPlayers(pRes.players);
+          if (mRes.ok) setMessages(mRes.messages);
+          else onToast(mRes.error ?? 'โหลดข้อความไม่สำเร็จ', 'bad');
         } else if (activeTab === 'logs') {
           const res = await fetchAdminLogs(filter, 100);
           if (res.ok) setLogs(res.logs);
           else onToast(res.error ?? 'โหลด Logs ไม่สำเร็จ', 'bad');
+        } else if (activeTab === 'audit') {
+          const res = await fetchAdminAuditLogs(100);
+          if (res.ok) setAuditLogs(res.logs);
+          else onToast(res.error ?? 'โหลด Audit Log ไม่สำเร็จ', 'bad');
         } else if (activeTab === 'leaderboard') {
-          const res = await fetchLeaderboard('score', 60);
+          const res = await fetchLeaderboard('score', 80);
           if (res.ok) setBoard(res.entries);
           else onToast(res.error ?? 'โหลดกระดานผู้นำไม่สำเร็จ', 'bad');
         }
@@ -111,34 +237,281 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         setLoading(false);
       }
     },
-    [onToast, profile?.is_admin],
+    [onToast, players, profile?.is_admin],
   );
 
   useEffect(() => {
     if (open && profile?.is_admin) {
-      void loadActiveTab(tab, logFilter);
+      void loadActiveTab(tab, logFilter, selectedPlayer);
     }
-  }, [open, tab, logFilter, profile?.is_admin, loadActiveTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tab, logFilter, selectedPlayer, profile?.is_admin]);
 
   if (!open || !profile?.is_admin) return null;
 
-  const handleInspectSave = async (saveId: string) => {
-    const res = await fetchAdminSavePayload(saveId);
+  const openSaveEditor = async (saveRow: AdminSaveRow) => {
+    const res = await fetchAdminSavePayload(saveRow.id);
     if (!res.ok) {
       onToast(res.error ?? 'อ่านข้อมูลเซฟไม่สำเร็จ', 'bad');
       return;
     }
-    setInspectPayload(JSON.stringify(res.payload, null, 2));
+    const { state } = extractState(res.payload);
+    if (!state) {
+      onToast('โครงสร้างเซฟไม่รองรับการแก้ไขแบบเร็ว (เปิดแท็บ JSON แทน)', 'bad');
+    } else {
+      const parts = breakdownCurrency(Math.max(0, Math.round(state.silver ?? 0)));
+      setQuickForm({
+        gold: parts.gold,
+        silverTael: parts.silver,
+        cash: parts.cash,
+        health: Math.round(state.stats?.health ?? 100),
+        mind: Math.round(state.stats?.mind ?? 100),
+        intellect: Math.round(state.stats?.intellect ?? 50),
+        charisma: Math.round(state.stats?.charisma ?? 50),
+        martial: Math.round(state.stats?.martial ?? 50),
+        reputation: Math.round(state.stats?.reputation ?? 0),
+        karma: Math.round(state.stats?.karma ?? 0),
+        qiRealm: Math.round(state.jianghu?.qiRealm ?? 0),
+        releasePrison: false,
+      });
+    }
+    setEditingSave(saveRow);
+    setEditOriginalPayload(res.payload);
+    setJsonDraft(JSON.stringify(res.payload, null, 2));
+    setEditTab(state ? 'quick' : 'json');
   };
 
-  const handleDeleteSave = async (saveId: string) => {
-    const res = await deleteAdminSave(saveId);
+  const handleSaveQuickEdit = async () => {
+    if (!editingSave || !profile) return;
+    const { state } = extractState(editOriginalPayload);
+    if (!state) return;
+    setSavingEdit(true);
+    try {
+      const totalSilver = Math.max(
+        0,
+        toCash(
+          Number(quickForm.gold) || 0,
+          Number(quickForm.silverTael) || 0,
+          Number(quickForm.cash) || 0,
+        ),
+      );
+      const nextState: GameState = {
+        ...state,
+        silver: totalSilver,
+        stats: {
+          ...state.stats,
+          health: Math.min(100, Math.max(0, Math.round(Number(quickForm.health) || 0))),
+          mind: Math.min(100, Math.max(0, Math.round(Number(quickForm.mind) || 0))),
+          intellect: Math.min(100, Math.max(0, Math.round(Number(quickForm.intellect) || 0))),
+          charisma: Math.min(100, Math.max(0, Math.round(Number(quickForm.charisma) || 0))),
+          martial: Math.min(100, Math.max(0, Math.round(Number(quickForm.martial) || 0))),
+          reputation: Math.min(100, Math.max(-100, Math.round(Number(quickForm.reputation) || 0))),
+          karma: Math.min(100, Math.max(-100, Math.round(Number(quickForm.karma) || 0))),
+        },
+        jianghu: {
+          ...state.jianghu,
+          qiRealm: Math.min(5, Math.max(0, Math.round(Number(quickForm.qiRealm) || 0))) as GameState['jianghu']['qiRealm'],
+        },
+        ...(quickForm.releasePrison
+          ? {
+              prison: null,
+              underworld: { ...state.underworld, inPrisonYears: 0 },
+            }
+          : {}),
+      };
+      const wrapped = wrapStateBack(editOriginalPayload, nextState);
+      const res = await updateAdminSavePayload(
+        profile.id,
+        profile.display_name,
+        editingSave,
+        wrapped,
+        'edit_save_quick',
+        {
+          oldSilver: Math.round(state.silver ?? 0),
+          newSilver: nextState.silver,
+          qiRealm: nextState.jianghu.qiRealm,
+          releasedPrison: quickForm.releasePrison,
+        },
+      );
+      if (!res.ok) {
+        onToast(res.error ?? 'บันทึกเซฟไม่สำเร็จ', 'bad');
+        return;
+      }
+      setEditOriginalPayload(wrapped);
+      setJsonDraft(JSON.stringify(wrapped, null, 2));
+      onToast('บันทึกการแก้ไขเซฟเรียบร้อย + จดลง Audit Log แล้ว', 'gold');
+      void loadActiveTab('saves', logFilter, selectedPlayer);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleInjectLog = async () => {
+    if (!editingSave || !profile) return;
+    if (!injectLogForm.text.trim()) {
+      onToast('กรุณากรอกข้อความที่จะใส่ในบันทึกชะตาชีวิต', 'bad');
+      return;
+    }
+    const { state } = extractState(editOriginalPayload);
+    if (!state) return;
+    setSavingEdit(true);
+    try {
+      const entry = {
+        id: `adm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        year: state.dynasty.yearNumber,
+        age: state.character.age,
+        kind: 'milestone' as const,
+        title: injectLogForm.title.trim() || 'สารจากสวรรค์',
+        text: injectLogForm.text.trim(),
+        tone: injectLogForm.tone,
+      };
+      const nextState: GameState = {
+        ...state,
+        logs: [...(state.logs ?? []), entry].slice(-220),
+      };
+      const wrapped = wrapStateBack(editOriginalPayload, nextState);
+      const res = await updateAdminSavePayload(
+        profile.id,
+        profile.display_name,
+        editingSave,
+        wrapped,
+        'inject_save_log',
+        { title: entry.title, text: entry.text.slice(0, 120) },
+      );
+      if (!res.ok) {
+        onToast(res.error ?? 'แทรกข้อความไม่สำเร็จ', 'bad');
+        return;
+      }
+      setEditOriginalPayload(wrapped);
+      setJsonDraft(JSON.stringify(wrapped, null, 2));
+      setInjectLogForm((prev) => ({ ...prev, text: '' }));
+      onToast('แทรกข้อความลงไฟล์เซฟแล้ว (ผู้เล่นจะเห็นทันทีเมื่อดึงเซฟลงเครื่อง)', 'gold');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleSaveJson = async () => {
+    if (!editingSave || !profile) return;
+    let parsed: ExportedSaveBundle | GameState;
+    try {
+      parsed = JSON.parse(jsonDraft) as ExportedSaveBundle | GameState;
+    } catch {
+      onToast('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจเครื่องหมายปีกกาและคอมม่า', 'bad');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await updateAdminSavePayload(
+        profile.id,
+        profile.display_name,
+        editingSave,
+        parsed,
+        'edit_save_json',
+        { sizeBytes: jsonDraft.length },
+      );
+      if (!res.ok) {
+        onToast(res.error ?? 'บันทึก JSON ไม่สำเร็จ', 'bad');
+        return;
+      }
+      setEditOriginalPayload(parsed);
+      onToast('บันทึก JSON สำเร็จ + จดลง Audit Log แล้ว', 'gold');
+      void loadActiveTab('saves', logFilter, selectedPlayer);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteSave = async (s: AdminSaveRow) => {
+    const res = await deleteAdminSave(s.id);
     if (!res.ok) {
       onToast(res.error ?? 'ลบเซฟไม่สำเร็จ', 'bad');
       return;
     }
+    await logAdminAudit(profile.id, profile.display_name, 'delete_save', s.user_id, {
+      saveId: s.id,
+      slot: s.slot,
+      fullName: s.summary?.fullName ?? '',
+    });
+    if (editingSave?.id === s.id) setEditingSave(null);
     onToast('ลบเซฟบนคลาวด์แล้ว', 'good');
-    void loadActiveTab('saves', logFilter);
+    void loadActiveTab('saves', logFilter, selectedPlayer);
+  };
+
+  const handleSendMessage = async () => {
+    if (!profile) return;
+    setSendingMsg(true);
+    try {
+      const giftTotalCash = Math.max(
+        0,
+        toCash(
+          Number(msgGiftGold) || 0,
+          Number(msgGiftSilverTael) || 0,
+          Number(msgGiftCash) || 0,
+        ),
+      );
+      const res = await sendAdminMessage(profile.id, profile.display_name, {
+        recipientId: msgTargetId === '__ALL__' ? null : msgTargetId,
+        title: msgTitle,
+        body: msgBody,
+        tone: msgTone,
+        giftSilver: giftTotalCash,
+        giftHealth: msgGiftHealth,
+        giftMind: msgGiftMind,
+      });
+      if (!res.ok) {
+        onToast(res.error ?? 'ส่งข้อความไม่สำเร็จ', 'bad');
+        return;
+      }
+      setMsgTitle('');
+      setMsgBody('');
+      setMsgGiftGold(0);
+      setMsgGiftSilverTael(0);
+      setMsgGiftCash(0);
+      setMsgGiftHealth(0);
+      setMsgGiftMind(0);
+      onToast(
+        msgTargetId === '__ALL__'
+          ? 'ส่งประกาศถึงผู้เล่นทุกคนแล้ว!'
+          : 'ส่งข้อความเข้าบันทึกชะตาชีวิตแล้ว!',
+        'gold',
+      );
+      void loadActiveTab('messages', logFilter, selectedPlayer);
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  const handleToggleHide = async (entry: LeaderboardEntry) => {
+    const nextHidden = !entry.is_hidden;
+    const res = await toggleLeaderboardHidden(
+      profile.id,
+      profile.display_name,
+      entry.id,
+      entry.user_id,
+      nextHidden,
+    );
+    if (!res.ok) {
+      onToast(res.error ?? 'เปลี่ยนสถานะไม่สำเร็จ', 'bad');
+      return;
+    }
+    onToast(nextHidden ? 'ซ่อนรายการจากกระดานสาธารณะแล้ว' : 'แสดงรายการบนกระดานอีกครั้งแล้ว', 'gold');
+    void loadActiveTab('leaderboard', logFilter, selectedPlayer);
+  };
+
+  const handleDeleteBoardEntry = async (entry: LeaderboardEntry) => {
+    const res = await deleteLeaderboardEntry(entry.id);
+    if (!res.ok) {
+      onToast(res.error ?? 'ลบรายการไม่สำเร็จ', 'bad');
+      return;
+    }
+    await logAdminAudit(profile.id, profile.display_name, 'leaderboard_delete', entry.user_id, {
+      entryId: entry.id,
+      fullName: entry.full_name,
+      score: entry.score,
+    });
+    onToast('ลบรายการออกจากกระดานแล้ว', 'good');
+    void loadActiveTab('leaderboard', logFilter, selectedPlayer);
   };
 
   const handleCleanOldLogs = async () => {
@@ -148,18 +521,13 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       return;
     }
     onToast('ล้างบันทึกที่เก่ากว่า 30 วันแล้ว', 'gold');
-    void loadActiveTab('logs', logFilter);
+    void loadActiveTab('logs', logFilter, selectedPlayer);
   };
 
-  const handleDeleteBoardEntry = async (entryId: string) => {
-    const res = await deleteLeaderboardEntry(entryId);
-    if (!res.ok) {
-      onToast(res.error ?? 'ลบรายการไม่สำเร็จ', 'bad');
-      return;
-    }
-    onToast('ลบรายการออกจากกระดานแล้ว', 'good');
-    void loadActiveTab('leaderboard', logFilter);
-  };
+  const maxQiCount = Math.max(
+    1,
+    ...(analytics?.qiDistribution.map((d) => d.count) ?? [1]),
+  );
 
   return (
     <div
@@ -173,7 +541,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         className={`tm-modal-panel tm-modal-panel-wide ${reducedMotion ? '' : 'anim-ink-reveal'}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          maxHeight: '88vh',
+          maxHeight: '90dvh',
           display: 'flex',
           flexDirection: 'column',
           gap: '0.6rem',
@@ -183,9 +551,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           <div className="tm-row" style={{ gap: '0.5rem' }}>
             <SealBadge text="ดูแล" size={32} tone="cinnabar" reducedMotion={reducedMotion} />
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.06rem' }}>แผงผู้ดูแลระบบ (หลังบ้าน)</h2>
-              <div className="tm-muted" style={{ fontSize: '0.72rem' }}>
-                ควบคุมสิทธิ์ด้วยฐานข้อมูล Supabase RLS
+              <h2 style={{ margin: 0, fontSize: '1.08rem' }}>แผงผู้ดูแลระบบ (หลังบ้าน)</h2>
+              <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
+                ดู/แก้เซฟ · ส่งข้อความเข้าบันทึกชีวิต · สถิติ · Audit Log
               </div>
             </div>
           </div>
@@ -193,7 +561,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             <button
               type="button"
               className="tm-icon-btn"
-              onClick={() => void loadActiveTab(tab, logFilter)}
+              onClick={() => void loadActiveTab(tab, logFilter, selectedPlayer)}
               aria-label="รีเฟรชข้อมูล"
             >
               <RefreshCw size={16} />
@@ -204,45 +572,36 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           </div>
         </div>
 
-        {/* Navigation Pills */}
-        <div className="tm-option-pills">
-          <button
-            type="button"
-            className={`tm-pill-btn ${tab === 'overview' ? 'active' : ''}`}
-            onClick={() => setTab('overview')}
-          >
-            <Shield size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            ภาพรวม
+        {/* Navigation Pills (saves are accessed directly via ผู้เล่น → ดู/แก้เซฟ) */}
+        <div className="tm-option-pills" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className={`tm-pill-btn ${tab === 'overview' ? 'active' : ''}`} onClick={() => setTab('overview')}>
+            <BarChart3 size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            ภาพรวม & สถิติ
           </button>
           <button
             type="button"
-            className={`tm-pill-btn ${tab === 'players' ? 'active' : ''}`}
-            onClick={() => setTab('players')}
+            className={`tm-pill-btn ${tab === 'players' || tab === 'saves' ? 'active' : ''}`}
+            onClick={() => {
+              setSelectedPlayer(null);
+              setTab('players');
+            }}
           >
             <Users size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             ผู้เล่น
           </button>
-          <button
-            type="button"
-            className={`tm-pill-btn ${tab === 'saves' ? 'active' : ''}`}
-            onClick={() => setTab('saves')}
-          >
-            <Database size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            เซฟคลาวด์
+          <button type="button" className={`tm-pill-btn ${tab === 'messages' ? 'active' : ''}`} onClick={() => setTab('messages')}>
+            <MessageSquarePlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            ส่งข้อความ
           </button>
-          <button
-            type="button"
-            className={`tm-pill-btn ${tab === 'logs' ? 'active' : ''}`}
-            onClick={() => setTab('logs')}
-          >
+          <button type="button" className={`tm-pill-btn ${tab === 'logs' ? 'active' : ''}`} onClick={() => setTab('logs')}>
             <Activity size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             Logs
           </button>
-          <button
-            type="button"
-            className={`tm-pill-btn ${tab === 'leaderboard' ? 'active' : ''}`}
-            onClick={() => setTab('leaderboard')}
-          >
+          <button type="button" className={`tm-pill-btn ${tab === 'audit' ? 'active' : ''}`} onClick={() => setTab('audit')}>
+            <History size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            Audit
+          </button>
+          <button type="button" className={`tm-pill-btn ${tab === 'leaderboard' ? 'active' : ''}`} onClick={() => setTab('leaderboard')}>
             <Trophy size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             กระดาน
           </button>
@@ -251,142 +610,331 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         {/* Content Body */}
         <div
           className="tm-stack"
-          style={{ gap: '0.45rem', overflowY: 'auto', flex: 1, minHeight: 180, paddingRight: '0.15rem' }}
+          style={{ gap: '0.5rem', overflowY: 'auto', flex: 1, minHeight: 200, paddingRight: '0.15rem' }}
         >
           {loading ? (
             <div className="tm-card tm-muted" style={{ textAlign: 'center', padding: '1.5rem' }}>
               กำลังโหลดข้อมูลหลังบ้าน...
             </div>
           ) : tab === 'overview' ? (
-            <div className="tm-action-grid" style={{ gap: '0.5rem' }}>
-              <div className="tm-card">
-                <div className="tm-muted" style={{ fontSize: '0.72rem' }}>ผู้เล่นทั้งหมด</div>
-                <strong style={{ fontSize: '1.45rem' }}>
-                  {(overview?.totalPlayers ?? 0).toLocaleString('en-US')}
-                </strong>
-              </div>
-              <div className="tm-card">
-                <div className="tm-muted" style={{ fontSize: '0.72rem' }}>เซฟบนคลาวด์</div>
-                <strong style={{ fontSize: '1.45rem' }}>
-                  {(overview?.totalSaves ?? 0).toLocaleString('en-US')}
-                </strong>
-              </div>
-              <div className="tm-card">
-                <div className="tm-muted" style={{ fontSize: '0.72rem' }}>บันทึกทั้งหมด (Logs)</div>
-                <strong style={{ fontSize: '1.45rem' }}>
-                  {(overview?.totalLogs ?? 0).toLocaleString('en-US')}
-                </strong>
-              </div>
-              <div className="tm-card">
-                <div className="tm-muted" style={{ fontSize: '0.72rem' }}>Error 24 ชม. ล่าสุด</div>
-                <strong
-                  style={{
-                    fontSize: '1.45rem',
-                    color: (overview?.errorsLast24h ?? 0) > 0 ? 'var(--accent-cinnabar)' : 'var(--accent-jade)',
-                  }}
-                >
-                  {(overview?.errorsLast24h ?? 0).toLocaleString('en-US')}
-                </strong>
-              </div>
-              <div className="tm-card" style={{ gridColumn: '1 / -1' }}>
-                <div className="tm-row-between">
-                  <span className="tm-muted" style={{ fontSize: '0.78rem' }}>รายการบนกระดานผู้นำ</span>
-                  <strong>{(overview?.totalLeaderboard ?? 0).toLocaleString('en-US')} รายการ</strong>
+            <>
+              <div className="tm-action-grid" style={{ gap: '0.5rem' }}>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>ผู้เล่นทั้งหมด</div>
+                  <strong style={{ fontSize: '1.4rem' }}>{(overview?.totalPlayers ?? 0).toLocaleString('en-US')}</strong>
+                </div>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>ใช้งาน 24 ชม. / 7 วัน</div>
+                  <strong style={{ fontSize: '1.4rem' }}>
+                    {analytics?.activeLast24h ?? 0} / {analytics?.activeLast7d ?? 0}
+                  </strong>
+                </div>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>เซฟบนคลาวด์</div>
+                  <strong style={{ fontSize: '1.4rem' }}>{(overview?.totalSaves ?? 0).toLocaleString('en-US')}</strong>
+                </div>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>Error 24 ชม. ล่าสุด</div>
+                  <strong
+                    style={{
+                      fontSize: '1.4rem',
+                      color: (overview?.errorsLast24h ?? 0) > 0 ? 'var(--accent-cinnabar)' : 'var(--accent-jade)',
+                    }}
+                  >
+                    {(overview?.errorsLast24h ?? 0).toLocaleString('en-US')}
+                  </strong>
+                </div>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>เริ่มชีวิตใหม่รวม</div>
+                  <strong style={{ fontSize: '1.25rem' }}>{(analytics?.totalLifeStarts ?? 0).toLocaleString('en-US')}</strong>
+                </div>
+                <div className="tm-card">
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>อายุเฉลี่ยตอนเสียชีวิต</div>
+                  <strong style={{ fontSize: '1.25rem' }}>
+                    {analytics?.avgDeathAge ? `${analytics.avgDeathAge} ปี` : '-'}
+                  </strong>
                 </div>
               </div>
-            </div>
+
+              {analytics && analytics.topDeathCauses.length > 0 && (
+                <div className="tm-card tm-stack" style={{ gap: '0.35rem' }}>
+                  <strong style={{ fontSize: '0.88rem' }}>สาเหตุการเสียชีวิตยอดฮิต (Top 5)</strong>
+                  {analytics.topDeathCauses.map((c) => (
+                    <div key={c.cause} className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+                      <span>{c.cause}</span>
+                      <span className="tm-badge">{c.count} ครั้ง</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {analytics && (
+                <div className="tm-card tm-stack" style={{ gap: '0.35rem' }}>
+                  <strong style={{ fontSize: '0.88rem' }}>การกระจายขั้นลมปราณในเซฟคลาวด์</strong>
+                  {analytics.qiDistribution.map((row) => (
+                    <div key={row.realm} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 38px', gap: '0.5rem', alignItems: 'center', fontSize: '0.78rem' }}>
+                      <span>ขั้น {row.realm}</span>
+                      <div style={{ height: 10, borderRadius: 99, background: 'var(--bg-surface-muted)', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${(row.count / maxQiCount) * 100}%`,
+                            background: 'linear-gradient(90deg, var(--accent-jade), var(--accent-gold-bright))',
+                          }}
+                        />
+                      </div>
+                      <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{row.count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           ) : tab === 'players' ? (
             players.length === 0 ? (
               <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>ยังไม่มีข้อมูลผู้เล่น</div>
             ) : (
               players.map((p) => (
-                <div key={p.id} className="tm-card tm-row" style={{ gap: '0.55rem', alignItems: 'center' }}>
-                  {p.avatar_url ? (
-                    <img
-                      src={p.avatar_url}
-                      alt={p.display_name}
-                      width={34}
-                      height={34}
-                      referrerPolicy="no-referrer"
-                      style={{ borderRadius: '999px', objectFit: 'cover', flexShrink: 0 }}
-                    />
-                  ) : null}
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="tm-row" style={{ gap: '0.3rem', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '0.84rem' }}>{p.display_name}</strong>
-                      {p.is_admin && <span className="tm-badge tm-badge-cinnabar">Admin</span>}
+                <div key={p.id} className="tm-card tm-stack" style={{ gap: '0.45rem' }}>
+                  <div className="tm-row" style={{ gap: '0.55rem', alignItems: 'center' }}>
+                    {p.avatar_url && (
+                      <img
+                        src={p.avatar_url}
+                        alt={p.display_name}
+                        width={38}
+                        height={38}
+                        referrerPolicy="no-referrer"
+                        style={{ borderRadius: '999px', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    )}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="tm-row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '0.9rem' }}>{p.display_name}</strong>
+                        {p.is_admin && <span className="tm-badge tm-badge-cinnabar">Admin</span>}
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
+                        ล่าสุด: {fmtDate(p.last_seen_at)} · สมัคร: {fmtDate(p.created_at)}
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)' }}>
+                        {p.id}
+                      </div>
                     </div>
-                    <div className="tm-muted" style={{ fontSize: '0.7rem' }}>
-                      ล่าสุด: {fmtDate(p.last_seen_at)} · สมัคร: {fmtDate(p.created_at)}
-                    </div>
-                    <div className="tm-muted" style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)' }}>
-                      {p.id.slice(0, 18)}…
-                    </div>
+                  </div>
+                  <div className="tm-row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="tm-btn tm-btn-sm tm-btn-primary"
+                      onClick={() => {
+                        setSelectedPlayer(p);
+                        setTab('saves');
+                      }}
+                    >
+                      <Database size={13} />
+                      <span>ดู/แก้เซฟ</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="tm-btn tm-btn-sm tm-btn-gold"
+                      onClick={() => {
+                        setMsgTargetId(p.id);
+                        setTab('messages');
+                      }}
+                    >
+                      <Send size={13} />
+                      <span>ส่งข้อความเข้าบันทึก</span>
+                    </button>
                   </div>
                 </div>
               ))
             )
           ) : tab === 'saves' ? (
-            saves.length === 0 ? (
-              <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>ยังไม่มีเซฟบนคลาวด์</div>
-            ) : (
-              saves.map((s) => (
-                <div key={s.id} className="tm-card">
+            <>
+              {selectedPlayer && (
+                <div className="tm-card tm-row-between" style={{ borderColor: 'var(--border-gold)', padding: '0.5rem 0.7rem' }}>
+                  <span style={{ fontSize: '0.84rem' }}>
+                    กำลังดูเซฟของ: <strong>{selectedPlayer.display_name}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm"
+                    onClick={() => {
+                      setSelectedPlayer(null);
+                      setTab('players');
+                    }}
+                  >
+                    ← กลับรายชื่อผู้เล่น
+                  </button>
+                </div>
+              )}
+              {saves.length === 0 ? (
+                <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>
+                  {selectedPlayer ? 'ผู้เล่นนี้ยังไม่ได้อัปโหลดเซฟขึ้นคลาวด์' : 'ยังไม่มีเซฟบนคลาวด์'}
+                </div>
+              ) : (
+                saves.map((s) => (
+                  <div key={s.id} className="tm-card">
+                    <div className="tm-row-between">
+                      <strong style={{ fontSize: '0.88rem' }}>
+                        ช่อง {s.slot} · {s.summary?.fullName ?? 'ไม่ทราบชื่อ'}
+                      </strong>
+                      <span className="tm-badge tm-badge-gold">รุ่น {s.summary?.generation ?? 1}</span>
+                    </div>
+                    <div className="tm-muted" style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                      ผู้เล่น: <strong>{playerNameById.get(s.user_id) ?? s.user_id.slice(0, 12)}</strong> · อายุ{' '}
+                      {s.summary?.age ?? 0} ปี ·{' '}
+                      {formatCurrency(s.summary?.silver ?? 0, { compact: true })} · ขั้นลมปราณ{' '}
+                      {s.summary?.qiRealm ?? 0} · {fmtDate(s.updated_at)}
+                    </div>
+                    <div className="tm-row" style={{ gap: '0.35rem', marginTop: '0.42rem', flexWrap: 'wrap' }}>
+                      <button type="button" className="tm-btn tm-btn-sm tm-btn-primary" onClick={() => void openSaveEditor(s)}>
+                        <Edit3 size={13} />
+                        <span>ดู/แก้ไข & แทรกบันทึก</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-sm"
+                        onClick={async () => {
+                          const res = await fetchAdminSavePayload(s.id);
+                          if (res.ok && res.payload) {
+                            triggerJsonDownload(
+                              `admin-save-${s.user_id.slice(0, 8)}-slot${s.slot}.json`,
+                              JSON.stringify(res.payload, null, 2),
+                            );
+                            onToast('ดาวน์โหลดไฟล์เซฟ JSON แล้ว', 'good');
+                          } else {
+                            onToast(res.error ?? 'ดาวน์โหลดไม่สำเร็จ', 'bad');
+                          }
+                        }}
+                      >
+                        <Download size={13} />
+                        <span>โหลด JSON</span>
+                      </button>
+                      <button type="button" className="tm-btn tm-btn-sm tm-btn-danger" onClick={() => void handleDeleteSave(s)}>
+                        <Trash2 size={13} />
+                        <span>ลบ</span>
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </>
+          ) : tab === 'messages' ? (
+            <>
+              <div className="tm-card tm-stack" style={{ gap: '0.5rem', borderColor: 'var(--border-gold)' }}>
+                <strong style={{ fontSize: '0.92rem' }}>ส่งข้อความ / ของขวัญเข้า "บันทึกชะตาชีวิต"</strong>
+                <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
+                  ส่งถึงผู้เล่นได้ทันทีแม้ยังไม่ได้เซฟขึ้นคลาวด์ ข้อความจะเด้งเข้าบันทึกชีวิตพร้อมของขวัญครั้งเดียวอัตโนมัติ
+                </div>
+                <select className="tm-select" value={msgTargetId} onChange={(e) => setMsgTargetId(e.target.value)}>
+                  <option value="__ALL__">ประกาศถึงผู้เล่นทุกคน (Broadcast)</option>
+                  {players.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      เฉพาะ: {p.display_name} {p.is_admin ? '(Admin)' : ''}
+                    </option>
+                  ))}
+                </select>
+                <div className="tm-row" style={{ gap: '0.4rem' }}>
+                  <input
+                    className="tm-input"
+                    maxLength={80}
+                    placeholder="หัวข้อ (เช่น สารจากสวรรค์)"
+                    value={msgTitle}
+                    onChange={(e) => setMsgTitle(e.target.value)}
+                    style={{ flex: 2 }}
+                  />
+                  <select className="tm-select" value={msgTone} onChange={(e) => setMsgTone(e.target.value as AdminMessageRow['tone'])} style={{ flex: 1 }}>
+                    <option value="gold">สีทอง</option>
+                    <option value="good">สีเขียว</option>
+                    <option value="neutral">ปกติ</option>
+                    <option value="bad">สีส้ม</option>
+                    <option value="danger">สีแดง</option>
+                  </select>
+                </div>
+                <textarea
+                  className="tm-input"
+                  rows={3}
+                  maxLength={600}
+                  placeholder="พิมพ์ข้อความที่จะปรากฏในบันทึกชะตาชีวิตของผู้เล่น..."
+                  value={msgBody}
+                  onChange={(e) => setMsgBody(e.target.value)}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.4rem' }}>
+                  <label style={{ fontSize: '0.74rem' }}>
+                    ของขวัญ: ทอง
+                    <input type="number" className="tm-input" min={0} value={msgGiftGold} onChange={(e) => setMsgGiftGold(Math.max(0, Number(e.target.value) || 0))} />
+                  </label>
+                  <label style={{ fontSize: '0.74rem' }}>
+                    เงิน (ตำลึงเงิน)
+                    <input type="number" className="tm-input" min={0} value={msgGiftSilverTael} onChange={(e) => setMsgGiftSilverTael(Math.max(0, Number(e.target.value) || 0))} />
+                  </label>
+                  <label style={{ fontSize: '0.74rem' }}>
+                    อีแปะ
+                    <input type="number" className="tm-input" min={0} value={msgGiftCash} onChange={(e) => setMsgGiftCash(Math.max(0, Number(e.target.value) || 0))} />
+                  </label>
+                </div>
+                <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
+                  รวมของขวัญเงิน: <strong>{formatCurrency(toCash(msgGiftGold, msgGiftSilverTael, msgGiftCash))}</strong>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.4rem' }}>
+                  <label style={{ fontSize: '0.74rem' }}>
+                    +สุขภาพ
+                    <input type="number" className="tm-input" min={0} max={100} value={msgGiftHealth} onChange={(e) => setMsgGiftHealth(Number(e.target.value) || 0)} />
+                  </label>
+                  <label style={{ fontSize: '0.74rem' }}>
+                    +ความสุข
+                    <input type="number" className="tm-input" min={0} max={100} value={msgGiftMind} onChange={(e) => setMsgGiftMind(Number(e.target.value) || 0)} />
+                  </label>
+                </div>
+                <button type="button" className="tm-btn tm-btn-primary tm-btn-block" disabled={sendingMsg} onClick={() => void handleSendMessage()}>
+                  <Send size={15} />
+                  <span>{sendingMsg ? 'กำลังส่ง...' : 'ส่งข้อความเข้าบันทึกชะตาชีวิต'}</span>
+                </button>
+              </div>
+
+              <strong style={{ fontSize: '0.86rem', marginTop: '0.2rem' }}>ประวัติข้อความที่ส่ง ({messages.length})</strong>
+              {messages.map((m) => (
+                <div key={m.id} className="tm-card tm-stack" style={{ gap: '0.25rem', padding: '0.55rem 0.7rem' }}>
                   <div className="tm-row-between">
-                    <strong style={{ fontSize: '0.84rem' }}>
-                      ช่อง {s.slot} · {s.summary?.fullName ?? 'ไม่ทราบชื่อ'}
-                    </strong>
-                    <span className="tm-badge">รุ่น {s.summary?.generation ?? 1}</span>
-                  </div>
-                  <div className="tm-muted" style={{ fontSize: '0.72rem', marginTop: '0.18rem' }}>
-                    อายุ {s.summary?.age ?? 0} ปี ·{' '}
-                    {formatCurrency(s.summary?.netWorth ?? s.summary?.silver ?? 0, { compact: true })} ·{' '}
-                    {fmtDate(s.updated_at)}
-                  </div>
-                  <div className="tm-muted" style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)' }}>
-                    ผู้ใช้: {s.user_id.slice(0, 16)}…
-                  </div>
-                  <div className="tm-row" style={{ gap: '0.35rem', marginTop: '0.35rem' }}>
-                    <button
-                      type="button"
-                      className="tm-btn tm-btn-sm"
-                      onClick={() => void handleInspectSave(s.id)}
-                    >
-                      <Eye size={13} />
-                      <span>ดู JSON</span>
-                    </button>
+                    <div className="tm-row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: '0.84rem' }}>{m.title}</strong>
+                      <span className="tm-badge tm-badge-gold">
+                        {m.recipient_id ? `ถึง: ${playerNameById.get(m.recipient_id) ?? m.recipient_id.slice(0, 8)}` : 'ประกาศทุกคน'}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-danger"
-                      onClick={() => void handleDeleteSave(s.id)}
+                      onClick={async () => {
+                        const res = await deleteAdminMessage(profile.id, profile.display_name, m.id);
+                        if (res.ok) {
+                          onToast('ลบข้อความแล้ว', 'good');
+                          void loadActiveTab('messages', logFilter, selectedPlayer);
+                        }
+                      }}
                     >
-                      <Trash2 size={13} />
-                      <span>ลบ</span>
+                      <Trash2 size={12} />
                     </button>
                   </div>
+                  <div style={{ fontSize: '0.8rem' }}>{m.body}</div>
+                  <div className="tm-muted" style={{ fontSize: '0.72rem' }}>
+                    {fmtDate(m.created_at)}
+                    {m.gift_silver > 0 ? ` · ${formatCurrency(m.gift_silver)}` : ''}
+                    {m.gift_health > 0 ? ` · สุขภาพ +${m.gift_health}` : ''}
+                    {m.gift_mind > 0 ? ` · ความสุข +${m.gift_mind}` : ''}
+                  </div>
                 </div>
-              ))
-            )
+              ))}
+            </>
           ) : tab === 'logs' ? (
             <>
               <div className="tm-row-between" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
-                <select
-                  className="tm-select"
-                  value={logFilter}
-                  onChange={(e) => setLogFilter(e.target.value as GameLogEventType | 'all')}
-                  style={{ flex: 1, minWidth: 140, padding: '0.35rem 0.5rem', fontSize: '0.78rem' }}
-                >
+                <select className="tm-select" value={logFilter} onChange={(e) => setLogFilter(e.target.value as GameLogEventType | 'all')} style={{ flex: 1, minWidth: 140 }}>
                   {(Object.keys(EVENT_TYPE_LABELS) as Array<GameLogEventType | 'all'>).map((k) => (
                     <option key={k} value={k}>
                       {EVENT_TYPE_LABELS[k]}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  className="tm-btn tm-btn-sm tm-btn-danger"
-                  onClick={() => void handleCleanOldLogs()}
-                >
+                <button type="button" className="tm-btn tm-btn-sm tm-btn-danger" onClick={() => void handleCleanOldLogs()}>
                   <Trash2 size={13} />
                   <span>ล้างเกิน 30 วัน</span>
                 </button>
@@ -397,94 +945,253 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 logs.map((log) => (
                   <div key={log.id} className="tm-card" style={{ padding: '0.5rem 0.65rem' }}>
                     <div className="tm-row-between">
-                      <span
-                        className={`tm-badge ${log.event_type === 'client_error' ? 'tm-badge-cinnabar' : 'tm-badge-gold'}`}
-                      >
+                      <span className={`tm-badge ${log.event_type === 'client_error' ? 'tm-badge-cinnabar' : 'tm-badge-gold'}`}>
                         {EVENT_TYPE_LABELS[log.event_type] ?? log.event_type}
                       </span>
-                      <span className="tm-muted" style={{ fontSize: '0.68rem' }}>
-                        {fmtDate(log.created_at)}
-                      </span>
+                      <span className="tm-muted" style={{ fontSize: '0.72rem' }}>{fmtDate(log.created_at)}</span>
                     </div>
-                    <pre
-                      style={{
-                        margin: '0.35rem 0 0',
-                        fontSize: '0.68rem',
-                        fontFamily: 'var(--font-mono)',
-                        whiteSpace: 'pre-wrap',
-                        wordBreak: 'break-word',
-                        maxHeight: 110,
-                        overflowY: 'auto',
-                        background: 'var(--bg-surface-muted)',
-                        padding: '0.35rem 0.45rem',
-                        borderRadius: 6,
-                      }}
-                    >
+                    <pre style={{ margin: '0.32rem 0 0', fontSize: '0.72rem', fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 110, overflowY: 'auto', background: 'var(--bg-surface-muted)', padding: '0.35rem 0.45rem', borderRadius: 6 }}>
                       {JSON.stringify(log.meta ?? {}, null, 2)}
                     </pre>
                   </div>
                 ))
               )}
             </>
+          ) : tab === 'audit' ? (
+            auditLogs.length === 0 ? (
+              <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>ยังไม่มีประวัติการทำงานของแอดมิน</div>
+            ) : (
+              auditLogs.map((a) => (
+                <div key={a.id} className="tm-card" style={{ padding: '0.5rem 0.65rem' }}>
+                  <div className="tm-row-between" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <div className="tm-row" style={{ gap: '0.35rem' }}>
+                      <span className="tm-badge tm-badge-cinnabar">{AUDIT_LABELS[a.action] ?? a.action}</span>
+                      <strong style={{ fontSize: '0.78rem' }}>{a.admin_name}</strong>
+                    </div>
+                    <span className="tm-muted" style={{ fontSize: '0.72rem' }}>{fmtDate(a.created_at)}</span>
+                  </div>
+                  <pre style={{ margin: '0.3rem 0 0', fontSize: '0.7rem', fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: 'var(--bg-surface-muted)', padding: '0.32rem 0.45rem', borderRadius: 6 }}>
+                    {JSON.stringify(a.details ?? {}, null, 2)}
+                  </pre>
+                </div>
+              ))
+            )
           ) : board.length === 0 ? (
             <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>ยังไม่มีรายการบนกระดานผู้นำ</div>
           ) : (
             board.map((entry, idx) => (
-              <div key={entry.id} className="tm-card tm-row-between" style={{ gap: '0.5rem' }}>
+              <div key={entry.id} className="tm-card tm-row-between" style={{ gap: '0.5rem', opacity: entry.is_hidden ? 0.68 : 1 }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <strong style={{ fontSize: '0.83rem' }}>
-                    #{idx + 1} · {entry.full_name} ({entry.score.toLocaleString('en-US')})
-                  </strong>
-                  <div className="tm-muted" style={{ fontSize: '0.7rem' }}>
+                  <div className="tm-row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '0.84rem' }}>
+                      #{idx + 1} · {entry.full_name} ({entry.score.toLocaleString('en-US')})
+                    </strong>
+                    {entry.is_hidden && <span className="tm-badge tm-badge-cinnabar">ซ่อนอยู่</span>}
+                  </div>
+                  <div className="tm-muted" style={{ fontSize: '0.72rem' }}>
                     ผู้เล่น: {entry.player_display_name} · รุ่น {entry.generation} ·{' '}
                     {formatCurrency(entry.final_wealth, { compact: true })}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="tm-btn tm-btn-sm tm-btn-danger"
-                  onClick={() => void handleDeleteBoardEntry(entry.id)}
-                  aria-label="ลบรายการกระดาน"
-                >
-                  <Trash2 size={13} />
-                </button>
+                <div className="tm-row" style={{ gap: '0.3rem' }}>
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm"
+                    onClick={() => void handleToggleHide(entry)}
+                    title={entry.is_hidden ? 'เลิกซ่อน' : 'ซ่อนจากกระดาน'}
+                  >
+                    {entry.is_hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm tm-btn-danger"
+                    onClick={() => void handleDeleteBoardEntry(entry)}
+                    aria-label="ลบรายการกระดาน"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
             ))
           )}
         </div>
 
-        {/* Payload Inspector Overlay */}
-        {inspectPayload !== null && (
-          <div className="tm-card tm-stack" style={{ gap: '0.35rem', borderColor: 'var(--border-gold)' }}>
-            <div className="tm-row-between">
-              <strong style={{ fontSize: '0.82rem' }}>ข้อมูล JSON ของเซฟ</strong>
-              <button
-                type="button"
-                className="tm-btn tm-btn-sm"
-                onClick={() => setInspectPayload(null)}
-              >
-                ปิดตัวอย่าง
-              </button>
+        {/* Save Inspector / Quick Editor / Direct Log Injection Modal (Portal escapes parent transform) */}
+        {editingSave &&
+          createPortal(
+            <div className="tm-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setEditingSave(null)} style={{ zIndex: 130 }}>
+              <div className="tm-modal-panel tm-modal-panel-wide" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90dvh', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div className="tm-row-between">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem' }}>
+                    แก้ไขเซฟช่อง {editingSave.slot} · {editingSave.summary?.fullName}
+                  </h3>
+                  <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
+                    ทุกการแก้ไขจะถูกบันทึกลง Audit Log อัตโนมัติ
+                  </div>
+                </div>
+                <button type="button" className="tm-icon-btn" onClick={() => setEditingSave(null)}>
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="tm-option-pills">
+                <button type="button" className={`tm-pill-btn ${editTab === 'quick' ? 'active' : ''}`} onClick={() => setEditTab('quick')}>
+                  แก้ไขด่วน (Quick Edit)
+                </button>
+                <button type="button" className={`tm-pill-btn ${editTab === 'log' ? 'active' : ''}`} onClick={() => setEditTab('log')}>
+                  แทรกข้อความในบันทึก
+                </button>
+                <button type="button" className={`tm-pill-btn ${editTab === 'json' ? 'active' : ''}`} onClick={() => setEditTab('json')}>
+                  แก้ไข JSON เต็ม
+                </button>
+              </div>
+
+              <div style={{ overflowY: 'auto', flex: 1, paddingRight: '0.15rem' }}>
+                {editTab === 'quick' ? (
+                  <div className="tm-stack" style={{ gap: '0.55rem' }}>
+                    <div className="tm-card tm-stack" style={{ gap: '0.4rem', padding: '0.65rem 0.75rem', borderColor: 'var(--border-gold)' }}>
+                      <div className="tm-row-between" style={{ flexWrap: 'wrap', gap: '0.25rem' }}>
+                        <strong style={{ fontSize: '0.84rem' }}>เงินในตัว (แยกหน่วย)</strong>
+                        <span className="tm-muted" style={{ fontSize: '0.74rem', fontVariantNumeric: 'tabular-nums' }}>
+                          รวม: {formatCurrency(toCash(quickForm.gold, quickForm.silverTael, quickForm.cash))}
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.45rem' }}>
+                        <label style={{ fontSize: '0.76rem' }}>
+                          ตำลึงทอง
+                          <input
+                            type="number"
+                            min={0}
+                            className="tm-input"
+                            value={quickForm.gold}
+                            onChange={(e) => setQuickForm((f) => ({ ...f, gold: Math.max(0, Number(e.target.value) || 0) }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: '0.76rem' }}>
+                          ตำลึงเงิน
+                          <input
+                            type="number"
+                            min={0}
+                            className="tm-input"
+                            value={quickForm.silverTael}
+                            onChange={(e) => setQuickForm((f) => ({ ...f, silverTael: Math.max(0, Number(e.target.value) || 0) }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: '0.76rem' }}>
+                          อีแปะ
+                          <input
+                            type="number"
+                            min={0}
+                            className="tm-input"
+                            value={quickForm.cash}
+                            onChange={(e) => setQuickForm((f) => ({ ...f, cash: Math.max(0, Number(e.target.value) || 0) }))}
+                          />
+                        </label>
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.72rem' }}>
+                        1 ตำลึงทอง = 10 ตำลึงเงิน · 1 ตำลึงเงิน = 1,000 อีแปะ
+                      </div>
+                    </div>
+
+                    <div className="tm-action-grid" style={{ gap: '0.45rem' }}>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        ขั้นลมปราณ (0–5)
+                        <input type="number" min={0} max={5} className="tm-input" value={quickForm.qiRealm} onChange={(e) => setQuickForm((f) => ({ ...f, qiRealm: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        สุขภาพ (0–100)
+                        <input type="number" min={0} max={100} className="tm-input" value={quickForm.health} onChange={(e) => setQuickForm((f) => ({ ...f, health: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        ความสุข (0–100)
+                        <input type="number" min={0} max={100} className="tm-input" value={quickForm.mind} onChange={(e) => setQuickForm((f) => ({ ...f, mind: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        ปัญญา (0–100)
+                        <input type="number" min={0} max={100} className="tm-input" value={quickForm.intellect} onChange={(e) => setQuickForm((f) => ({ ...f, intellect: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        เสน่ห์ (0–100)
+                        <input type="number" min={0} max={100} className="tm-input" value={quickForm.charisma} onChange={(e) => setQuickForm((f) => ({ ...f, charisma: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        วรยุทธ์ (0–100)
+                        <input type="number" min={0} max={100} className="tm-input" value={quickForm.martial} onChange={(e) => setQuickForm((f) => ({ ...f, martial: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem' }}>
+                        ชื่อเสียง (-100 ถึง 100)
+                        <input type="number" min={-100} max={100} className="tm-input" value={quickForm.reputation} onChange={(e) => setQuickForm((f) => ({ ...f, reputation: Number(e.target.value) }))} />
+                      </label>
+                      <label style={{ fontSize: '0.78rem', gridColumn: '1 / -1' }}>
+                        คุณธรรม (-100 ถึง 100)
+                        <input type="number" min={-100} max={100} className="tm-input" value={quickForm.karma} onChange={(e) => setQuickForm((f) => ({ ...f, karma: Number(e.target.value) }))} />
+                      </label>
+                    </div>
+                    <label className="tm-row" style={{ gap: '0.45rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={quickForm.releasePrison} onChange={(e) => setQuickForm((f) => ({ ...f, releasePrison: e.target.checked }))} />
+                      <span>ปล่อยตัวออกจากคุกหลวง (ถ้าถูกขังอยู่)</span>
+                    </label>
+                    <button type="button" className="tm-btn tm-btn-primary tm-btn-block" disabled={savingEdit} onClick={() => void handleSaveQuickEdit()}>
+                      <Save size={15} />
+                      <span>{savingEdit ? 'กำลังบันทึก...' : 'บันทึกการแก้ไขเซฟ'}</span>
+                    </button>
+                  </div>
+                ) : editTab === 'log' ? (
+                  <div className="tm-stack" style={{ gap: '0.5rem' }}>
+                    <div className="tm-row" style={{ gap: '0.4rem' }}>
+                      <input
+                        className="tm-input"
+                        placeholder="หัวข้อบันทึก"
+                        value={injectLogForm.title}
+                        onChange={(e) => setInjectLogForm((f) => ({ ...f, title: e.target.value }))}
+                        style={{ flex: 2 }}
+                      />
+                      <select
+                        className="tm-select"
+                        value={injectLogForm.tone}
+                        onChange={(e) => setInjectLogForm((f) => ({ ...f, tone: e.target.value as typeof injectLogForm.tone }))}
+                        style={{ flex: 1 }}
+                      >
+                        <option value="gold">สีทอง</option>
+                        <option value="good">สีเขียว</option>
+                        <option value="neutral">ปกติ</option>
+                        <option value="bad">สีส้ม</option>
+                        <option value="danger">สีแดง</option>
+                      </select>
+                    </div>
+                    <textarea
+                      className="tm-input"
+                      rows={4}
+                      placeholder="ข้อความที่จะฝังลงบันทึกชะตาชีวิตในไฟล์เซฟนี้..."
+                      value={injectLogForm.text}
+                      onChange={(e) => setInjectLogForm((f) => ({ ...f, text: e.target.value }))}
+                    />
+                    <button type="button" className="tm-btn tm-btn-gold tm-btn-block" disabled={savingEdit} onClick={() => void handleInjectLog()}>
+                      <MessageSquarePlus size={15} />
+                      <span>{savingEdit ? 'กำลังแทรก...' : 'แทรกข้อความลงไฟล์เซฟนี้'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="tm-stack" style={{ gap: '0.5rem' }}>
+                    <textarea
+                      className="tm-input"
+                      rows={16}
+                      value={jsonDraft}
+                      onChange={(e) => setJsonDraft(e.target.value)}
+                      style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', lineHeight: 1.45 }}
+                    />
+                    <button type="button" className="tm-btn tm-btn-primary tm-btn-block" disabled={savingEdit} onClick={() => void handleSaveJson()}>
+                      <Save size={15} />
+                      <span>{savingEdit ? 'กำลังบันทึก...' : 'บันทึก JSON ลงคลาวด์'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-            <pre
-              style={{
-                margin: 0,
-                maxHeight: 170,
-                overflow: 'auto',
-                fontSize: '0.67rem',
-                fontFamily: 'var(--font-mono)',
-                background: 'var(--bg-surface-muted)',
-                padding: '0.45rem',
-                borderRadius: 8,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {inspectPayload.slice(0, 6000)}
-              {inspectPayload.length > 6000 ? '\n... (ตัดแสดงเฉพาะ 6,000 ตัวอักษรแรก)' : ''}
-            </pre>
-          </div>
-        )}
+          </div>,
+            document.body,
+          )}
       </div>
     </div>
   );

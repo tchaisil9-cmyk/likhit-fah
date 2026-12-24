@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   Award,
   Download,
   FolderOpen,
@@ -124,10 +126,17 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onOpenChangelog,
 }) => {
   const [section, setSection] = useState<DrawerSection>(initialSection);
+  const [pendingLocalAction, setPendingLocalAction] = useState<{
+    mode: 'save' | 'load' | 'delete';
+    slot: SaveSlotMeta;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
-    if (open) setSection(initialSection);
+    if (open) {
+      setSection(initialSection);
+      setPendingLocalAction(null);
+    }
   }, [open, initialSection]);
 
   if (!open) return null;
@@ -405,6 +414,10 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-primary"
                       onClick={() => {
+                        if (!slot.empty) {
+                          setPendingLocalAction({ mode: 'save', slot });
+                          return;
+                        }
                         playSound('seal');
                         onSaveSlot(slot.slotId);
                       }}
@@ -418,6 +431,10 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                     className="tm-btn tm-btn-sm"
                     disabled={slot.empty}
                     onClick={() => {
+                      if (gameState) {
+                        setPendingLocalAction({ mode: 'load', slot });
+                        return;
+                      }
                       playSound('gong');
                       onLoadSlot(slot.slotId);
                     }}
@@ -429,7 +446,9 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                     <button
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-danger"
-                      onClick={() => onDeleteSlot(slot.slotId)}
+                      aria-label={`ลบ${slot.label}`}
+                      title={`ลบ${slot.label}`}
+                      onClick={() => setPendingLocalAction({ mode: 'delete', slot })}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -439,6 +458,115 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             ))}
           </div>
         )}
+
+        {/* Confirmation Modal for Local Save Overwrite / Load / Delete (Portal escapes drawer) */}
+        {pendingLocalAction &&
+          createPortal(
+            <div
+              className="tm-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label="ยืนยันการจัดการช่องเซฟ"
+              onClick={() => setPendingLocalAction(null)}
+              style={{ zIndex: 130 }}
+            >
+            <div
+              className="tm-modal-panel anim-ink-reveal"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row" style={{ gap: '0.55rem', marginBottom: '0.55rem' }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    background: 'var(--danger-bg)',
+                    border: '1.5px solid var(--danger-border)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <AlertTriangle size={20} color="var(--accent-cinnabar)" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem' }}>
+                    {pendingLocalAction.mode === 'delete'
+                      ? `ยืนยันลบ${pendingLocalAction.slot.label}?`
+                      : pendingLocalAction.mode === 'save'
+                        ? `ยืนยันบันทึกทับ${pendingLocalAction.slot.label}?`
+                        : `ยืนยันโหลด${pendingLocalAction.slot.label}?`}
+                  </h3>
+                  <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
+                    {pendingLocalAction.mode === 'delete'
+                      ? 'ลบแล้วจะไม่สามารถกู้คืนเซฟในเครื่องช่องนี้ได้'
+                      : pendingLocalAction.mode === 'save'
+                        ? 'ข้อมูลเดิมในช่องนี้จะถูกแทนที่ด้วยเกมปัจจุบัน'
+                        : 'ความคืบหน้าปัจจุบันที่ยังไม่บันทึกจะถูกแทนที่'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="tm-card tm-stack" style={{ gap: '0.35rem', fontSize: '0.82rem', marginBottom: '0.8rem' }}>
+                <div>
+                  <strong>
+                    {pendingLocalAction.mode === 'delete'
+                      ? 'ข้อมูลที่จะถูกลบ:'
+                      : pendingLocalAction.mode === 'save'
+                        ? 'ข้อมูลเดิมในช่อง:'
+                        : 'เซฟที่จะโหลด:'}
+                  </strong>{' '}
+                  {pendingLocalAction.slot.fullName} · รุ่น {pendingLocalAction.slot.generation} · อายุ{' '}
+                  {pendingLocalAction.slot.age} ปี ·{' '}
+                  {formatCurrency(pendingLocalAction.slot.silver, { compact: true })}
+                </div>
+                {gameState && pendingLocalAction.mode !== 'delete' && (
+                  <div>
+                    <strong>เกมปัจจุบัน:</strong> {gameState.character.fullName} · รุ่น {gameState.generation} · อายุ{' '}
+                    {gameState.character.age} ปี
+                  </div>
+                )}
+              </div>
+
+              <div className="tm-row" style={{ gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => setPendingLocalAction(null)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className={`tm-btn ${pendingLocalAction.mode === 'load' ? 'tm-btn-primary' : 'tm-btn-danger'}`}
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    const target = pendingLocalAction;
+                    setPendingLocalAction(null);
+                    if (target.mode === 'save') {
+                      playSound('seal');
+                      onSaveSlot(target.slot.slotId);
+                    } else if (target.mode === 'load') {
+                      playSound('gong');
+                      onLoadSlot(target.slot.slotId);
+                    } else {
+                      onDeleteSlot(target.slot.slotId);
+                    }
+                  }}
+                >
+                  {pendingLocalAction.mode === 'delete'
+                    ? 'ยืนยันลบถาวร'
+                    : pendingLocalAction.mode === 'save'
+                      ? 'ยืนยันบันทึกทับ'
+                      : 'ยืนยันโหลดเซฟ'}
+                </button>
+              </div>
+            </div>
+          </div>,
+            document.body,
+          )}
 
         {/* Section: Hall of Ancestors */}
         {section === 'ancestors' && (

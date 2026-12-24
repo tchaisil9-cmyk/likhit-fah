@@ -83,12 +83,19 @@ import {
   uploadSaveToSlot,
   downloadSaveFromSlot,
   deleteCloudSave,
+  fetchCloudSaveMeta,
+  getLocalCloudSyncAt,
+  setLocalCloudSyncAt,
   syncUserMeta,
   signInWithGoogle,
   signOutAccount,
   updateDisplayName,
   submitAncestorToLeaderboard,
   logGameEvent,
+  claimPendingAdminMessages,
+  claimSingleAdminMessage,
+  subscribeToRealtimeUpdates,
+  type AdminMessageRow,
   type CloudSaveRow,
   type UserProfile,
 } from './utils';
@@ -128,6 +135,10 @@ export const App: React.FC = () => {
   const [cloudSaves, setCloudSaves] = useState<CloudSaveRow[]>([]);
   const [syncBusySlot, setSyncBusySlot] = useState<string | null>(null);
   const [metaSyncing, setMetaSyncing] = useState(false);
+  const [pendingGmMessages, setPendingGmMessages] = useState<AdminMessageRow[]>([]);
+  const [deferredAdminSave, setDeferredAdminSave] = useState<{ slotId: string; updatedAt: string } | null>(null);
+  const gamePhaseRef = React.useRef<GameState['phase'] | null>(null);
+  const activeSlotRef = React.useRef<string>('slot1');
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
@@ -136,10 +147,7 @@ export const App: React.FC = () => {
   const [devMode, setDevMode] = useState<boolean>(() => {
     try {
       const qs = new URLSearchParams(window.location.search);
-      if (qs.get('dev') === '1') {
-        localStorage.setItem('tm_dev_mode', '1');
-        return true;
-      }
+      if (qs.get('dev') === '1') return true;
       return localStorage.getItem('tm_dev_mode') === '1';
     } catch {
       return false;
@@ -213,10 +221,22 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Check if a specific cloud save slot is newer than local sync (e.g., edited by Admin or another device)
+  const isCloudNewerThanLocal = useCallback((slotId: string, cloudRow: CloudSaveRow): boolean => {
+    const cloudMs = Date.parse(cloudRow.updated_at || cloudRow.client_updated_at || '');
+    if (!Number.isFinite(cloudMs)) return false;
+    const lastSyncIso = getLocalCloudSyncAt(slotId);
+    if (!lastSyncIso) return true;
+    const lastSyncMs = Date.parse(lastSyncIso);
+    if (!Number.isFinite(lastSyncMs)) return true;
+    return cloudMs > lastSyncMs + 1000;
+  }, []);
+
   // Supabase Auth listener (Google OAuth + offline-first fallback)
   const refreshCloudSavesFor = useCallback(async (userId: string) => {
     const rows = await listCloudSaves(userId);
     setCloudSaves(rows);
+    return rows;
   }, []);
 
   const syncMetaFor = useCallback(
@@ -274,8 +294,39 @@ export const App: React.FC = () => {
       setSentryUserId(loaded?.id ?? null);
       setAuthLoading(false);
       if (loaded) {
-        void refreshCloudSavesFor(loaded.id);
+        void refreshCloudSavesFor(loaded.id).then(async (rows) => {
+          if (!active || rows.length === 0) return;
+          // Auto-sync the active autosave slot if cloud is strictly newer (e.g. edited by Admin!)
+          const localAuto = loadAutoState();
+          const targetSlotId = localAuto?.slotId || 'slot1';
+          const cloudMatch = rows.find((r) => `slot${r.slot}` === targetSlotId) ?? rows[0];
+          if (cloudMatch && isCloudNewerThanLocal(`slot${cloudMatch.slot}`, cloudMatch)) {
+            const slotId = `slot${cloudMatch.slot}`;
+            const pulled = await downloadSaveFromSlot(loaded.id, slotId);
+            if (active && pulled.ok && pulled.state) {
+              const mergedAch = mergeAchievements(pulled.state.unlockedAchievements);
+              const synced: GameState = {
+                ...pulled.state,
+                unlockedAchievements: mergedAch,
+                settings: loadSavedSettings() ?? pulled.state.settings,
+              };
+              saveToSlot(slotId, synced);
+              saveAutoState(synced);
+              setAutoSaveState(synced);
+              setSaveSlots(listSaveSlots());
+              setUnlockedAchievements(mergedAch);
+              setAncestors(loadPermanentAncestors());
+              setLocalCloudSyncAt(slotId, cloudMatch.updated_at || cloudMatch.client_updated_at);
+              pushToast(`อัปเดตเซฟล่าสุดจากคลาวด์แล้ว (${synced.character.fullName})`, 'gold');
+            }
+          }
+        });
         void syncMetaFor(loaded.id, true);
+        void claimPendingAdminMessages(loaded.id).then((msgs) => {
+          if (msgs.length > 0 && active) {
+            setPendingGmMessages((prev) => [...prev, ...msgs]);
+          }
+        });
         if (isSignInEvent) {
           const loginKey = `tm_login_logged_${loaded.id}`;
           let shouldLog = true;
@@ -309,7 +360,95 @@ export const App: React.FC = () => {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [refreshCloudSavesFor, syncMetaFor]);
+  }, [isCloudNewerThanLocal, pushToast, refreshCloudSavesFor, syncMetaFor]);
+
+  // Keep refs synced for Realtime callbacks (never interrupts active minigame!)
+  useEffect(() => {
+    gamePhaseRef.current = gameState?.phase ?? null;
+    if (gameState?.slotId) activeSlotRef.current = gameState.slotId;
+    else if (autoSaveState?.slotId) activeSlotRef.current = autoSaveState.slotId;
+  }, [autoSaveState?.slotId, gameState?.phase, gameState?.slotId]);
+
+  const applyLiveAdminSave = useCallback(
+    async (userId: string, slotId: string, updatedAt: string) => {
+      const pulled = await downloadSaveFromSlot(userId, slotId);
+      if (!pulled.ok || !pulled.state) return;
+      const mergedAch = mergeAchievements(pulled.state.unlockedAchievements);
+      const finalized: GameState = {
+        ...pulled.state,
+        unlockedAchievements: mergedAch,
+        settings: loadSavedSettings() ?? pulled.state.settings,
+      };
+      saveToSlot(slotId, finalized);
+      saveAutoState(finalized);
+      setAutoSaveState(finalized);
+      setSaveSlots(listSaveSlots());
+      setUnlockedAchievements(mergedAch);
+      setAncestors(loadPermanentAncestors());
+      setLocalCloudSyncAt(slotId, updatedAt);
+      setGameState(finalized);
+      void refreshCloudSavesFor(userId);
+      playSound('seal');
+      pushToast(`สวรรค์ได้ปรับเปลี่ยนชะตาของคุณแล้ว! (${finalized.character.fullName})`, 'gold');
+    },
+    [pushToast, refreshCloudSavesFor],
+  );
+
+  // Live Supabase Realtime listener (messages & admin save edits appear in < 1 second!)
+  useEffect(() => {
+    if (!profile?.id) return;
+    const userId = profile.id;
+    const lastAdminEditSeen = new Map<string, string>();
+    const unsubscribe = subscribeToRealtimeUpdates(userId, {
+      onAdminMessage: (msg) => {
+        void claimSingleAdminMessage(userId, msg).then((claimed) => {
+          if (claimed) {
+            setPendingGmMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+            );
+          }
+        });
+      },
+      onAdminSaveEdit: (slot, updatedAt, adminEditedAt) => {
+        const slotId = `slot${slot}`;
+        if (lastAdminEditSeen.get(slotId) === adminEditedAt) return;
+        const editMs = Date.parse(adminEditedAt);
+        const syncedMs = Date.parse(getLocalCloudSyncAt(slotId) || '');
+        if (Number.isFinite(editMs) && Number.isFinite(syncedMs) && editMs <= syncedMs + 1000) return;
+        lastAdminEditSeen.set(slotId, adminEditedAt);
+
+        // Defer live update if player is actively inside a minigame
+        if (gamePhaseRef.current === 'minigame') {
+          setDeferredAdminSave({ slotId, updatedAt });
+          pushToast('มีการอัปเดตชะตาจากผู้ดูแล — จะนำไปใช้หลังจบมินิเกม', 'gold');
+          return;
+        }
+        // Apply immediately for active slot (or update local storage silently for other slots)
+        if (activeSlotRef.current === slotId) {
+          void applyLiveAdminSave(userId, slotId, updatedAt);
+        } else {
+          void downloadSaveFromSlot(userId, slotId).then((pulled) => {
+            if (pulled.ok && pulled.state) {
+              saveToSlot(slotId, pulled.state);
+              setSaveSlots(listSaveSlots());
+              setLocalCloudSyncAt(slotId, updatedAt);
+              void refreshCloudSavesFor(userId);
+            }
+          });
+        }
+      },
+    });
+    return unsubscribe;
+  }, [applyLiveAdminSave, profile?.id, pushToast, refreshCloudSavesFor]);
+
+  // Flush deferred admin save edit as soon as player exits a minigame
+  useEffect(() => {
+    if (!deferredAdminSave || !profile?.id) return;
+    if (gameState?.phase === 'minigame') return;
+    const pending = deferredAdminSave;
+    setDeferredAdminSave(null);
+    void applyLiveAdminSave(profile.id, pending.slotId, pending.updatedAt);
+  }, [applyLiveAdminSave, deferredAdminSave, gameState?.phase, profile?.id]);
 
   // Global client error telemetry (rate-limited, signed-in users only)
   useEffect(() => {
@@ -384,6 +523,57 @@ export const App: React.FC = () => {
     [pushToast, settings, unlockedAchievements],
   );
 
+  // Deliver any claimed admin messages straight into the active life's Journal (with optional gifts!)
+  useEffect(() => {
+    if (!gameState || pendingGmMessages.length === 0) return;
+    const batch = pendingGmMessages;
+    setPendingGmMessages([]);
+    const bonusSilver = batch.reduce((sum, m) => sum + (m.gift_silver || 0), 0);
+    const bonusHealth = batch.reduce((sum, m) => sum + (m.gift_health || 0), 0);
+    const bonusMind = batch.reduce((sum, m) => sum + (m.gift_mind || 0), 0);
+    const newEntries = batch.map((m) => ({
+      id: `gm-${m.id}`,
+      year: gameState.dynasty.yearNumber,
+      age: gameState.character.age,
+      kind: 'milestone' as const,
+      title: m.title,
+      text: `${m.body}${
+        m.gift_silver > 0 || m.gift_health > 0 || m.gift_mind > 0
+          ? ` (ได้รับ${[
+              m.gift_silver > 0 ? ` เงิน +${m.gift_silver.toLocaleString('en-US')} อีแปะ` : '',
+              m.gift_health > 0 ? ` สุขภาพ +${m.gift_health}` : '',
+              m.gift_mind > 0 ? ` ความสุข +${m.gift_mind}` : '',
+            ]
+              .filter(Boolean)
+              .join(' ·')})`
+          : ''
+      }`,
+      tone: m.tone,
+    }));
+    const existingIds = new Set(gameState.logs.map((l) => l.id));
+    const freshEntries = newEntries.filter((e) => !existingIds.has(e.id));
+    if (freshEntries.length === 0) return;
+
+    const updated: GameState = {
+      ...gameState,
+      silver: Math.max(0, gameState.silver + bonusSilver),
+      stats: {
+        ...gameState.stats,
+        health: Math.min(100, Math.max(0, gameState.stats.health + bonusHealth)),
+        mind: Math.min(100, Math.max(0, gameState.stats.mind + bonusMind)),
+      },
+      logs: [...gameState.logs, ...freshEntries].slice(-220),
+    };
+    commitState(updated);
+    playSound('seal');
+    pushToast(
+      freshEntries.length === 1
+        ? `ได้รับข้อความ: ${freshEntries[0].title}`
+        : `ได้รับข้อความใหม่ ${freshEntries.length} ฉบับในบันทึกชะตาชีวิต`,
+      'gold',
+    );
+  }, [commitState, gameState, pendingGmMessages, pushToast]);
+
   const handleToggleTheme = useCallback(() => {
     setSettings((prev) => ({
       ...prev,
@@ -413,7 +603,17 @@ export const App: React.FC = () => {
     setSettings((prev) => ({ ...prev, reducedMotion: !prev.reducedMotion }));
   }, []);
 
+  const isAdmin = Boolean(profile?.is_admin);
+  const effectiveDevMode = isAdmin && devMode;
+
+  useEffect(() => {
+    if (!isAdmin && devPanelOpen) {
+      setDevPanelOpen(false);
+    }
+  }, [isAdmin, devPanelOpen]);
+
   const handleToggleDevMode = useCallback(() => {
+    if (!isAdmin) return;
     setDevMode((prev) => {
       const next = !prev;
       try {
@@ -425,7 +625,7 @@ export const App: React.FC = () => {
       pushToast(next ? 'เปิดโหมดนักพัฒนา (Dev Mode) แล้ว' : 'ปิดโหมดนักพัฒนาแล้ว', 'gold');
       return next;
     });
-  }, [pushToast]);
+  }, [isAdmin, pushToast]);
 
   const handleDevApplyState = useCallback(
     (next: GameState, toastMsg?: string) => {
@@ -435,8 +635,9 @@ export const App: React.FC = () => {
     [commitState, pushToast],
   );
 
-  // Hotkey Ctrl+Shift+D or Alt+D toggles Dev Panel quickly (physical KeyD works in Thai & English layouts)
+  // Hotkey Ctrl+Shift+D or Alt+D toggles Dev Panel quickly (admin only, physical KeyD works in Thai & English layouts)
   useEffect(() => {
+    if (!isAdmin) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey && e.shiftKey && e.code === 'KeyD') || (e.altKey && e.code === 'KeyD')) {
         e.preventDefault();
@@ -456,7 +657,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [devMode, pushToast]);
+  }, [isAdmin, devMode, pushToast]);
 
   const handleStartNewLife = useCallback(
     (payload: CreateCharacterPayload) => {
@@ -519,18 +720,41 @@ export const App: React.FC = () => {
     pushToast('บนมือถือ Chrome ให้แตะเมนู ⋮ มุมขวาบน แล้วเลือก "เพิ่มลงในหน้าจอหลัก"', 'gold');
   }, [deferredInstallPrompt, pushToast]);
 
-  const handleContinueAutoSave = useCallback(() => {
-    const saved = loadAutoState();
-    if (!saved) return;
+  const handleContinueAutoSave = useCallback(async () => {
+    const localSaved = loadAutoState();
+    let targetState = localSaved;
+
+    // When signed in, always check if Cloud Save is newer (e.g. Admin edit or another device!)
+    if (profile?.id) {
+      const slotId = localSaved?.slotId || 'slot1';
+      const cloudRow = await fetchCloudSaveMeta(profile.id, slotId);
+      if (cloudRow && (!localSaved || isCloudNewerThanLocal(slotId, cloudRow))) {
+        const pulled = await downloadSaveFromSlot(profile.id, slotId);
+        if (pulled.ok && pulled.state) {
+          targetState = pulled.state;
+          saveToSlot(slotId, pulled.state);
+          saveAutoState(pulled.state);
+          setAutoSaveState(pulled.state);
+          setSaveSlots(listSaveSlots());
+          setLocalCloudSyncAt(slotId, cloudRow.updated_at || cloudRow.client_updated_at);
+          pushToast(`โหลดเซฟล่าสุดจากคลาวด์แล้ว (${pulled.state.character.fullName})`, 'gold');
+        }
+      }
+    }
+
+    if (!targetState) return;
+    const mergedAch = mergeAchievements(targetState.unlockedAchievements);
+    setUnlockedAchievements(mergedAch);
+    setAncestors(loadPermanentAncestors());
     setGameState({
-      ...saved,
-      unlockedAchievements: mergeAchievements(saved.unlockedAchievements),
+      ...targetState,
+      unlockedAchievements: mergedAch,
       settings,
     });
     setOutcomePopup(null);
     setScreen('game');
     playSound('gong');
-  }, [settings]);
+  }, [isCloudNewerThanLocal, profile?.id, pushToast, settings]);
 
   const handleAdvanceYear = useCallback(() => {
     if (!gameState || gameState.phase !== 'playing') return;
@@ -763,21 +987,51 @@ export const App: React.FC = () => {
     pushToast(ok ? 'บันทึกลงช่องเซฟสำเร็จ' : 'ไม่สามารถบันทึกข้อมูลได้', ok ? 'good' : 'bad');
   };
 
-  const handleLoadSlot = (slotId: string) => {
-    const loaded = loadFromSlot(slotId);
+  const handleLoadSlot = async (slotId: string) => {
+    let loaded = loadFromSlot(slotId);
+    let fromCloud = false;
+
+    // When signed in, pull from cloud automatically if cloud version is newer (e.g. Admin edit)
+    if (profile?.id) {
+      const cloudRow = await fetchCloudSaveMeta(profile.id, slotId);
+      if (cloudRow && (!loaded || isCloudNewerThanLocal(slotId, cloudRow))) {
+        const pulled = await downloadSaveFromSlot(profile.id, slotId);
+        if (pulled.ok && pulled.state) {
+          loaded = pulled.state;
+          fromCloud = true;
+          saveToSlot(slotId, loaded);
+          saveAutoState(loaded);
+          setAutoSaveState(loaded);
+          setSaveSlots(listSaveSlots());
+          setLocalCloudSyncAt(slotId, cloudRow.updated_at || cloudRow.client_updated_at);
+        }
+      }
+    }
+
     if (!loaded) {
       pushToast('ไม่พบข้อมูลในช่องเซฟนี้', 'bad');
       return;
     }
-    setGameState({
+    const mergedAch = mergeAchievements(loaded.unlockedAchievements);
+    setUnlockedAchievements(mergedAch);
+    setAncestors(loadPermanentAncestors());
+    const finalized: GameState = {
       ...loaded,
-      unlockedAchievements: mergeAchievements(loaded.unlockedAchievements),
+      unlockedAchievements: mergedAch,
       settings,
-    });
+    };
+    saveAutoState(finalized);
+    setAutoSaveState(finalized);
+    setGameState(finalized);
     setOutcomePopup(null);
     setScreen('game');
     setDrawerOpen(false);
-    pushToast(`โหลดชะตาของ「${loaded.character.fullName}」แล้ว`, 'gold');
+    pushToast(
+      fromCloud
+        ? `โหลดเซฟล่าสุดจากคลาวด์「${loaded.character.fullName}」แล้ว`
+        : `โหลดชะตาของ「${loaded.character.fullName}」แล้ว`,
+      'gold',
+    );
   };
 
   const handleDeleteSlot = (slotId: string) => {
@@ -855,6 +1109,11 @@ export const App: React.FC = () => {
         const res = await uploadSaveToSlot(profile.id, slotId, gameState);
         if (res.ok) {
           saveToSlot(slotId, gameState);
+          saveAutoState(gameState);
+          setAutoSaveState(gameState);
+          if (res.row) {
+            setLocalCloudSyncAt(slotId, res.row.updated_at || res.row.client_updated_at);
+          }
           setSaveSlots(listSaveSlots());
           await refreshCloudSavesFor(profile.id);
           pushToast('สำรองเซฟขึ้นคลาวด์สำเร็จ', 'gold');
@@ -875,12 +1134,19 @@ export const App: React.FC = () => {
       try {
         const res = await downloadSaveFromSlot(profile.id, slotId);
         if (res.ok && res.state) {
-          saveToSlot(slotId, res.state);
-          setSaveSlots(listSaveSlots());
           const mergedAch = mergeAchievements(res.state.unlockedAchievements);
+          const finalized: GameState = { ...res.state, unlockedAchievements: mergedAch, settings };
+          saveToSlot(slotId, finalized);
+          saveAutoState(finalized);
+          setAutoSaveState(finalized);
+          const cloudRow = await fetchCloudSaveMeta(profile.id, slotId);
+          if (cloudRow) {
+            setLocalCloudSyncAt(slotId, cloudRow.updated_at || cloudRow.client_updated_at);
+          }
+          setSaveSlots(listSaveSlots());
           setUnlockedAchievements(mergedAch);
           setAncestors(loadPermanentAncestors());
-          setGameState({ ...res.state, unlockedAchievements: mergedAch, settings });
+          setGameState(finalized);
           setOutcomePopup(null);
           setScreen('game');
           setDrawerOpen(false);
@@ -1196,16 +1462,16 @@ export const App: React.FC = () => {
         reducedMotion={settings.reducedMotion}
         onClose={() => setDrawerOpen(false)}
         onSaveSlot={handleSaveSlot}
-        onLoadSlot={handleLoadSlot}
+        onLoadSlot={(slotId) => void handleLoadSlot(slotId)}
         onDeleteSlot={handleDeleteSlot}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onToggleTheme={handleToggleTheme}
         onToggleSound={handleToggleSound}
         onToggleReducedMotion={handleToggleReducedMotion}
-        devMode={devMode}
-        onToggleDevMode={handleToggleDevMode}
-        onOpenDevPanel={() => setDevPanelOpen(true)}
+        devMode={effectiveDevMode}
+        onToggleDevMode={isAdmin ? handleToggleDevMode : undefined}
+        onOpenDevPanel={isAdmin ? () => setDevPanelOpen(true) : undefined}
         onUpdateAppearance={gameState ? handleUpdateAppearance : undefined}
         onReturnToTitle={
           screen === 'game'
@@ -1270,8 +1536,8 @@ export const App: React.FC = () => {
         onToast={(msg, tone) => pushToast(msg, tone)}
       />
 
-      {/* Dev Mode Floating Button & Modal */}
-      {screen === 'game' && gameState && devMode && !devPanelOpen && (
+      {/* Dev Mode Floating Button & Modal (strictly Admin only) */}
+      {screen === 'game' && gameState && effectiveDevMode && !devPanelOpen && (
         <button
           type="button"
           className="tm-dev-fab"
@@ -1282,7 +1548,7 @@ export const App: React.FC = () => {
           <span>Dev</span>
         </button>
       )}
-      {screen === 'game' && gameState && devMode && (
+      {screen === 'game' && gameState && effectiveDevMode && (
         <DevPanelModal
           open={devPanelOpen}
           state={gameState}

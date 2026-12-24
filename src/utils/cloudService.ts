@@ -46,6 +46,7 @@ export interface CloudSaveRow {
   summary: CloudSaveSummary;
   client_updated_at: string;
   updated_at: string;
+  admin_edited_at?: string | null;
 }
 
 export type GameLogEventType =
@@ -82,7 +83,41 @@ export interface LeaderboardEntry {
   final_wealth: number;
   score: number;
   cause_of_death: string;
+  is_hidden?: boolean;
   created_at: string;
+}
+
+export interface AdminMessageRow {
+  id: string;
+  recipient_id: string | null;
+  sender_id: string | null;
+  title: string;
+  body: string;
+  tone: 'gold' | 'good' | 'neutral' | 'bad' | 'danger';
+  gift_silver: number;
+  gift_health: number;
+  gift_mind: number;
+  created_at: string;
+}
+
+export interface AdminAuditLogRow {
+  id: number;
+  admin_id: string | null;
+  admin_name: string;
+  action: string;
+  target_user_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AdminAnalyticsData {
+  activeLast24h: number;
+  activeLast7d: number;
+  totalDeathsLogged: number;
+  avgDeathAge: number;
+  topDeathCauses: Array<{ cause: string; count: number }>;
+  totalLifeStarts: number;
+  qiDistribution: Array<{ realm: number; count: number }>;
 }
 
 export type LeaderboardSort = 'score' | 'wealth' | 'generation';
@@ -110,6 +145,43 @@ export function slotIdToNumber(slotId: string): number {
 export function slotNumberToId(slot: number): string {
   const clamped = Math.min(5, Math.max(1, Math.round(slot)));
   return `slot${clamped}`;
+}
+
+const CLOUD_SYNC_TS_PREFIX = 'tm_cloud_sync_at_';
+
+export function getLocalCloudSyncAt(slotId: string): string | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(`${CLOUD_SYNC_TS_PREFIX}${slotId}`) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalCloudSyncAt(slotId: string, updatedAtIso: string): void {
+  try {
+    if (typeof window !== 'undefined' && updatedAtIso) {
+      window.localStorage.setItem(`${CLOUD_SYNC_TS_PREFIX}${slotId}`, updatedAtIso);
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+export async function fetchCloudSaveMeta(
+  userId: string,
+  slotId: string,
+): Promise<CloudSaveRow | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const slot = slotIdToNumber(slotId);
+  const { data, error } = await supabase
+    .from('game_saves')
+    .select('id, user_id, slot, schema_version, summary, client_updated_at, updated_at')
+    .eq('user_id', userId)
+    .eq('slot', slot)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as CloudSaveRow;
 }
 
 export function computeNetWorth(state: GameState): number {
@@ -496,7 +568,7 @@ export async function fetchLeaderboard(
   let query = supabase
     .from('leaderboard_entries')
     .select(
-      'id, user_id, ancestor_id, player_display_name, full_name, family_name, epitaph_title, office_title, generation, age_at_death, qi_realm, final_wealth, score, cause_of_death, created_at',
+      'id, user_id, ancestor_id, player_display_name, full_name, family_name, epitaph_title, office_title, generation, age_at_death, qi_realm, final_wealth, score, cause_of_death, is_hidden, created_at',
     );
 
   if (sort === 'wealth') {
@@ -689,4 +761,384 @@ export async function deleteOldAdminLogs(days = 30): Promise<{ ok: boolean; erro
   const { error } = await supabase.from('game_logs').delete().lt('created_at', cutoffIso);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Admin v2: Audit Logs, Save Editing, Direct Log Injection, GM Mail & Analytics
+// ---------------------------------------------------------------------------
+export async function logAdminAudit(
+  adminId: string,
+  adminName: string,
+  action: string,
+  targetUserId: string | null,
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) return;
+  try {
+    await supabase.from('admin_audit_logs').insert({
+      admin_id: adminId,
+      admin_name: (adminName.trim() || 'Admin').slice(0, 60),
+      action: action.slice(0, 60),
+      target_user_id: targetUserId,
+      details,
+    });
+  } catch {
+    // Audit helper must not crash admin actions
+  }
+}
+
+export async function fetchAdminAuditLogs(limit = 100): Promise<{
+  ok: boolean;
+  logs: AdminAuditLogRow[];
+  error?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, logs: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('admin_audit_logs')
+    .select('id, admin_id, admin_name, action, target_user_id, details, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error || !data) return { ok: false, logs: [], error: error?.message };
+  return { ok: true, logs: data as AdminAuditLogRow[] };
+}
+
+export async function fetchAdminSavesByUser(userId: string): Promise<{
+  ok: boolean;
+  saves: AdminSaveRow[];
+  error?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, saves: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('game_saves')
+    .select('id, user_id, slot, schema_version, summary, client_updated_at, updated_at')
+    .eq('user_id', userId)
+    .order('slot', { ascending: true });
+  if (error || !data) return { ok: false, saves: [], error: error?.message };
+  return { ok: true, saves: data as AdminSaveRow[] };
+}
+
+export async function updateAdminSavePayload(
+  adminId: string,
+  adminName: string,
+  saveRow: AdminSaveRow,
+  nextPayload: ExportedSaveBundle | GameState,
+  actionLabel: string,
+  auditDetails: Record<string, unknown> = {},
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+
+  const candidateState: GameState | undefined =
+    (nextPayload as ExportedSaveBundle)?.app === 'tianming-chronicle' &&
+    (nextPayload as ExportedSaveBundle).state
+      ? (nextPayload as ExportedSaveBundle).state
+      : (nextPayload as GameState);
+
+  if (!candidateState || !candidateState.character || !candidateState.dynasty) {
+    return { ok: false, error: 'โครงสร้างเซฟไม่ถูกต้อง (ต้องมี character และ dynasty)' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextSummary = buildCloudSummary(candidateState);
+  const { error } = await supabase
+    .from('game_saves')
+    .update({
+      payload: nextPayload,
+      summary: nextSummary,
+      client_updated_at: nowIso,
+      admin_edited_at: nowIso,
+    })
+    .eq('id', saveRow.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  await logAdminAudit(adminId, adminName, actionLabel, saveRow.user_id, {
+    saveId: saveRow.id,
+    slot: saveRow.slot,
+    fullName: nextSummary.fullName,
+    ...auditDetails,
+  });
+  return { ok: true };
+}
+
+export async function toggleLeaderboardHidden(
+  adminId: string,
+  adminName: string,
+  entryId: string,
+  targetUserId: string,
+  nextHidden: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { error } = await supabase
+    .from('leaderboard_entries')
+    .update({ is_hidden: nextHidden })
+    .eq('id', entryId);
+  if (error) return { ok: false, error: error.message };
+
+  await logAdminAudit(
+    adminId,
+    adminName,
+    nextHidden ? 'leaderboard_hide' : 'leaderboard_unhide',
+    targetUserId,
+    { entryId, is_hidden: nextHidden },
+  );
+  return { ok: true };
+}
+
+export async function sendAdminMessage(
+  adminId: string,
+  adminName: string,
+  input: {
+    recipientId: string | null;
+    title: string;
+    body: string;
+    tone: AdminMessageRow['tone'];
+    giftSilver?: number;
+    giftHealth?: number;
+    giftMind?: number;
+  },
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+
+  const title = input.title.trim().slice(0, 80);
+  const body = input.body.trim().slice(0, 600);
+  if (!title || !body) {
+    return { ok: false, error: 'กรุณากรอกทั้งหัวข้อและข้อความ' };
+  }
+  const giftSilver = Math.min(100_000_000, Math.max(0, Math.round(input.giftSilver ?? 0)));
+  const giftHealth = Math.min(100, Math.max(0, Math.round(input.giftHealth ?? 0)));
+  const giftMind = Math.min(100, Math.max(0, Math.round(input.giftMind ?? 0)));
+
+  const { error } = await supabase.from('admin_messages').insert({
+    recipient_id: input.recipientId,
+    sender_id: adminId,
+    title,
+    body,
+    tone: input.tone,
+    gift_silver: giftSilver,
+    gift_health: giftHealth,
+    gift_mind: giftMind,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  await logAdminAudit(adminId, adminName, 'send_message', input.recipientId, {
+    broadcast: input.recipientId === null,
+    title,
+    giftSilver,
+    giftHealth,
+    giftMind,
+  });
+  return { ok: true };
+}
+
+export async function fetchAdminMessages(limit = 60): Promise<{
+  ok: boolean;
+  messages: AdminMessageRow[];
+  error?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, messages: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('admin_messages')
+    .select('id, recipient_id, sender_id, title, body, tone, gift_silver, gift_health, gift_mind, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error || !data) return { ok: false, messages: [], error: error?.message };
+  return { ok: true, messages: data as AdminMessageRow[] };
+}
+
+export async function deleteAdminMessage(
+  adminId: string,
+  adminName: string,
+  messageId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { error } = await supabase.from('admin_messages').delete().eq('id', messageId);
+  if (error) return { ok: false, error: error.message };
+  await logAdminAudit(adminId, adminName, 'delete_message', null, { messageId });
+  return { ok: true };
+}
+
+/**
+ * Fetches unclaimed admin messages targeted to this player (or broadcast),
+ * immediately records receipts to guarantee each gift is delivered once.
+ */
+export async function claimPendingAdminMessages(userId: string): Promise<AdminMessageRow[]> {
+  const supabase = getSupabase();
+  if (!supabase || !userId) return [];
+
+  const [msgRes, recRes] = await Promise.all([
+    supabase
+      .from('admin_messages')
+      .select('id, recipient_id, sender_id, title, body, tone, gift_silver, gift_health, gift_mind, created_at')
+      .or(`recipient_id.is.null,recipient_id.eq.${userId}`)
+      .order('created_at', { ascending: true })
+      .limit(20),
+    supabase.from('admin_message_receipts').select('message_id').eq('user_id', userId),
+  ]);
+
+  if (msgRes.error || !msgRes.data || msgRes.data.length === 0) return [];
+  const claimedSet = new Set<string>(
+    (recRes.data ?? []).map((r: { message_id: string }) => r.message_id),
+  );
+  const pending = (msgRes.data as AdminMessageRow[]).filter((m) => !claimedSet.has(m.id));
+  if (pending.length === 0) return [];
+
+  // Record receipts first to prevent duplicate gifts across reloads/tabs
+  const inserts = pending.map((m) => ({ message_id: m.id, user_id: userId }));
+  const { error } = await supabase
+    .from('admin_message_receipts')
+    .upsert(inserts, { onConflict: 'message_id,user_id' });
+  if (error) return [];
+  return pending;
+}
+
+/**
+ * Claim a single newly arrived Realtime admin message (prevents double-claiming across tabs).
+ */
+export async function claimSingleAdminMessage(
+  userId: string,
+  message: AdminMessageRow,
+): Promise<boolean> {
+  const supabase = getSupabase();
+  if (!supabase || !userId || !message?.id) return false;
+  if (message.recipient_id && message.recipient_id !== userId) return false;
+  const { data: existing } = await supabase
+    .from('admin_message_receipts')
+    .select('message_id')
+    .eq('user_id', userId)
+    .eq('message_id', message.id)
+    .maybeSingle();
+  if (existing) return false;
+  const { error } = await supabase
+    .from('admin_message_receipts')
+    .insert({ message_id: message.id, user_id: userId });
+  return !error;
+}
+
+/**
+ * Subscribe to live Realtime updates for the signed-in player:
+ * - Instant admin messages/gifts into Life Journal
+ * - Instant admin save edits pushed directly to the active slot (never echoes own uploads!)
+ */
+export function subscribeToRealtimeUpdates(
+  userId: string,
+  handlers: {
+    onAdminMessage: (msg: AdminMessageRow) => void;
+    onAdminSaveEdit: (slot: number, updatedAt: string, adminEditedAt: string) => void;
+  },
+): () => void {
+  const supabase = getSupabase();
+  if (!supabase || !userId) return () => undefined;
+
+  const channel = supabase
+    .channel(`tm-live-${userId}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'admin_messages' },
+      (payload) => {
+        const msg = payload.new as AdminMessageRow | undefined;
+        if (!msg || !msg.id) return;
+        if (msg.recipient_id && msg.recipient_id !== userId) return;
+        handlers.onAdminMessage(msg);
+      },
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'game_saves',
+        filter: `user_id=eq.${userId}`,
+      },
+      (payload) => {
+        const nextRow = payload.new as Partial<CloudSaveRow> | undefined;
+        const prevRow = payload.old as Partial<CloudSaveRow> | undefined;
+        if (!nextRow || !nextRow.slot || !nextRow.admin_edited_at) return;
+        // Only apply when admin_edited_at actually changed (prevents echoing player's own saves!)
+        if (prevRow?.admin_edited_at && prevRow.admin_edited_at === nextRow.admin_edited_at) return;
+        handlers.onAdminSaveEdit(
+          nextRow.slot,
+          nextRow.updated_at || nextRow.admin_edited_at,
+          nextRow.admin_edited_at,
+        );
+      },
+    )
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
+export async function fetchAdminAnalytics(): Promise<{
+  ok: boolean;
+  data?: AdminAnalyticsData;
+  error?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const [act24Res, act7Res, startsRes, deathsRes, savesRes] = await Promise.all([
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).gte('last_seen_at', since24h),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).gte('last_seen_at', since7d),
+    supabase.from('game_logs').select('id', { count: 'exact', head: true }).eq('event_type', 'life_start'),
+    supabase
+      .from('game_logs')
+      .select('meta')
+      .eq('event_type', 'death')
+      .order('created_at', { ascending: false })
+      .limit(200),
+    supabase.from('game_saves').select('summary').limit(300),
+  ]);
+
+  const firstErr = act24Res.error || act7Res.error || startsRes.error || deathsRes.error || savesRes.error;
+  if (firstErr) return { ok: false, error: firstErr.message };
+
+  const deathRows = (deathsRes.data ?? []) as Array<{ meta: { age?: number; cause?: string } }>;
+  let ageSum = 0;
+  let ageCount = 0;
+  const causeMap = new Map<string, number>();
+  for (const row of deathRows) {
+    const a = Number(row.meta?.age);
+    if (Number.isFinite(a) && a >= 0) {
+      ageSum += a;
+      ageCount += 1;
+    }
+    const cause = String(row.meta?.cause ?? '').trim() || 'ไม่ระบุสาเหตุ';
+    causeMap.set(cause, (causeMap.get(cause) ?? 0) + 1);
+  }
+  const topDeathCauses = Array.from(causeMap.entries())
+    .map(([cause, count]) => ({ cause, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const qiCounts = new Map<number, number>();
+  for (let r = 0; r <= 5; r += 1) qiCounts.set(r, 0);
+  for (const s of (savesRes.data ?? []) as Array<{ summary?: { qiRealm?: number } }>) {
+    const realm = Math.min(5, Math.max(0, Math.round(Number(s.summary?.qiRealm ?? 0))));
+    qiCounts.set(realm, (qiCounts.get(realm) ?? 0) + 1);
+  }
+
+  return {
+    ok: true,
+    data: {
+      activeLast24h: act24Res.count ?? 0,
+      activeLast7d: act7Res.count ?? 0,
+      totalDeathsLogged: deathRows.length,
+      avgDeathAge: ageCount > 0 ? Math.round((ageSum / ageCount) * 10) / 10 : 0,
+      topDeathCauses,
+      totalLifeStarts: startsRes.count ?? 0,
+      qiDistribution: Array.from(qiCounts.entries()).map(([realm, count]) => ({ realm, count })),
+    },
+  };
 }

@@ -182,7 +182,8 @@ describe('appearance & genetics engine', () => {
     expect(resolveExpression({ health: 20, mind: 60 }, false)).toBe('injured');
     expect(resolveExpression({ health: 40, mind: 60 }, true)).toBe('injured');
     expect(resolveExpression({ health: 80, mind: 60 }, false, 'bad')).toBe('angry');
-    expect(resolveExpression({ health: 80, mind: 85 }, false)).toBe('happy');
+    expect(resolveExpression({ health: 80, mind: 60 }, false, 'good')).toBe('happy');
+    expect(resolveExpression({ health: 80, mind: 85 }, false)).toBe('calm');
     expect(resolveExpression({ health: 80, mind: 20 }, false)).toBe('sad');
     expect(resolveExpression({ health: 80, mind: 55 }, false)).toBe('calm');
 

@@ -12,7 +12,7 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1.2`** (Service Worker `likhit-fah-v10` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.3`** (Service Worker `likhit-fah-v11` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
@@ -33,6 +33,7 @@ Current Version: **`v1.2`** (Service Worker `likhit-fah-v10` in `public/sw.js`, 
   - Wrap hover rules in `@media (hover: hover)` to prevent sticky tap highlight on mobile.
   - Sync both `xuan` (light parchment) and `ink` (dark ink) themes; check `meta[name="supported-color-schemes"]` for iOS dark mode safety.
   - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
+- **Dev Mode Admin-Only Lock:** Dev Mode button in `DrawerMenu`, floating `Dev` FAB, `DevPanelModal`, and `Ctrl+Shift+D`/`Alt+D` hotkey are **strictly hidden/blocked unless `profile?.is_admin === true`**.
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
 - **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1` → `v1.1` → `v1.2` → `v1.3` ...) across:
   1. `src/data/changelog.ts` (`APP_VERSION` + prepend new release entry to `CHANGELOG_RELEASES`)

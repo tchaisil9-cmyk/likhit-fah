@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Cloud,
@@ -43,10 +44,11 @@ export interface AccountCloudSectionProps {
   onOpenAdmin: () => void;
 }
 
-interface PendingConflict {
-  mode: 'upload' | 'download';
+interface PendingAction {
+  mode: 'upload' | 'download' | 'delete';
   slotId: string;
-  reason: ConflictResolution;
+  slotLabel: string;
+  reason?: ConflictResolution;
   local?: SaveSlotMeta;
   cloud?: CloudSaveRow;
 }
@@ -63,11 +65,11 @@ function formatThaiTime(iso: string | undefined): string {
   });
 }
 
-function conflictLabel(reason: ConflictResolution): string {
+function conflictLabel(reason: ConflictResolution | undefined): string {
   if (reason === 'diverged') return 'ตัวละครหรือรุ่นตระกูลไม่ตรงกัน';
   if (reason === 'cloud_newer') return 'ข้อมูลบนคลาวด์ใหม่กว่าในเครื่อง';
   if (reason === 'local_newer') return 'ข้อมูลในเครื่องใหม่กว่าบนคลาวด์';
-  return 'ข้อมูลอาจทับกัน';
+  return 'มีข้อมูลเดิมอยู่แล้ว';
 }
 
 export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
@@ -91,7 +93,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile?.display_name ?? '');
-  const [pendingConflict, setPendingConflict] = useState<PendingConflict | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   React.useEffect(() => {
     setNameDraft(profile?.display_name ?? '');
@@ -107,30 +109,61 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
     setEditingName(false);
   };
 
-  const requestUpload = (slotId: string, local: SaveSlotMeta, cloud?: CloudSaveRow) => {
+  // Always confirm before overwriting an existing cloud save
+  const requestUpload = (local: SaveSlotMeta, cloud?: CloudSaveRow) => {
     if (!cloud) {
-      onUploadCloudSlot(slotId);
+      onUploadCloudSlot(local.slotId);
       return;
     }
     const reason = detectCloudConflict(local, cloud);
-    if (reason === 'cloud_newer' || reason === 'diverged') {
-      setPendingConflict({ mode: 'upload', slotId, reason, local, cloud });
-      return;
-    }
-    onUploadCloudSlot(slotId);
+    setPendingAction({
+      mode: 'upload',
+      slotId: local.slotId,
+      slotLabel: local.label,
+      reason,
+      local,
+      cloud,
+    });
   };
 
-  const requestDownload = (slotId: string, local: SaveSlotMeta, cloud: CloudSaveRow) => {
-    if (local.empty) {
-      onDownloadCloudSlot(slotId);
+  // Always confirm before overwriting an existing local save or active game
+  const requestDownload = (local: SaveSlotMeta, cloud: CloudSaveRow) => {
+    if (local.empty && !gameState) {
+      onDownloadCloudSlot(local.slotId);
       return;
     }
     const reason = detectCloudConflict(local, cloud);
-    if (reason === 'local_newer' || reason === 'diverged') {
-      setPendingConflict({ mode: 'download', slotId, reason, local, cloud });
-      return;
-    }
-    onDownloadCloudSlot(slotId);
+    setPendingAction({
+      mode: 'download',
+      slotId: local.slotId,
+      slotLabel: local.label,
+      reason,
+      local,
+      cloud,
+    });
+  };
+
+  // Always confirm before deleting a cloud save
+  const requestDelete = (local: SaveSlotMeta, cloud: CloudSaveRow) => {
+    setPendingAction({
+      mode: 'delete',
+      slotId: local.slotId,
+      slotLabel: local.label,
+      local,
+      cloud,
+    });
+  };
+
+  const confirmHeading = (action: PendingAction): string => {
+    if (action.mode === 'delete') return `ยืนยันลบ${action.slotLabel}บนคลาวด์?`;
+    if (action.mode === 'upload') return `ยืนยันอัปทับ${action.slotLabel}บนคลาวด์?`;
+    return `ยืนยันดึง${action.slotLabel}ลงเครื่อง?`;
+  };
+
+  const confirmButtonText = (action: PendingAction): string => {
+    if (action.mode === 'delete') return 'ยืนยันลบถาวร';
+    if (action.mode === 'upload') return 'ยืนยันอัปทับคลาวด์';
+    return 'ยืนยันดึงลงเครื่อง';
   };
 
   return (
@@ -302,62 +335,6 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
         )}
       </div>
 
-      {/* Cloud Conflict Warning Box */}
-      {pendingConflict && (
-        <div
-          className="tm-card tm-stack"
-          style={{
-            gap: '0.45rem',
-            borderColor: 'var(--danger-border)',
-            background: 'var(--danger-bg)',
-          }}
-        >
-          <div className="tm-row" style={{ gap: '0.4rem' }}>
-            <AlertTriangle size={16} color="var(--accent-cinnabar)" />
-            <strong style={{ fontSize: '0.84rem' }}>
-              ยืนยันการเขียนทับ ({conflictLabel(pendingConflict.reason)})
-            </strong>
-          </div>
-          <div style={{ fontSize: '0.75rem', lineHeight: 1.45 }}>
-            <div>
-              <strong>ในเครื่อง:</strong>{' '}
-              {pendingConflict.local && !pendingConflict.local.empty
-                ? `${pendingConflict.local.fullName} · รุ่น ${pendingConflict.local.generation} · อายุ ${pendingConflict.local.age} ปี (${formatThaiTime(pendingConflict.local.updatedAt)})`
-                : 'ว่าง'}
-            </div>
-            <div>
-              <strong>บนคลาวด์:</strong>{' '}
-              {pendingConflict.cloud
-                ? `${pendingConflict.cloud.summary.fullName} · รุ่น ${pendingConflict.cloud.summary.generation} · อายุ ${pendingConflict.cloud.summary.age} ปี (${formatThaiTime(pendingConflict.cloud.client_updated_at || pendingConflict.cloud.updated_at)})`
-                : 'ว่าง'}
-            </div>
-          </div>
-          <div className="tm-row" style={{ gap: '0.4rem' }}>
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm"
-              style={{ flex: 1 }}
-              onClick={() => setPendingConflict(null)}
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="button"
-              className="tm-btn tm-btn-sm tm-btn-danger"
-              style={{ flex: 1 }}
-              onClick={() => {
-                const target = pendingConflict;
-                setPendingConflict(null);
-                if (target.mode === 'upload') onUploadCloudSlot(target.slotId);
-                else onDownloadCloudSlot(target.slotId);
-              }}
-            >
-              {pendingConflict.mode === 'upload' ? 'เขียนทับคลาวด์' : 'เขียนทับในเครื่อง'}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Cloud Saves 5 Slots (only shown when signed in) */}
       {profile && (
         <div className="tm-stack" style={{ gap: '0.45rem' }}>
@@ -403,7 +380,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-primary"
                       disabled={busy}
-                      onClick={() => requestUpload(local.slotId, local, cloud)}
+                      onClick={() => requestUpload(local, cloud)}
                     >
                       <CloudUpload size={13} />
                       <span>{busy ? 'กำลังส่ง...' : 'อัปขึ้นคลาวด์'}</span>
@@ -413,7 +390,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                     type="button"
                     className="tm-btn tm-btn-sm"
                     disabled={!cloud || busy}
-                    onClick={() => cloud && requestDownload(local.slotId, local, cloud)}
+                    onClick={() => cloud && requestDownload(local, cloud)}
                   >
                     <CloudDownload size={13} />
                     <span>ดึงลงเครื่อง</span>
@@ -423,8 +400,9 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                       type="button"
                       className="tm-btn tm-btn-sm tm-btn-danger"
                       disabled={busy}
-                      onClick={() => onDeleteCloudSlot(local.slotId)}
+                      onClick={() => requestDelete(local, cloud)}
                       aria-label={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
+                      title={`ลบเซฟคลาวด์ช่อง ${slotNum}`}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -435,6 +413,103 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
           })}
         </div>
       )}
+
+      {/* Full-Screen Confirmation Modal to Prevent Accidental Overwrite/Delete (Portal escapes drawer) */}
+      {pendingAction &&
+        createPortal(
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="ยืนยันการจัดการเซฟคลาวด์"
+            onClick={() => setPendingAction(null)}
+            style={{ zIndex: 130 }}
+          >
+          <div
+            className="tm-modal-panel anim-ink-reveal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 420 }}
+          >
+            <div className="tm-row" style={{ gap: '0.55rem', marginBottom: '0.55rem' }}>
+              <div
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  background: 'var(--danger-bg)',
+                  border: '1.5px solid var(--danger-border)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={20} color="var(--accent-cinnabar)" />
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.02rem' }}>{confirmHeading(pendingAction)}</h3>
+                <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
+                  {pendingAction.mode === 'delete'
+                    ? 'ลบแล้วจะกู้คืนจากคลาวด์ไม่ได้ (เซฟในเครื่องยังอยู่)'
+                    : conflictLabel(pendingAction.reason)}
+                </div>
+              </div>
+            </div>
+
+            <div className="tm-card tm-stack" style={{ gap: '0.35rem', fontSize: '0.82rem', marginBottom: '0.8rem' }}>
+              {pendingAction.mode === 'upload' && gameState && (
+                <div>
+                  <strong>เกมที่กำลังเล่น (จะส่งขึ้น):</strong>{' '}
+                  {gameState.character.fullName} · รุ่น {gameState.generation} · อายุ {gameState.character.age} ปี
+                </div>
+              )}
+              {pendingAction.cloud && (
+                <div>
+                  <strong>
+                    {pendingAction.mode === 'delete' ? 'ข้อมูลที่จะถูกลบ:' : 'ข้อมูลบนคลาวด์เดิม:'}
+                  </strong>{' '}
+                  {pendingAction.cloud.summary.fullName} · รุ่น {pendingAction.cloud.summary.generation} · อายุ{' '}
+                  {pendingAction.cloud.summary.age} ปี ·{' '}
+                  {formatCurrency(pendingAction.cloud.summary.silver, { compact: true })} (
+                  {formatThaiTime(pendingAction.cloud.client_updated_at || pendingAction.cloud.updated_at)})
+                </div>
+              )}
+              {pendingAction.mode === 'download' && pendingAction.local && !pendingAction.local.empty && (
+                <div>
+                  <strong>เซฟในเครื่องเดิม (จะถูกแทนที่):</strong>{' '}
+                  {pendingAction.local.fullName} · รุ่น {pendingAction.local.generation} · อายุ{' '}
+                  {pendingAction.local.age} ปี ({formatThaiTime(pendingAction.local.updatedAt)})
+                </div>
+              )}
+            </div>
+
+            <div className="tm-row" style={{ gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="tm-btn"
+                style={{ flex: 1 }}
+                onClick={() => setPendingAction(null)}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                className="tm-btn tm-btn-danger"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  const target = pendingAction;
+                  setPendingAction(null);
+                  if (target.mode === 'upload') onUploadCloudSlot(target.slotId);
+                  else if (target.mode === 'download') onDownloadCloudSlot(target.slotId);
+                  else onDeleteCloudSlot(target.slotId);
+                }}
+              >
+                {confirmButtonText(pendingAction)}
+              </button>
+            </div>
+          </div>
+        </div>,
+          document.body,
+        )}
     </div>
   );
 };
