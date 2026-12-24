@@ -22,7 +22,15 @@ npm run dev
 ## การทดสอบและ Build
 
 ```bash
-npx tsc --noEmit
-npx vitest run
+npm run typecheck
+npm test
 npm run build
 ```
+
+## สกิลและคู่มือโปรเจกต์ (สำหรับทำต่อบนคอม)
+
+คู่มือและกติกาโปรเจกต์อยู่ใน `.agents/skills/` (ติดไปกับ repo เมื่อ `git clone`):
+
+- `.agents/skills/likhit-fah-dev/SKILL.md` — โครงสร้างโปรเจกต์ กติกา `v1` (ไทยล้วน, ไม่ข้ามมินิเกม, โควตาต่อกิจกรรม) และขั้นตอน QA/Deploy
+- `.agents/skills/wuxia-svg-aura-vfx/SKILL.md` — สูตรวาด SVG ตัวละคร + ออร่าปราณ VFX ระดับ 0–5 และเช็กลิสต์แก้บัคหมวก/ผม
+- `.agents/skills/likhit-fah-supabase/SKILL.md` — แผนเชื่อมต่อระบบล็อกอิน เซฟคลาวด์ และ log หลังบ้านด้วย Supabase (ยังไม่ได้เริ่ม)

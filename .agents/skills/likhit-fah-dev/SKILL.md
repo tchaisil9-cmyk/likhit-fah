@@ -1,49 +1,110 @@
 ---
 name: likhit-fah-dev
 description: >-
-  Project conventions, design locks, Android shell commands, and QA verification
-  runbook for ลิขิตฟ้า (ชะตาเหนือแผ่นดิน) at /data/user/0/com.agy/files/workspace/tianming-chronicle.
-  Use when developing, testing, balancing, polishing UI, or deploying this game.
+  Project conventions, architecture map, non-negotiable design locks,
+  cross-platform dev/test/build commands, pure-Thai UI rules, and QA/deploy
+  runbook for ลิขิตฟ้า (ชะตาเหนือแผ่นดิน) (tianming-chronicle). Use when
+  developing, balancing, adding events/minigames, polishing UI, testing, or
+  deploying this game on PC (Windows/macOS/Linux) or Android.
 ---
 
-# ลิขิตฟ้า (ชะตาเหนือแผ่นดิน) — Project Runbook
+# ลิขิตฟ้า (ชะตาเหนือแผ่นดิน) — Project Runbook (`v1`)
+
+Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
+Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
+Current Version: **`v1`** (Service Worker `likhit-fah-v7` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
-- **Title:** `ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)`
-- **No skip / auto-resolve** in any minigame (exams, duels, gambling, haggle, career).
-- **Per-activity yearly quotas** — never add a shared `แรงกาย` / AP / stamina pool.
-- **Unified customizable SVG portraits** (`src/components/common/ChinesePortrait.tsx`). Do NOT revert to static cropped WebP portraits.
+- **Title:** `ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)` with golden `v1` pill on `TitleScreen`.
+- **Pure Thai UI (`ไทยล้วน`):** **0** player-facing Chinese characters anywhere in UI, modals, SVG labels, or share cards.
+  - `src/components/common/SealBadge.tsx` renders Thai text on one centered auto-sized line (detects `/[\u0e00-\u0e7f]/`) so combining Thai vowels/tone marks never split.
+- **No skip / auto-resolve** in any minigame (exams, duels, Fan-Tan, Sic Bo, Pai Gow, caravan haggle, 4 career minigames).
+- **Per-activity yearly quotas** — never introduce a shared `แรงกาย` / AP / stamina pool.
+- **Unified customizable SVG portraits** (`src/components/common/ChinesePortrait.tsx`) with escalating Qi Aura VFX (Realm `0`–`5`). Do NOT revert to static cropped WebP portraits. See sibling skill `wuxia-svg-aura-vfx`.
 - **10 real ink-wash WebP wealth assets** in `public/images/wealth/` (5 business + 5 property), always resolved via `import.meta.env.BASE_URL`.
-- **Single sources of truth (from `src/engine`):**
-  - `isImprisoned(state)` — guards desktop Age-Up/Undo, hotkeys (`Space`/`Enter`/`Ctrl+Z`), salaries, and annual cases.
-  - `HEIRLOOM_SELL_RATIO` (`0.85`) — shared between `sellHeirloom` payout and `WealthTab` display.
-  - `COMMONER_JOBS` / `doCommonerJob` — age 14+, 0 silver entry, `commoner_job` quota (`2`/year).
-  - `SCHEMA_VERSION` (`2` in `src/utils/storage.ts`) — reconcile `prison` ↔ `underworld.inPrisonYears` safely on load.
-  - Single shared lazy `AudioContext` via `getSharedAudioContext()` / `unlockAudio()` in `src/utils/audio.ts`.
+- **Single sources of truth (`src/engine/`):**
+  - `isImprisoned(state)` — guards desktop Age-Up/Undo, hotkeys (`Space`/`Enter`/`Ctrl+Z`), official salary, palace allowance, and new `annualCase`.
+  - `HEIRLOOM_SELL_RATIO` (`0.85`) — shared between `sellHeirloom` payout and `WealthTab.tsx` display.
+  - `COMMONER_JOBS` / `doCommonerJob` — 3 zero-cost odd jobs (`laborer`, `scribe`, `peddler`), age 14+, `commoner_job` quota (`2`/year).
+  - `SCHEMA_VERSION` (`2` in `src/utils/storage.ts`) — reconciles `prison` ↔ `underworld.inPrisonYears` safely on load. **Do NOT rename existing `localStorage` keys** so players keep saves across updates.
+  - Single shared lazy `AudioContext` via `getSharedAudioContext()` / `unlockAudio()` in `src/utils/audio.ts` (handles `visibilitychange`, no eager `setInterval` before user gesture).
+- **Luxury Card UX (`src/styles/app.css`):**
+  - Wrap hover rules in `@media (hover: hover)` to prevent sticky tap highlight on mobile.
+  - Sync both `xuan` (light parchment) and `ink` (dark ink) themes; check `meta[name="supported-color-schemes"]` for iOS dark mode safety.
+  - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
 
-## 2. Android Shell & Verification Commands
-
-Always quote Android paths, export `PATH` and `HOME`, and invoke Node tools directly via `node node_modules/...` (never bare `npx`/`tsc`/`vite`):
+## 2. Quick Start & Commands (PC — macOS / Windows / Linux)
 
 ```bash
-export PATH="/data/user/0/com.agy/files/usr/bin:$PATH"
-export HOME="/data/user/0/com.agy/files"
-export GIT_CONFIG_NOSYSTEM=1
-cd "/data/user/0/com.agy/files/workspace/tianming-chronicle"
-
-node node_modules/typescript/bin/tsc --noEmit && \
-node node_modules/vitest/vitest.mjs run && \
-node node_modules/vite/bin/vite.js build
+npm install
+npm run dev          # http://127.0.0.1:5173 (Dev Mode: ?dev=1)
+npm run typecheck    # tsc --noEmit
+npm test             # vitest run (13 test files / 68+ tests)
+npm run build        # tsc --noEmit && vite build
+npm run preview      # http://127.0.0.1:4173
 ```
 
-## 3. Local Playtest Server & Mobile QA
+### Android Sandbox Notes (if resuming on Antigravity Android)
 
-- Bind Vite to `127.0.0.1:5173 --strictPort` (avoid reserved ports `45157`/`45158`).
-- Playtest URL: `http://127.0.0.1:5173/?dev=1` (open **Dev → มินิเกม/NPC** for QA shortcuts: prison 2 yrs/release, Fan-Tan, Pai Gow, +heirloom, +5 caravan cargo, jump to Caravan/Exam).
-- Headless Chromium checks:
-  - Test viewports: `390×844` (standard phone) and `390×640` (short phone).
-  - Verify `0` console errors, `0` page errors, `0` failed requests, `0` horizontal overflow, `.tm-dev-fab` anchored bottom-right (never overlapping golden ticker), and both `xuan` light & `ink` dark themes.
-  - Visually inspect every captured screenshot with `read_file` before reporting completion.
-- For SVG portrait / Qi aura work, also read and follow the global `wuxia-svg-aura-vfx` skill.
+- Quote paths containing spaces, export `PATH="/data/user/0/com.agy/files/usr/bin:$PATH"`, `HOME="/data/user/0/com.agy/files"`, `GIT_CONFIG_NOSYSTEM=1`.
+- Invoke Node binaries directly (`node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/vitest/vitest.mjs run`, `node node_modules/vite/bin/vite.js build`).
+- Never use `bwrap`, never invoke desktop `browser` subagent, avoid reserved ports `45157`/`45158`.
+
+## 3. Architecture Map
+
+```text
+src/
+  App.tsx                     # Root game loop, hotkeys, modals, travel & dev wiring
+  types/game.ts               # All TS state/event/minigame/appearance types
+  engine/
+    actions.ts                # Player actions (jobs, wealth, clan, prison, heirlooms)
+    ageGates.ts               # Age unlocks (0–3 baby, 4–11 child, 12–15 teen, 16+/18+ adult)
+    appearance.ts             # Procedural genetics, age stages, gender distinctions, 12 baby styles
+    careerMinigames.ts        # 4 career minigames (incl. abacus, lockpick)
+    characterFactory.ts       # New life / family / NPC generation
+    eventEngine.ts            # Event pool filtering, chains, prison events
+    helpers.ts                # isImprisoned(), stats, clan/court helpers
+    legacyEngine.ts           # Will, inheritance, multi-generation play
+    minigames.ts              # Exam, duel, Fan-Tan, Sic Bo, Pai Gow (+ Qi cheat), haggle/caravan
+    yearEngine.ts             # Yearly tick, salary, interest, living costs, aging
+  data/
+    court.ts, commerce.ts, martial.ts, health.ts, names.ts, origins.ts,
+    regions.ts, titles.ts, achievements.ts, events/*.ts (9 files)
+  utils/
+    storage.ts                # localStorage saves (5 slots), Export/Import JSON, migrateState (v2)
+    audio.ts, music.ts        # Procedural Web Audio SFX + dynamic BGM
+    currency.ts, rng.ts, shareCard.ts
+  components/
+    common/                   # ChinesePortrait (SVG+VFX), AppearanceEditor, SealBadge, SceneBanner
+    screens/                  # TitleScreen (v1), CreateScreen, GameShell
+    tabs/                     # LifeTab, WorkTab, WealthTab, ClanTab, ActivitiesTab, CourtTab, JianghuTab, FateTab
+    modals/                   # MinigameModal, CareerMinigameModal, PrisonPanel, DevPanelModal, DrawerMenu, etc.
+  styles/                     # theme.css, app.css, animations.css
+  __tests__/                  # Vitest unit & regression suites (incl. qa_polish.test.ts)
+public/
+  images/wealth/*.webp        # 10 real ink-wash wealth assets
+  sw.js                       # PWA offline cache (bump CACHE_NAME on every deploy!)
+```
+
+## 4. QA Verification Checklist
+
+Before declaring any feature complete (or before deploying):
+
+1. Run `typecheck`, `test`, and `build` — expect `0` errors, all tests passing, clean build.
+2. Open `http://127.0.0.1:5173/?dev=1` (Dev FAB → **มินิเกม/NPC** has shortcuts: prison 2 yrs/release, Fan-Tan, Pai Gow, +heirloom, +5 caravan cargo, jump to Caravan/Exam).
+3. Inspect mobile viewports **`390×844`** and **`390×640`** + desktop layout:
+   - `0` console/page errors, `0` failed network requests, `0` horizontal overflow.
+   - Verify both **`xuan`** (light) and **`ink`** (dark) themes.
+   - Confirm **`0` Chinese characters** in rendered DOM.
+   - Visually inspect screenshots before finishing.
+4. On GitHub Pages deploy (only when user says **`อัพขึ้น`**):
+   - Bump `CACHE_NAME` in `public/sw.js`.
+   - Build `dist/` (`vite build` sets proper relative/base paths — check `vite.config.ts`).
+   - Push `main` and publish `dist/` to `gh-pages` branch.
+
+## 5. Related Skills & Next Planned Feature
+
+- **SVG Portraits & Qi Aura VFX:** `.agents/skills/wuxia-svg-aura-vfx/SKILL.md`
+- **Online Login / Cloud Saves / Logs (Supabase, not started yet):** `.agents/skills/likhit-fah-supabase/SKILL.md`
