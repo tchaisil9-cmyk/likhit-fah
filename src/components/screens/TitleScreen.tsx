@@ -212,7 +212,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     <span>เข้าสู่ระบบด้วย Google</span>
                   </button>
                 ) : (
-                  <div className="tm-badge tm-badge-cinnabar" style={{ justifyContent: 'center', padding: '0.45rem' }}>
+                  <div
+                    className="tm-badge tm-badge-cinnabar"
+                    style={{
+                      justifyContent: 'center',
+                      padding: '0.5rem 0.7rem',
+                      whiteSpace: 'normal',
+                      textAlign: 'center',
+                      lineHeight: 1.4,
+                      borderRadius: '12px',
+                      width: '100%',
+                    }}
+                  >
                     ยังไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ออนไลน์ได้ กรุณาตรวจสอบการตั้งค่า
                   </div>
                 )}

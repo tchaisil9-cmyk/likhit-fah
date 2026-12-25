@@ -9,6 +9,7 @@ import { YearlyActionModal } from './components/modals/YearlyActionModal';
 import { MinigameModal } from './components/modals/MinigameModal';
 import { CareerMinigameModal } from './components/modals/CareerMinigameModal';
 import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
+import { BabyNamingModal } from './components/modals/BabyNamingModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
 import { LeaderboardModal } from './components/modals/LeaderboardModal';
 import { AdminDashboardModal } from './components/modals/AdminDashboardModal';
@@ -27,6 +28,7 @@ import {
   applyEventChoice,
   babyComfortParents,
   babyLearnSteps,
+  canRewindDeath,
   childPlayVillage,
   continueAsHeir,
   createNewGame,
@@ -40,7 +42,9 @@ import {
   finishHaggleMinigame,
   finishPaiGowMinigame,
   isImprisoned,
+  MAX_DEATH_REWINDS,
   practiceMartial,
+  rewindFromDeath,
   spendTimeWithAllFamily,
   studyBooks,
   undoLastYear,
@@ -57,6 +61,8 @@ import type {
 } from './types/game';
 import {
   appendPermanentAncestor,
+  removePermanentAncestor,
+  removePermanentAncestorsByIds,
   deleteSlot,
   exportSaveJson,
   importSaveJson,
@@ -81,6 +87,9 @@ import {
   isSupabaseConfigured,
   ensureAndTouchProfile,
   listCloudSaves,
+  listCloudBackups,
+  restoreCloudBackup,
+  clearOwnCloudBackups,
   uploadSaveToSlot,
   downloadSaveFromSlot,
   deleteCloudSave,
@@ -97,6 +106,7 @@ import {
   claimSingleAdminMessage,
   subscribeToRealtimeUpdates,
   type AdminMessageRow,
+  type CloudSaveBackupRow,
   type CloudSaveRow,
   type UserProfile,
 } from './utils';
@@ -131,9 +141,11 @@ export const App: React.FC = () => {
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [pendingBabyIds, setPendingBabyIds] = useState<string[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(() => isSupabaseConfigured);
   const [cloudSaves, setCloudSaves] = useState<CloudSaveRow[]>([]);
+  const [cloudBackups, setCloudBackups] = useState<CloudSaveBackupRow[]>([]);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'saved' | 'error'>('idle');
   const [ghostMode, setGhostMode] = useState<boolean>(false);
   const ghostModeRef = React.useRef<boolean>(false);
@@ -151,6 +163,17 @@ export const App: React.FC = () => {
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
+  const [newLifeSlotPicker, setNewLifeSlotPicker] = useState<{
+    mode: 'open_create' | 'custom' | 'random';
+    payload?: CreateCharacterPayload;
+  } | null>(null);
+  const selectedNewLifeSlotRef = React.useRef<string | null>(null);
+  const pendingBirthRef = React.useRef<{
+    mode: 'custom' | 'random';
+    slotId: string;
+    returnScreen: 'title' | 'create' | 'game';
+    prevState: GameState | null;
+  } | null>(null);
   const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
   const [travelAnim, setTravelAnim] = useState<{ from: GameState['character']['regionId']; to: GameState['character']['regionId'] } | null>(null);
   const [devMode, setDevMode] = useState<boolean>(() => {
@@ -257,6 +280,39 @@ export const App: React.FC = () => {
 
   const getSavedActiveSlotKey = (userId: string) => `tm_active_cloud_slot_${userId}`;
 
+  const getSlotDisplayLabel = (slotId: string): string => {
+    const match = /(\d+)/.exec(slotId);
+    const n = match ? Number(match[1]) : 1;
+    return `ช่องเซฟที่ ${n}`;
+  };
+
+  const findEmptyCloudSlot = useCallback(
+    (admin: boolean): string | null => {
+      const maxSlots = admin ? 5 : 3;
+      const occupied = new Set<number>();
+      for (const row of cloudSaves) {
+        if (row.slot >= 1 && row.slot <= maxSlots) occupied.add(row.slot);
+      }
+      if (admin) {
+        for (const s of saveSlots) {
+          if (!s.empty) {
+            const m = /(\d+)/.exec(s.slotId);
+            if (m) occupied.add(Number(m[1]));
+          }
+        }
+      }
+      if (autoSaveState?.slotId && !profile) {
+        const m = /(\d+)/.exec(autoSaveState.slotId);
+        if (m) occupied.add(Number(m[1]));
+      }
+      for (let n = 1; n <= maxSlots; n += 1) {
+        if (!occupied.has(n)) return `slot${n}`;
+      }
+      return null;
+    },
+    [autoSaveState?.slotId, cloudSaves, profile, saveSlots],
+  );
+
   const flushCloudUpload = useCallback(async () => {
     if (ghostModeRef.current) return;
     const activeProfile = profileRef.current;
@@ -274,7 +330,17 @@ export const App: React.FC = () => {
       const res = await uploadSaveToSlot(activeProfile.id, slotId, targetState);
       if (res.ok) {
         if (res.row) {
-          setLocalCloudSyncAt(slotId, res.row.updated_at || res.row.client_updated_at);
+          const uploadedRow = res.row;
+          setLocalCloudSyncAt(slotId, uploadedRow.updated_at || uploadedRow.client_updated_at);
+          setCloudSaves((prev) =>
+            [...prev.filter((r) => r.slot !== uploadedRow.slot), uploadedRow].sort(
+              (a, b) => a.slot - b.slot,
+            ),
+          );
+        }
+        if (activeProfile.is_admin) {
+          saveToSlot(slotId, targetState);
+          setSaveSlots(listSaveSlots());
         }
         try {
           localStorage.setItem(getSavedActiveSlotKey(activeProfile.id), slotId);
@@ -358,8 +424,12 @@ export const App: React.FC = () => {
 
   // Supabase Auth listener (Google OAuth + offline-first fallback)
   const refreshCloudSavesFor = useCallback(async (userId: string) => {
-    const rows = await listCloudSaves(userId);
+    const [rows, backups] = await Promise.all([
+      listCloudSaves(userId),
+      listCloudBackups(userId),
+    ]);
     setCloudSaves(rows);
+    setCloudBackups(backups);
     return rows;
   }, []);
 
@@ -402,6 +472,7 @@ export const App: React.FC = () => {
         pendingUploadRef.current = null;
         setProfile(null);
         setCloudSaves([]);
+        setCloudBackups([]);
         setCloudSyncStatus('idle');
         setAdminOpen(false);
         if (!ghostModeRef.current) {
@@ -799,14 +870,46 @@ export const App: React.FC = () => {
     setSettings((prev) => ({ ...prev, reducedMotion: !prev.reducedMotion }));
   }, []);
 
-  const isAdmin = Boolean(profile?.is_admin);
+  const [adminTestAsPlayer, setAdminTestAsPlayer] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('tm_admin_as_player') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const isRealAdmin = Boolean(profile?.is_admin);
+  const isAdmin = isRealAdmin && !adminTestAsPlayer;
   const effectiveDevMode = isAdmin && devMode;
 
   useEffect(() => {
-    if (!isAdmin && devPanelOpen) {
-      setDevPanelOpen(false);
+    if (!isAdmin) {
+      if (devPanelOpen) setDevPanelOpen(false);
+      if (adminOpen) setAdminOpen(false);
     }
-  }, [isAdmin, devPanelOpen]);
+  }, [isAdmin, devPanelOpen, adminOpen]);
+
+  const handleToggleAdminTestMode = useCallback(() => {
+    if (!isRealAdmin) return;
+    setAdminTestAsPlayer((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('tm_admin_as_player', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (next) {
+        setDevPanelOpen(false);
+        setAdminOpen(false);
+      }
+      pushToast(
+        next
+          ? 'ปิดพลังแอดมินชั่วคราว — กำลังทดสอบแบบผู้เล่นปกติ (เซฟ 3 ช่อง · ย้อนเวลาตาย 3 ครั้ง)'
+          : 'เปิดคืนพลังแอดมินแล้ว',
+        'gold',
+      );
+      return next;
+    });
+  }, [isRealAdmin, pushToast]);
 
   const handleToggleDevMode = useCallback(() => {
     if (!isAdmin) return;
@@ -855,6 +958,81 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAdmin, devMode, pushToast]);
 
+  const launchNewLifePreview = useCallback(
+    (
+      mode: 'custom' | 'random',
+      slotId: string,
+      payload?: CreateCharacterPayload,
+      isReroll = false,
+    ) => {
+      const fresh =
+        mode === 'custom' && payload
+          ? createNewGame({
+              originId: payload.originId,
+              gender: payload.gender,
+              surname: payload.surname,
+              givenName: payload.givenName,
+              appearance: payload.appearance,
+              slotId,
+              settings,
+              unlockedAchievements,
+              existingAncestors: ancestors,
+            })
+          : createNewGame({
+              originId: 'random',
+              slotId,
+              settings,
+              unlockedAchievements,
+              existingAncestors: ancestors,
+            });
+      if (!isReroll) {
+        pendingBirthRef.current = {
+          mode,
+          slotId,
+          returnScreen: screen,
+          prevState: gameState,
+        };
+      } else if (pendingBirthRef.current) {
+        pendingBirthRef.current = {
+          ...pendingBirthRef.current,
+          mode,
+          slotId,
+        };
+      }
+      // Keep strictly in memory until the player clicks "เริ่มใช้ชีวิต"
+      setGameState(fresh);
+      setOutcomePopup(null);
+      setYearlyPromptPending(false);
+      setNewLifeSlotPicker(null);
+      setBirthModalOpen(true);
+      setScreen('game');
+    },
+    [ancestors, gameState, screen, settings, unlockedAchievements],
+  );
+
+  const handleOpenCreateScreen = useCallback(() => {
+    if (!profile && !ghostMode) {
+      pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
+      return;
+    }
+    if (profile && authLoading) {
+      pushToast('กำลังตรวจสอบช่องเซฟบนคลาวด์ กรุณารอสักครู่', 'neutral');
+      return;
+    }
+    if (ghostMode && !profile) {
+      selectedNewLifeSlotRef.current = 'slot1';
+      setScreen('create');
+      return;
+    }
+    const emptySlot = findEmptyCloudSlot(isAdmin);
+    if (!emptySlot) {
+      setNewLifeSlotPicker({ mode: 'open_create' });
+      return;
+    }
+    selectedNewLifeSlotRef.current = emptySlot;
+    setScreen('create');
+  }, [authLoading, findEmptyCloudSlot, ghostMode, isAdmin, profile, pushToast]);
+
   const handleStartNewLife = useCallback(
     (payload: CreateCharacterPayload) => {
       if (!profile && !ghostMode) {
@@ -862,32 +1040,33 @@ export const App: React.FC = () => {
         setScreen('title');
         return;
       }
-      const fresh = createNewGame({
-        originId: payload.originId,
-        gender: payload.gender,
-        surname: payload.surname,
-        givenName: payload.givenName,
-        appearance: payload.appearance,
-        slotId: 'slot1',
-        settings,
-        unlockedAchievements,
-        existingAncestors: ancestors,
-      });
-      commitState(fresh);
-      setOutcomePopup(null);
-      setYearlyPromptPending(false);
-      setBirthModalOpen(true);
-      setScreen('game');
-      if (profile) {
-        void logGameEvent(profile.id, 'life_start', {
-          mode: 'custom',
-          originId: fresh.character.originId,
-          gender: fresh.character.gender,
-          regionId: fresh.character.regionId,
-        });
+      if (profile && authLoading) {
+        pushToast('กำลังตรวจสอบช่องเซฟบนคลาวด์ กรุณารอสักครู่', 'neutral');
+        return;
       }
+      if (ghostMode && !profile) {
+        launchNewLifePreview('custom', 'slot1', payload);
+        return;
+      }
+      const chosenSlot =
+        selectedNewLifeSlotRef.current &&
+        isAllowedCloudSlot(selectedNewLifeSlotRef.current, isAdmin)
+          ? selectedNewLifeSlotRef.current
+          : findEmptyCloudSlot(isAdmin);
+      if (!chosenSlot) {
+        setNewLifeSlotPicker({ mode: 'custom', payload });
+        return;
+      }
+      launchNewLifePreview('custom', chosenSlot, payload);
+      const isOccupied = cloudSaves.some((r) => `slot${r.slot}` === chosenSlot);
+      pushToast(
+        isOccupied
+          ? `เตรียมบันทึกทับ${getSlotDisplayLabel(chosenSlot)} (ยังไม่ทับจนกว่าจะกดเริ่มใช้ชีวิต)`
+          : `เตรียมบันทึกตัวละครใหม่ลง${getSlotDisplayLabel(chosenSlot)} (ไม่ทับเซฟเก่า)`,
+        'gold',
+      );
     },
-    [ancestors, commitState, ghostMode, profile, pushToast, settings, unlockedAchievements],
+    [authLoading, cloudSaves, findEmptyCloudSlot, ghostMode, isAdmin, launchNewLifePreview, profile, pushToast],
   );
 
   const handleQuickStart = useCallback(() => {
@@ -895,28 +1074,60 @@ export const App: React.FC = () => {
       pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
       return;
     }
+    if (profile && authLoading) {
+      pushToast('กำลังตรวจสอบช่องเซฟบนคลาวด์ กรุณารอสักครู่', 'neutral');
+      return;
+    }
     playSound('gong');
-    const fresh = createNewGame({
-      originId: 'random',
-      slotId: 'slot1',
-      settings,
-      unlockedAchievements,
-      existingAncestors: ancestors,
-    });
-    commitState(fresh);
-    setOutcomePopup(null);
-    setYearlyPromptPending(false);
-    setBirthModalOpen(true);
-    setScreen('game');
+    if (ghostMode && !profile) {
+      launchNewLifePreview('random', 'slot1');
+      return;
+    }
+    const emptySlot = findEmptyCloudSlot(isAdmin);
+    if (!emptySlot) {
+      setNewLifeSlotPicker({ mode: 'random' });
+      return;
+    }
+    launchNewLifePreview('random', emptySlot);
+    pushToast(`เตรียมบันทึกตัวละครใหม่ลง${getSlotDisplayLabel(emptySlot)} (ไม่ทับเซฟเก่า)`, 'gold');
+  }, [authLoading, findEmptyCloudSlot, ghostMode, isAdmin, launchNewLifePreview, profile, pushToast]);
+
+  const handleRerollBirth = useCallback(() => {
+    playSound('gong');
+    const targetSlot = pendingBirthRef.current?.slotId ?? gameState?.slotId ?? 'slot1';
+    launchNewLifePreview('random', targetSlot, undefined, true);
+  }, [gameState?.slotId, launchNewLifePreview]);
+
+  const handleConfirmBirthStart = useCallback(() => {
+    if (!gameState) return;
+    const pending = pendingBirthRef.current;
+    pendingBirthRef.current = null;
+    selectedNewLifeSlotRef.current = null;
+    setBirthModalOpen(false);
+    playSound('brush');
+    // Save & sync to the assigned empty (or user-selected) slot only when the player commits
+    commitState(gameState);
     if (profile) {
       void logGameEvent(profile.id, 'life_start', {
-        mode: 'random',
-        originId: fresh.character.originId,
-        gender: fresh.character.gender,
-        regionId: fresh.character.regionId,
+        mode: pending?.mode ?? 'random',
+        slot: Number((gameState.slotId.match(/(\d+)/) ?? [1, 1])[1]),
+        originId: gameState.character.originId,
+        gender: gameState.character.gender,
+        regionId: gameState.character.regionId,
       });
     }
-  }, [ancestors, commitState, ghostMode, profile, pushToast, settings, unlockedAchievements]);
+  }, [commitState, gameState, profile]);
+
+  const handleCancelBirth = useCallback(() => {
+    const pending = pendingBirthRef.current;
+    pendingBirthRef.current = null;
+    if (pending?.returnScreen !== 'create') {
+      selectedNewLifeSlotRef.current = null;
+    }
+    setBirthModalOpen(false);
+    setGameState(pending?.prevState ?? null);
+    setScreen(pending?.returnScreen ?? 'title');
+  }, []);
 
   const handleInstallApp = useCallback(async () => {
     if (deferredInstallPrompt) {
@@ -986,6 +1197,7 @@ export const App: React.FC = () => {
       return;
     }
     playSound('guzheng');
+    const prevNpcIds = new Set(gameState.npcs.map((n) => n.id));
     let next = advanceYear(gameState, { eventPool: ALL_EVENTS });
     // Auto-run pinned yearly routines cleanly into the Journal timeline (inspired by One More Life's ทำทุกปี)
     const routines = next.yearlyRoutine ?? [];
@@ -1005,6 +1217,14 @@ export const App: React.FC = () => {
       }
     }
     commitState(next);
+    if (next.phase !== 'death') {
+      const newbornIds = next.npcs
+        .filter((n) => n.relation === 'child' && !prevNpcIds.has(n.id))
+        .map((n) => n.id);
+      if (newbornIds.length > 0) {
+        setPendingBabyIds((prev) => [...prev, ...newbornIds]);
+      }
+    }
     if (next.phase === 'death') {
       setOutcomePopup(null);
       setYearlyPromptPending(false);
@@ -1049,6 +1269,27 @@ export const App: React.FC = () => {
     setUndoConfirmOpen(true);
   }, [gameState, pushToast]);
 
+  const handleDeleteAncestors = useCallback(
+    (ids: string[], label: string) => {
+      if (ids.length === 0) return;
+      const drop = new Set(ids);
+      let nextPermanent = ancestors.filter((a) => !drop.has(a.id));
+      if (!ghostModeRef.current) {
+        nextPermanent = removePermanentAncestorsByIds(ids);
+      }
+      setAncestors(nextPermanent);
+      if (gameState) {
+        const nextGameAnc = gameState.ancestors.filter((a) => !drop.has(a.id));
+        if (nextGameAnc.length !== gameState.ancestors.length) {
+          commitState({ ...gameState, ancestors: nextGameAnc });
+        }
+      }
+      playSound('brush');
+      pushToast(`ลบประวัติ「${label}」เรียบร้อยแล้ว`, 'gold');
+    },
+    [ancestors, commitState, gameState, pushToast],
+  );
+
   const handleConfirmUndo = useCallback(() => {
     if (!gameState || !gameState.undoSnapshot) {
       setUndoConfirmOpen(false);
@@ -1065,8 +1306,48 @@ export const App: React.FC = () => {
     setOutcomePopup(null);
     setYearlyPromptPending(false);
     setUndoConfirmOpen(false);
+    setPendingBabyIds([]);
     pushToast('ย้อนชะตากลับไปต้นปีก่อนหน้าแล้ว', 'gold');
   }, [commitState, gameState, pushToast]);
+
+  const handleRewindDeath = useCallback(() => {
+    if (!gameState || gameState.phase !== 'death') return;
+    if (!canRewindDeath(gameState, isAdmin)) {
+      pushToast(`ใช้สิทธิ์ย้อนเวลาครบ ${MAX_DEATH_REWINDS}/${MAX_DEATH_REWINDS} ครั้งแล้ว`, 'bad');
+      return;
+    }
+    const prevDeathId = gameState.deathSummary?.id ?? null;
+    const hadSnapshot = Boolean(
+      (gameState.undoHistory && gameState.undoHistory.length > 0) || gameState.undoSnapshot,
+    );
+    let restored = rewindFromDeath(gameState, { isAdmin });
+    if (prevDeathId && !ghostModeRef.current) {
+      const updatedAncestors = removePermanentAncestor(prevDeathId);
+      setAncestors(updatedAncestors);
+      restored = { ...restored, ancestors: updatedAncestors };
+    }
+    playSound('undo');
+    commitState(restored);
+    setOutcomePopup(null);
+    setYearlyPromptPending(false);
+    setUndoConfirmOpen(false);
+    const used = restored.deathRewindsUsed ?? 1;
+    const remaining = Math.max(0, MAX_DEATH_REWINDS - used);
+    pushToast(
+      isAdmin
+        ? `ย้อนเวลากลับสู่วัย ${restored.character.age} ปี (ผู้ดูแล: ไม่จำกัด)`
+        : `ย้อนเวลากลับสู่วัย ${restored.character.age} ปี (เหลือ ${remaining}/${MAX_DEATH_REWINDS} ครั้ง)`,
+      'gold',
+    );
+    void logGameEvent(profile?.id, 'age_milestone', {
+      kind: 'death_rewind',
+      age: restored.character.age,
+      generation: restored.generation,
+      used,
+      isAdmin,
+      hadSnapshot,
+    });
+  }, [commitState, gameState, isAdmin, profile?.id, pushToast]);
 
   // Escape key cancels the Undo confirmation modal
   useEffect(() => {
@@ -1098,6 +1379,15 @@ export const App: React.FC = () => {
           playSound(result.tone === 'bad' || result.tone === 'danger' ? 'alert' : 'brush');
         }
         commitState(result.state);
+        if (prev) {
+          const prevNpcIds = new Set(prev.npcs.map((n) => n.id));
+          const newbornIds = result.state.npcs
+            .filter((n) => n.relation === 'child' && !prevNpcIds.has(n.id))
+            .map((n) => n.id);
+          if (newbornIds.length > 0) {
+            setPendingBabyIds((ids) => [...ids, ...newbornIds]);
+          }
+        }
         if (traveled && prev) {
           setTravelAnim({ from: prev.character.regionId, to: result.state.character.regionId });
         }
@@ -1108,10 +1398,15 @@ export const App: React.FC = () => {
           result.state.phase !== 'minigame' &&
           result.state.phase !== 'death'
         ) {
+          const prevLastId = prev.logs[prev.logs.length - 1]?.id;
+          const nextLastLog = result.state.logs[result.state.logs.length - 1];
+          const latestNewLog =
+            nextLastLog && nextLastLog.id !== prevLastId ? nextLastLog : undefined;
           setOutcomePopup(
             buildOutcomeData(prev, result.state, {
               message: result.message,
               tone: result.tone,
+              fallbackTitle: latestNewLog?.title,
             }),
           );
         }
@@ -1469,6 +1764,93 @@ export const App: React.FC = () => {
     [autoSaveState?.slotId, gameState?.slotId, profile, pushToast, refreshCloudSavesFor],
   );
 
+  const handleRestoreCloudBackup = useCallback(
+    async (backupId: string, targetSlot: number) => {
+      if (!profile) return;
+      const slotId = `slot${targetSlot}`;
+      if (!isAllowedCloudSlot(slotId, profile.is_admin)) {
+        pushToast('ผู้เล่นปกติกู้คืนได้เฉพาะช่องเซฟ 1–3', 'bad');
+        return;
+      }
+      setSyncBusySlot(`restore-${backupId}`);
+      try {
+        const res = await restoreCloudBackup(backupId, targetSlot);
+        if (!res.ok) {
+          pushToast(res.error ?? 'กู้คืนไฟล์สำรองไม่สำเร็จ', 'bad');
+          return;
+        }
+        const restoredSlot = res.slot ?? targetSlot;
+        const restoredSlotId = `slot${restoredSlot}`;
+        const pulled = await downloadSaveFromSlot(profile.id, restoredSlotId);
+        await refreshCloudSavesFor(profile.id);
+        if (pulled.ok && pulled.state) {
+          const mergedAch = mergeAchievements(pulled.state.unlockedAchievements);
+          const finalized: GameState = {
+            ...pulled.state,
+            slotId: restoredSlotId,
+            unlockedAchievements: mergedAch,
+            settings,
+          };
+          if (profile.is_admin) {
+            saveToSlot(restoredSlotId, finalized);
+            setSaveSlots(listSaveSlots());
+          }
+          saveAutoState(finalized);
+          setAutoSaveState(finalized);
+          try {
+            localStorage.setItem(getSavedActiveSlotKey(profile.id), restoredSlotId);
+          } catch {
+            // ignore storage errors
+          }
+          const cloudRow = await fetchCloudSaveMeta(profile.id, restoredSlotId);
+          if (cloudRow) {
+            setLocalCloudSyncAt(restoredSlotId, cloudRow.updated_at || cloudRow.client_updated_at);
+          }
+          setUnlockedAchievements(mergedAch);
+          setAncestors(loadPermanentAncestors());
+          skipNextCloudUploadRef.current = true;
+          setGameState(finalized);
+          setCloudSyncStatus('saved');
+          setOutcomePopup(null);
+          setScreen('game');
+          setDrawerOpen(false);
+          playSound('seal');
+          pushToast(
+            `กู้คืน「${finalized.character.fullName}」ลงช่องเซฟที่ ${restoredSlot} เรียบร้อยแล้ว!`,
+            'gold',
+          );
+        } else {
+          pushToast(`กู้คืนลงช่องเซฟที่ ${restoredSlot} สำเร็จ`, 'gold');
+        }
+      } finally {
+        setSyncBusySlot(null);
+      }
+    },
+    [profile, pushToast, refreshCloudSavesFor, settings],
+  );
+
+  const handleClearCloudBackups = useCallback(
+    async (maxSlot: number) => {
+      if (!profile) return;
+      setSyncBusySlot('clear-backups');
+      try {
+        const res = await clearOwnCloudBackups(maxSlot);
+        if (!res.ok) {
+          pushToast(res.error ?? 'ล้างประวัติสำรองไม่สำเร็จ', 'bad');
+          return;
+        }
+        await refreshCloudSavesFor(profile.id);
+        pushToast(
+          `ล้างประวัติสำรองเรียบร้อยแล้ว (${res.deletedCount ?? 0} ฉบับ)`,
+          'neutral',
+        );
+      } finally {
+        setSyncBusySlot(null);
+      }
+    },
+    [profile, pushToast, refreshCloudSavesFor],
+  );
+
   const handleSubmitLeaderboard = useCallback(
     async (record: AncestorRecord) => {
       if (!profile) {
@@ -1488,10 +1870,45 @@ export const App: React.FC = () => {
 
   const activeMood = gameState?.dynasty.mood ?? 'prosperous';
   const activeSeason = gameState?.dynasty.season ?? 'spring';
+  const handleConfirmBabyName = useCallback(
+    (babyId: string, fullName: string, renamed: boolean) => {
+      setPendingBabyIds((prev) => prev.filter((id) => id !== babyId));
+      if (!gameState) return;
+      const target = gameState.npcs.find((n) => n.id === babyId);
+      if (!target) return;
+      if (renamed) {
+        const nextNpcs = gameState.npcs.map((n) =>
+          n.id === babyId ? { ...n, name: fullName } : n,
+        );
+        commitState({
+          ...gameState,
+          npcs: nextNpcs,
+          logs: [
+            ...gameState.logs,
+            {
+              id: `baby_name_${babyId}`,
+              year: gameState.dynasty.yearNumber,
+              age: gameState.character.age,
+              kind: 'clan',
+              title: 'ตั้งชื่อทายาท',
+              text: `เจ้าตั้งชื่อให้ทายาทคนใหม่เป็น「${fullName}」แทนชื่อเดิม「${target.name}」`,
+              tone: 'gold',
+            },
+          ],
+        });
+        pushToast(`ตั้งชื่อทายาทเป็น「${fullName}」เรียบร้อยแล้ว`, 'gold');
+      } else {
+        pushToast(`ต้อนรับ「${fullName}」เข้าสู่ตระกูล${gameState.familyName}!`, 'gold');
+      }
+    },
+    [commitState, gameState, pushToast],
+  );
+
   const showYearlyModal = Boolean(
     screen === 'game' &&
       yearlyPromptPending &&
       gameState?.phase === 'playing' &&
+      pendingBabyIds.length === 0 &&
       !drawerOpen &&
       !outcomePopup &&
       !devPanelOpen &&
@@ -1503,9 +1920,11 @@ export const App: React.FC = () => {
       leaderboardOpen ||
       adminOpen ||
       changelogOpen ||
+      pendingBabyIds.length > 0 ||
       showYearlyModal ||
       outcomePopup ||
       birthModalOpen ||
+      Boolean(newLifeSlotPicker) ||
       devPanelOpen ||
       undoConfirmOpen ||
       gameState?.phase === 'event' ||
@@ -1535,13 +1954,7 @@ export const App: React.FC = () => {
           musicEnabled={settings.musicEnabled !== false}
           reducedMotion={settings.reducedMotion}
           onContinue={handleContinueAutoSave}
-          onNewLife={() => {
-            if (!profile && !ghostMode) {
-              pushToast('กรุณาเข้าสู่ระบบด้วย Google หรือเลือกโหมดผีก่อนเริ่มเล่น', 'bad');
-              return;
-            }
-            setScreen('create');
-          }}
+          onNewLife={handleOpenCreateScreen}
           onQuickStart={handleQuickStart}
           onOpenLoadSlots={() => handleOpenDrawer('slots')}
           onOpenAncestors={() => handleOpenDrawer('ancestors')}
@@ -1584,7 +1997,10 @@ export const App: React.FC = () => {
         <CreateScreen
           theme={settings.theme}
           reducedMotion={settings.reducedMotion}
-          onBack={() => setScreen('title')}
+          onBack={() => {
+            selectedNewLifeSlotRef.current = null;
+            setScreen('title');
+          }}
           onStart={handleStartNewLife}
         />
       )}
@@ -1609,6 +2025,9 @@ export const App: React.FC = () => {
           navRequest={navRequest}
           isGhostMode={ghostMode && !profile}
           onOpenAccount={() => handleOpenDrawer('cloud')}
+          onDeleteAncestors={handleDeleteAncestors}
+          isAdmin={isAdmin}
+          onSilentUpdateState={commitState}
         />
       )}
 
@@ -1661,6 +2080,22 @@ export const App: React.FC = () => {
           />
         ))}
 
+      {/* Newborn Baby Naming Modal (custom or random) */}
+      {screen === 'game' && gameState && pendingBabyIds.length > 0 && (() => {
+        const baby = gameState.npcs.find((n) => n.id === pendingBabyIds[0]);
+        if (!baby) return null;
+        return (
+          <BabyNamingModal
+            baby={baby}
+            familyName={gameState.familyName}
+            theme={settings.theme}
+            reducedMotion={settings.reducedMotion}
+            remainingCount={pendingBabyIds.length}
+            onConfirmName={handleConfirmBabyName}
+          />
+        );
+      })()}
+
       {/* Death Summary & Heir Continuation */}
       {screen === 'game' && gameState?.phase === 'death' && gameState.deathSummary && (
         <DeathSummaryModal
@@ -1669,7 +2104,9 @@ export const App: React.FC = () => {
           theme={settings.theme}
           reducedMotion={settings.reducedMotion}
           onSelectHeir={handleSelectHeir}
-          onStartNewLife={() => setScreen('create')}
+          onStartNewLife={handleOpenCreateScreen}
+          onRewindDeath={handleRewindDeath}
+          isAdmin={isAdmin}
           signedIn={Boolean(profile)}
           onSubmitLeaderboard={handleSubmitLeaderboard}
         />
@@ -1750,13 +2187,114 @@ export const App: React.FC = () => {
           state={gameState}
           theme={settings.theme}
           reducedMotion={settings.reducedMotion}
-          onReroll={handleQuickStart}
-          onStartLife={() => {
-            setBirthModalOpen(false);
-            playSound('brush');
-          }}
+          slotLabel={
+            ghostMode && !profile
+              ? 'โหมดผี (ไม่บันทึก)'
+              : getSlotDisplayLabel(pendingBirthRef.current?.slotId ?? gameState.slotId)
+          }
+          onReroll={handleRerollBirth}
+          onStartLife={handleConfirmBirthStart}
+          onCancel={handleCancelBirth}
         />
       )}
+
+      {/* Save Slot Picker when all allowed save slots are occupied */}
+      {newLifeSlotPicker && (() => {
+        const maxSlots = isAdmin ? 5 : 3;
+        const slotNumbers = Array.from({ length: maxSlots }, (_, idx) => idx + 1);
+        return (
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="เลือกช่องเซฟสำหรับชีวิตใหม่"
+            onClick={() => setNewLifeSlotPicker(null)}
+            style={{ zIndex: 160 }}
+          >
+            <div
+              className={`tm-modal-panel ${settings.reducedMotion ? '' : 'anim-ink-reveal'}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 440, maxHeight: '85dvh', overflowY: 'auto' }}
+            >
+              <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.08rem' }}>
+                ช่องเซฟเต็มทั้งหมด ({maxSlots}/{maxSlots})
+              </h2>
+              <p className="tm-muted" style={{ margin: '0 0 0.7rem', fontSize: '0.8rem', lineHeight: 1.5 }}>
+                เพื่อป้องกันการทับเซฟเก่าโดยไม่ได้ตั้งใจ กรุณาเลือกช่องที่ต้องการบันทึกทับสำหรับตัวละครใหม่
+                (ข้อมูลเดิมในช่องที่เลือกจะถูกแทนที่เมื่อกด "เริ่มใช้ชีวิต")
+              </p>
+              <div className="tm-stack" style={{ gap: '0.45rem', marginBottom: '0.75rem' }}>
+                {slotNumbers.map((n) => {
+                  const slotId = `slot${n}`;
+                  const cloud = cloudSaves.find((r) => r.slot === n);
+                  const local = isAdmin
+                    ? saveSlots.find((s) => s.slotId === slotId && !s.empty)
+                    : undefined;
+                  const titleName = cloud?.summary?.fullName ?? local?.fullName ?? 'ว่าง';
+                  const gen = cloud?.summary?.generation ?? local?.generation ?? 1;
+                  const age = cloud?.summary?.age ?? local?.age ?? 0;
+                  return (
+                    <button
+                      key={slotId}
+                      type="button"
+                      className="tm-card"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        padding: '0.6rem 0.72rem',
+                      }}
+                      onClick={() => {
+                        const pending = newLifeSlotPicker;
+                        if (pending.mode === 'open_create') {
+                          selectedNewLifeSlotRef.current = slotId;
+                          setNewLifeSlotPicker(null);
+                          setScreen('create');
+                          pushToast(
+                            `เลือกบันทึกทับ${getSlotDisplayLabel(slotId)} — สร้างตัวละครได้เลย (ยังไม่ทับจนกว่าจะกดเริ่มใช้ชีวิต)`,
+                            'gold',
+                          );
+                          return;
+                        }
+                        launchNewLifePreview(pending.mode, slotId, pending.payload);
+                        pushToast(
+                          `เลือกบันทึกทับ${getSlotDisplayLabel(slotId)} — ยังไม่ทับจนกว่าจะกดเริ่มใช้ชีวิต`,
+                          'gold',
+                        );
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div className="tm-row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <strong>{getSlotDisplayLabel(slotId)}</strong>
+                          <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.66rem' }}>
+                            รุ่น {gen}
+                          </span>
+                        </div>
+                        <div className="tm-muted" style={{ fontSize: '0.76rem', marginTop: 2 }}>
+                          {titleName} · อายุ {age} ปี
+                        </div>
+                      </div>
+                      <span className="tm-badge tm-badge-cinnabar" style={{ flexShrink: 0 }}>
+                        ทับช่องนี้
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="tm-btn tm-btn-block"
+                onClick={() => setNewLifeSlotPicker(null)}
+              >
+                ยกเลิก
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Activity / Event Outcome Pop-up Modal (One More Life inspired) */}
       {screen === 'game' && outcomePopup && (
@@ -1804,6 +2342,7 @@ export const App: React.FC = () => {
         profile={profile}
         authLoading={authLoading}
         cloudSaves={cloudSaves}
+        cloudBackups={cloudBackups}
         syncBusySlot={syncBusySlot}
         metaSyncing={metaSyncing}
         onSignInGoogle={() => void handleSignInGoogle()}
@@ -1818,6 +2357,10 @@ export const App: React.FC = () => {
         onUploadCloudSlot={(slotId) => void handleUploadCloudSlot(slotId)}
         onDownloadCloudSlot={(slotId) => void handleDownloadCloudSlot(slotId)}
         onDeleteCloudSlot={(slotId) => void handleDeleteCloudSlot(slotId)}
+        onRestoreCloudBackup={(backupId, targetSlot) =>
+          void handleRestoreCloudBackup(backupId, targetSlot)
+        }
+        onClearCloudBackups={(maxSlot) => void handleClearCloudBackups(maxSlot)}
         onOpenLeaderboard={() => {
           setDrawerOpen(false);
           setLeaderboardOpen(true);
@@ -1830,6 +2373,9 @@ export const App: React.FC = () => {
         isAdmin={isAdmin}
         isGhostMode={ghostMode && !profile}
         cloudSyncStatus={cloudSyncStatus}
+        simulatePlayer={adminTestAsPlayer}
+        onToggleSimulatePlayer={isRealAdmin ? handleToggleAdminTestMode : undefined}
+        onDeleteAncestors={handleDeleteAncestors}
       />
 
       {/* In-Game Changelog / Release Notes Modal */}

@@ -83,6 +83,9 @@ export interface GameShellProps {
   navRequest?: { target: 'caravan' | 'exam'; nonce: number } | null;
   isGhostMode?: boolean;
   onOpenAccount?: () => void;
+  onDeleteAncestors?: (ids: string[], label: string) => void;
+  isAdmin?: boolean;
+  onSilentUpdateState?: (next: GameState) => void;
 }
 
 const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
@@ -124,6 +127,9 @@ export const GameShell: React.FC<GameShellProps> = ({
   navRequest,
   isGhostMode = false,
   onOpenAccount,
+  onDeleteAncestors,
+  isAdmin = false,
+  onSilentUpdateState,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [desktopRightTab, setDesktopRightTab] = useState<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'>('activities');
@@ -318,7 +324,17 @@ export const GameShell: React.FC<GameShellProps> = ({
       case 'jianghu':
         return <JianghuTab state={state} reducedMotion={reducedMotion} onAction={onAction} />;
       case 'clan':
-        return <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />;
+        return (
+          <ClanTab
+            state={state}
+            theme={theme}
+            reducedMotion={reducedMotion}
+            onAction={onAction}
+            onDeleteAncestors={onDeleteAncestors}
+            isAdmin={isAdmin}
+            onSilentUpdateState={onSilentUpdateState}
+          />
+        );
       case 'wealth':
         return (
           <WealthTab
@@ -509,7 +525,15 @@ export const GameShell: React.FC<GameShellProps> = ({
               />
             )}
             {activeTab === 'relations' && (
-              <ClanTab state={state} theme={theme} reducedMotion={reducedMotion} onAction={onAction} />
+              <ClanTab
+                state={state}
+                theme={theme}
+                reducedMotion={reducedMotion}
+                onAction={onAction}
+                onDeleteAncestors={onDeleteAncestors}
+                isAdmin={isAdmin}
+                onSilentUpdateState={onSilentUpdateState}
+              />
             )}
             {activeTab === 'activities' && (
               <ActivitiesTab

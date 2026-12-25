@@ -1,4 +1,5 @@
 export type ChangelogItemKind = 'new' | 'improve' | 'fix';
+export type ChangelogSize = 'small' | 'medium' | 'large';
 
 export interface ChangelogItem {
   kind: ChangelogItemKind;
@@ -7,12 +8,13 @@ export interface ChangelogItem {
 
 export interface ChangelogRelease {
   version: string;
+  size: ChangelogSize;
   date: string;
   title: string;
   highlights: ChangelogItem[];
 }
 
-export const APP_VERSION = 'v1.5';
+export const APP_VERSION = 'v1.6';
 
 /**
  * Release notes shown in-game to players (newest first).
@@ -20,7 +22,25 @@ export const APP_VERSION = 'v1.5';
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: 'v1.6',
+    size: 'large',
+    date: '25 ธ.ค. 2026',
+    title: 'ระบบความรัก 4 ขั้น แม่สื่อ ผังตระกูล ย้อนเวลาตาย และถังสำรองเซฟฝั่งเซิร์ฟเวอร์',
+    highlights: [
+      { kind: 'new', text: 'ยกเครื่องความรักเป็น 4 ขั้น (คนคุย → คนรัก → คู่หมั้น → แต่งงาน), ของหมั้น/พิธีวิวาห์ 3 ระดับ, หนังสือสินสอดก่อนสมรส และแยกโควตาโรแมนติกอิสระรายคน (11 กิจกรรม)' },
+      { kind: 'new', text: 'เพิ่มระบบตั้งครรภ์ 1 ปีคลอดปีถัดไป พร้อมหน้าต่างตั้งชื่อหรือสุ่มชื่อทารก และเปลี่ยนคำเรียกอนุภรรยาเป็น "ภรรยารอง" ทั้งเกม' },
+      { kind: 'new', text: 'เพิ่มระบบจ้างแม่สื่อคัดคนโสด 4 คน (แนะนำคนใหม่ได้ 1 ครั้ง/ปี, แอดมินไม่จำกัด) และจำกัดโควตาปีละ 1 ครั้ง — ยังไม่มีภรรยาหาได้แค่คนคุย มีภรรยาเอกแล้วซ่อนปุ่มหาคนคุยและหาได้แค่ภรรยารอง' },
+      { kind: 'new', text: 'เพิ่มระบบย้อนเวลากลับเมื่อเสียชีวิต (ผู้เล่นปกติ 3 ครั้ง/ชีวิต, แอดมินไม่จำกัด) และปุ่มเปิด/ปิดพลังแอดมินชั่วคราวเพื่อทดสอบแบบผู้เล่นปกติ' },
+      { kind: 'new', text: 'เพิ่มถังสำรองเซฟอัตโนมัติบน Supabase (เก็บล่าสุด 3 ฉบับ/ผู้เล่น, 5 ฉบับ/แอดมิน กันแก้ไฟล์โกง) พร้อมปุ่มกู้คืน, ปุ่มล้างทั้งหมด (ดีเลย์ยืนยัน 5 วินาที) และแผงกู้คืนในหลังบ้าน Admin' },
+      { kind: 'improve', text: 'ย้ายผังตระกูลแบบรากต้นไม้ไปหน้าความสัมพันธ์ แสดงคนเป็น/ล่วงลับถึงรุ่นทวด แยกรุ่นพี่น้องและแฝด/หลาน/ลูกแยกตามแม่ พร้อมปุ่มลบประวัติแบบยืนยัน 2 ชั้น และเพิ่มโอกาส NPC/พ่อแม่มีลูกเพิ่มตามช่วงอายุ' },
+      { kind: 'improve', text: 'ปรับการ์ดผลลัพธ์กิจกรรมและหน้าเหตุการณ์ให้แยกแถบสถานะชัดเจน (โรแมนติก/ตั้งครรภ์/ราชสำนัก/วังใน/ยุทธ์/คุก/ทรัพย์สิน) พร้อมไฮไลต์ข้อความสำคัญสีทองตัวหนาทั้งเกม' },
+      { kind: 'fix', text: 'แก้บัคเริ่มตัวละครใหม่ทับช่องเซฟที่ 1: เลือกช่องว่างอัตโนมัติ, ถามเลือกช่องทับก่อนเข้าหน้าสร้างตัวละครเมื่อเต็ม, ไม่เซฟระหว่างสุ่มในหน้าการ์ดจุติ และปรับโหมดปิดพลังแอดมินให้ตรง 3/3 ช่อง' },
+      { kind: 'fix', text: 'แก้บัคชื่อสกุล [object Object], แก้หัวข้อผลลัพธ์ค้างคำว่ากิจกรรมประจำปีเมื่อบันทึกเกิน 220 รายการ, แก้แถบแจ้งเตือนออฟไลน์ล้นขอบมือถือ และแก้เมนูสลับแท็บเด้งเมื่อปิดพลังแอดมิน' },
+    ],
+  },
+  {
     version: 'v1.5',
+    size: 'medium',
     date: '25 ธ.ค. 2026',
     title: 'เปิดช่องเซฟออนไลน์ 3 ช่อง ป้ายแจ้งเบต้าเทส และเสริมความปลอดภัยฐานข้อมูล',
     highlights: [
@@ -32,6 +52,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: 'v1.4',
+    size: 'large',
     date: '25 ธ.ค. 2026',
     title: 'อัปเกรด Gameplay เฟส 1, หอเงินตราแบบเลื่อน, โหมดออนไลน์เรียลไทม์ & โหมดผี',
     highlights: [
@@ -46,6 +67,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: 'v1.3',
+    size: 'medium',
     date: '25 ธ.ค. 2026',
     title: 'ซิงก์ข้อมูลสดแบบ Real-Time แจ้งเตือนกันกดผิด และอัปเกรดระบบหลังบ้าน',
     highlights: [
@@ -60,6 +82,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: 'v1.2',
+    size: 'medium',
     date: '24 ธ.ค. 2026',
     title: 'ไอคอนมังกรทองคำ ยกเครื่องหน้าคอม Full HD/2K/4K และภาษาอ่านง่ายทั้งเกม',
     highlights: [
@@ -76,6 +99,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: 'v1.1',
+    size: 'medium',
     date: '24 ธ.ค. 2026',
     title: 'ฟอนต์ใหม่ หน้าปกโฉมใหม่ และระบบบัญชีออนไลน์',
     highlights: [
@@ -89,6 +113,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: 'v1',
+    size: 'large',
     date: 'ธ.ค. 2026',
     title: 'เปิดตำนานลิขิตฟ้า (ชะตาเหนือแผ่นดิน)',
     highlights: [

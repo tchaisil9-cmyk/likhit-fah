@@ -20,16 +20,26 @@ import {
   Wind,
 } from 'lucide-react';
 import { QI_REALM_MAP } from '../../data/martial';
+import { REGIONS } from '../../data/regions';
 import { getWorkLevelInfo } from '../../engine/careerMinigames';
-import { RELATION_LABELS_TH } from '../../engine/helpers';
+import { getNpcRelationLabelTh, isImprisoned } from '../../engine/helpers';
 import type { Currency, GameState, LogKind, NpcPerson, StatKey, ThemeMode } from '../../types/game';
 import { formatCurrencyDelta } from '../../utils/currency';
 import { ChinesePortrait } from '../common/ChinesePortrait';
+import { HighlightText } from '../common/HighlightText';
 
 export type OutcomeTone = 'good' | 'neutral' | 'bad' | 'danger' | 'gold';
 
 export interface OutcomeStatChange {
-  key: StatKey | 'qiProgress' | 'npcAffinity' | 'clanPrestige' | 'courtMerit' | 'emperorFavor' | 'jianghuFame';
+  key:
+    | StatKey
+    | 'qiProgress'
+    | 'npcAffinity'
+    | 'npcRomance'
+    | 'clanPrestige'
+    | 'courtMerit'
+    | 'emperorFavor'
+    | 'jianghuFame';
   label: string;
   before: number;
   after: number;
@@ -39,6 +49,12 @@ export interface OutcomeStatChange {
   unit?: string;
   color: string;
   tierLabel: string;
+}
+
+export interface OutcomeStatusHighlight {
+  label: string;
+  value: string;
+  tone: 'gold' | 'good' | 'neutral' | 'warn' | 'danger';
 }
 
 export interface ParsedInlineDelta {
@@ -64,6 +80,7 @@ export interface ActivityOutcomeData {
   statChanges: OutcomeStatChange[];
   /** Inline +/- tokens stripped out of the narrative that were not already shown as animated bars (e.g. capped at 100). */
   extraDeltas?: ParsedInlineDelta[];
+  statusHighlights?: OutcomeStatusHighlight[];
   qiBreakthroughName?: string;
   newConditions: string[];
   curedConditions: string[];
@@ -328,10 +345,10 @@ export function buildOutcomeData(
     choiceLabel?: string;
   },
 ): ActivityOutcomeData {
+  const prevLastId = prevState.logs[prevState.logs.length - 1]?.id;
+  const nextLastLog = nextState.logs[nextState.logs.length - 1];
   const latestLog =
-    nextState.logs.length > prevState.logs.length
-      ? nextState.logs[nextState.logs.length - 1]
-      : undefined;
+    nextLastLog && nextLastLog.id !== prevLastId ? nextLastLog : undefined;
 
   const kind: LogKind = latestLog?.kind ?? options.fallbackKind ?? 'life';
   const title = latestLog?.title || options.fallbackTitle || DEFAULT_TITLES_BY_KIND[kind];
@@ -347,42 +364,255 @@ export function buildOutcomeData(
     : undefined;
   const statChanges: OutcomeStatChange[] = [];
 
-  // Detect single-NPC affinity shift (for individual NPC interactions like chat/gift/time!)
-  const npcDiffs: Array<{ npc: NpcPerson; before: number; after: number; delta: number }> = [];
+  // Detect single-NPC shifts across affinity, romance, relation, romanceStage, pregnancy, or newly added NPCs!
+  const npcDiffs: Array<{
+    prev?: NpcPerson;
+    npc: NpcPerson;
+    affBefore: number;
+    affAfter: number;
+    affDelta: number;
+    romBefore: number;
+    romAfter: number;
+    romDelta: number;
+    stageChanged: boolean;
+    newlyAdded: boolean;
+    becamePregnant: boolean;
+  }> = [];
   const prevNpcMap = new Map(prevState.npcs.map((n) => [n.id, n]));
+  const nextNpcIds = new Set(nextState.npcs.map((n) => n.id));
   for (const n of nextState.npcs) {
     if (!n.alive) continue;
     const prevN = prevNpcMap.get(n.id);
-    if (!prevN) continue;
-    const delta = Math.round(n.affinity) - Math.round(prevN.affinity);
-    if (delta !== 0) {
+    if (!prevN) {
       npcDiffs.push({
         npc: n,
-        before: Math.round(prevN.affinity),
-        after: Math.round(n.affinity),
-        delta,
+        affBefore: n.affinity,
+        affAfter: n.affinity,
+        affDelta: 0,
+        romBefore: n.romance ?? 0,
+        romAfter: n.romance ?? 0,
+        romDelta: 0,
+        stageChanged: false,
+        newlyAdded: true,
+        becamePregnant: Boolean(n.pregnant),
+      });
+      continue;
+    }
+    const affDelta = Math.round(n.affinity) - Math.round(prevN.affinity);
+    const prevRom = prevN.romance ?? (prevN.relation === 'spouse' ? 75 : prevN.relation === 'lover' ? 60 : 30);
+    const nextRom = n.romance ?? prevRom;
+    const romDelta = Math.round(nextRom) - Math.round(prevRom);
+    const stageChanged =
+      prevN.relation !== n.relation ||
+      prevN.romanceStage !== n.romanceStage ||
+      prevN.betrothalItem !== n.betrothalItem ||
+      prevN.hasPrenup !== n.hasPrenup;
+    const becamePregnant = Boolean(!prevN.pregnant && n.pregnant);
+    if (affDelta !== 0 || romDelta !== 0 || stageChanged || becamePregnant) {
+      npcDiffs.push({
+        prev: prevN,
+        npc: n,
+        affBefore: Math.round(prevN.affinity),
+        affAfter: Math.round(n.affinity),
+        affDelta,
+        romBefore: Math.round(prevRom),
+        romAfter: Math.round(nextRom),
+        romDelta,
+        stageChanged,
+        newlyAdded: false,
+        becamePregnant,
       });
     }
   }
 
   let resolvedSpeaker = options.speakerNpc;
-  if (!resolvedSpeaker && npcDiffs.length === 1) {
+  if (resolvedSpeaker) {
+    // Always use freshest live NPC object so relation pill shows updated status (e.g. คู่หมั้น instead of คนรัก!)
+    const freshSpeaker = nextState.npcs.find((n) => n.id === resolvedSpeaker!.id);
+    if (freshSpeaker) resolvedSpeaker = freshSpeaker;
+  } else if (npcDiffs.length === 1) {
     resolvedSpeaker = npcDiffs[0].npc;
   }
 
-  // If 1 specific NPC changed affinity, surface a dedicated animated relationship bar FIRST!
+  // If 1 specific NPC changed affinity / romance, surface dedicated animated bars FIRST!
   if (npcDiffs.length === 1) {
     const diff = npcDiffs[0];
-    statChanges.push({
-      key: 'npcAffinity',
-      label: `ความสัมพันธ์กับ${diff.npc.name}`,
-      before: diff.before,
-      after: diff.after,
-      delta: diff.delta,
-      min: -100,
-      max: 100,
-      color: diff.delta >= 0 ? '#1f7a58' : '#c0392b',
-      tierLabel: getStatTierLabel('npcAffinity', diff.after),
+    if (diff.affDelta !== 0) {
+      statChanges.push({
+        key: 'npcAffinity',
+        label: `ความสัมพันธ์กับ${diff.npc.name}`,
+        before: diff.affBefore,
+        after: diff.affAfter,
+        delta: diff.affDelta,
+        min: -100,
+        max: 100,
+        color: diff.affDelta >= 0 ? '#1f7a58' : '#c0392b',
+        tierLabel: getStatTierLabel('npcAffinity', diff.affAfter),
+      });
+    }
+    if (diff.romDelta !== 0) {
+      statChanges.push({
+        key: 'npcRomance',
+        label: `โรแมนติกกับ${diff.npc.name}`,
+        before: diff.romBefore,
+        after: diff.romAfter,
+        delta: diff.romDelta,
+        min: 0,
+        max: 100,
+        unit: '%',
+        color: diff.romDelta >= 0 ? '#d9487f' : '#9b4a57',
+        tierLabel: diff.romAfter >= 80 ? 'คลั่งรัก' : diff.romAfter >= 55 ? 'หวานชื่น' : diff.romAfter >= 30 ? 'เริ่มมีใจ' : 'แผ่วเบา',
+      });
+    }
+  }
+
+  // Build universal game-wide status highlight strips (shown clearly under เรื่องราวที่เกิดขึ้น)
+  const statusHighlights: OutcomeStatusHighlight[] = [];
+
+  // 1. Relationship & romance stage changes
+  for (const diff of npcDiffs) {
+    if (diff.newlyAdded && diff.npc.relation === 'crush') {
+      statusHighlights.push({
+        label: 'สถานะความสัมพันธ์',
+        value: `พบคนคุยใหม่: ${diff.npc.name}`,
+        tone: 'gold',
+      });
+    } else if (diff.newlyAdded && diff.npc.relation === 'spouse') {
+      statusHighlights.push({
+        label: 'สถานะสมรส',
+        value: `แต่งงานกับ ${diff.npc.name}`,
+        tone: 'gold',
+      });
+    } else if (diff.newlyAdded && diff.npc.relation === 'concubine') {
+      statusHighlights.push({
+        label: 'สถานะเรือนหลัง',
+        value: `รับภรรยารอง: ${diff.npc.name}`,
+        tone: 'gold',
+      });
+    } else if (diff.prev && (diff.prev.relation !== diff.npc.relation || diff.prev.romanceStage !== diff.npc.romanceStage)) {
+      const prevLabel = getNpcRelationLabelTh(diff.prev, prevState.character.age, prevState.character.motherId);
+      const nextLabel = getNpcRelationLabelTh(diff.npc, nextState.character.age, nextState.character.motherId);
+      statusHighlights.push({
+        label: 'สถานะความสัมพันธ์',
+        value: `${prevLabel} → ${nextLabel}`,
+        tone: diff.npc.relation === 'rival' ? 'danger' : 'gold',
+      });
+    }
+    if (diff.prev && !diff.prev.betrothalItem && diff.npc.betrothalItem) {
+      statusHighlights.push({
+        label: 'ของหมั้น',
+        value: diff.npc.betrothalItem,
+        tone: 'gold',
+      });
+    }
+    if (diff.prev && !diff.prev.hasPrenup && diff.npc.hasPrenup) {
+      statusHighlights.push({
+        label: 'หนังสือสินสอด',
+        value: 'ลงนามก่อนสมรสแล้ว',
+        tone: 'good',
+      });
+    }
+    if (diff.becamePregnant) {
+      statusHighlights.push({
+        label: 'ผลการตั้งครรภ์',
+        value: `ตั้งท้องแล้ว! (${diff.npc.name} · คลอดปีหน้า)`,
+        tone: 'gold',
+      });
+    }
+  }
+  // Breakup removal (crush / lover left npcs list)
+  for (const prevN of prevState.npcs) {
+    if (prevN.alive && (prevN.relation === 'crush' || prevN.relation === 'lover') && !nextNpcIds.has(prevN.id)) {
+      statusHighlights.push({
+        label: 'สถานะความสัมพันธ์',
+        value: `ยุติความสัมพันธ์กับ ${prevN.name}`,
+        tone: 'danger',
+      });
+    }
+  }
+
+  // 2. Court / Imperial Palace rank changes
+  if (prevState.court.officeRank !== nextState.court.officeRank) {
+    statusHighlights.push({
+      label: 'ตำแหน่งราชสำนัก',
+      value: `${prevState.court.officeTitle || 'สามัญชน'} → ${nextState.court.officeTitle || 'สามัญชน'}`,
+      tone: nextState.court.officeRank > prevState.court.officeRank ? 'gold' : 'warn',
+    });
+  }
+  if (prevState.court.innerPalaceRank !== nextState.court.innerPalaceRank) {
+    statusHighlights.push({
+      label: 'ตำแหน่งวังใน',
+      value: `${prevState.court.innerPalaceTitle || 'สามัญ'} → ${nextState.court.innerPalaceTitle || 'สามัญ'}`,
+      tone: nextState.court.innerPalaceRank > prevState.court.innerPalaceRank ? 'gold' : 'warn',
+    });
+  }
+
+  // 3. Jianghu Sect changes
+  const sectRankLabels = ['นอกสำนัก', 'ศิษย์นอก', 'ศิษย์ใน', 'ศิษย์เอก', 'ผู้อาวุโส', 'เจ้าสำนัก'];
+  if (prevState.jianghu.sectId !== nextState.jianghu.sectId) {
+    statusHighlights.push({
+      label: 'สำนักยุทธ์',
+      value: nextState.jianghu.sectId
+        ? `เข้าสังกัด (${sectRankLabels[nextState.jianghu.sectRank] ?? 'ศิษย์'})`
+        : 'ถอนตัวออกจากสำนักแล้ว',
+      tone: nextState.jianghu.sectId ? 'good' : 'neutral',
+    });
+  } else if (prevState.jianghu.sectRank !== nextState.jianghu.sectRank && nextState.jianghu.sectId) {
+    statusHighlights.push({
+      label: 'ตำแหน่งในสำนัก',
+      value: `${sectRankLabels[prevState.jianghu.sectRank] ?? 'ศิษย์'} → ${sectRankLabels[nextState.jianghu.sectRank] ?? 'ศิษย์'}`,
+      tone: nextState.jianghu.sectRank > prevState.jianghu.sectRank ? 'gold' : 'warn',
+    });
+  }
+
+  // 4. Prison status changes
+  if (!isImprisoned(prevState) && isImprisoned(nextState)) {
+    const yrs = Math.max(nextState.prison?.yearsRemaining ?? 0, nextState.underworld.inPrisonYears ?? 0);
+    statusHighlights.push({
+      label: 'สถานะอิสรภาพ',
+      value: `ถูกคุมขังในคุกหลวง (${yrs} ปี)`,
+      tone: 'danger',
+    });
+  } else if (isImprisoned(prevState) && !isImprisoned(nextState)) {
+    statusHighlights.push({
+      label: 'สถานะอิสรภาพ',
+      value: 'พ้นโทษเป็นไทแล้ว!',
+      tone: 'good',
+    });
+  }
+
+  // 5. Wealth assets & region changes
+  if (nextState.businesses.length > prevState.businesses.length) {
+    const added = nextState.businesses[nextState.businesses.length - 1];
+    statusHighlights.push({
+      label: 'กิจการใหม่',
+      value: added?.name ?? `+${nextState.businesses.length - prevState.businesses.length} แห่ง`,
+      tone: 'good',
+    });
+  }
+  if (nextState.properties.length > prevState.properties.length) {
+    const added = nextState.properties[nextState.properties.length - 1];
+    statusHighlights.push({
+      label: 'อสังหาฯ ใหม่',
+      value: added?.name ?? `+${nextState.properties.length - prevState.properties.length} แห่ง`,
+      tone: 'good',
+    });
+  }
+  if (nextState.heirlooms.length > prevState.heirlooms.length) {
+    const added = nextState.heirlooms[nextState.heirlooms.length - 1];
+    statusHighlights.push({
+      label: 'ของวิเศษใหม่',
+      value: added?.name ?? `+${nextState.heirlooms.length - prevState.heirlooms.length} ชิ้น`,
+      tone: 'gold',
+    });
+  }
+  if (prevState.character.regionId !== nextState.character.regionId) {
+    const fromName = REGIONS[prevState.character.regionId]?.name ?? prevState.character.regionId;
+    const toName = REGIONS[nextState.character.regionId]?.name ?? nextState.character.regionId;
+    statusHighlights.push({
+      label: 'ย้ายถิ่นฐาน',
+      value: `${fromName} → ${toName}`,
+      tone: 'good',
     });
   }
 
@@ -583,6 +813,7 @@ export function buildOutcomeData(
     workLevelPct,
     statChanges: shownStats,
     extraDeltas,
+    statusHighlights,
     qiBreakthroughName,
     newConditions,
     curedConditions,
@@ -688,7 +919,7 @@ export const ActivityOutcomeModal: React.FC<ActivityOutcomeModalProps> = ({
               <div className="tm-outcome-speaker-meta">
                 <span>{data.speakerNpc.name}</span>
                 <span className="tm-outcome-rel-pill">
-                  {RELATION_LABELS_TH[data.speakerNpc.relation]}
+                  {getNpcRelationLabelTh(data.speakerNpc, data.age)}
                 </span>
               </div>
             )}
@@ -715,11 +946,95 @@ export const ActivityOutcomeModal: React.FC<ActivityOutcomeModalProps> = ({
           </div>
         )}
 
-        {/* Narrative body (บทความ) clearly separated from stat deltas */}
-        <div className="tm-outcome-story-box">
-          <div className="tm-outcome-section-label">เรื่องราวที่เกิดขึ้น</div>
-          <p className="tm-outcome-message">{data.message}</p>
-        </div>
+        {/* Narrative body (บทความ) clearly separated from status highlights & stat deltas */}
+        {(() => {
+          const marker = '\n\nผลการตั้งครรภ์:';
+          const idx = data.message.indexOf(marker);
+          const storyOnly = idx >= 0 ? data.message.slice(0, idx) : data.message;
+          const pregRaw = idx >= 0 ? data.message.slice(idx + marker.length).trim() : null;
+          const mergedHighlights: OutcomeStatusHighlight[] = [...(data.statusHighlights ?? [])];
+          const hasPregHighlight = mergedHighlights.some((h) => h.label === 'ผลการตั้งครรภ์');
+          if (pregRaw && !hasPregHighlight) {
+            const isPregnant = pregRaw.includes('ตั้งท้องแล้ว');
+            const isAlready = pregRaw.includes('ตั้งครรภ์อยู่แล้ว');
+            mergedHighlights.push({
+              label: 'ผลการตั้งครรภ์',
+              value: pregRaw,
+              tone: isPregnant ? 'gold' : isAlready ? 'warn' : 'neutral',
+            });
+          }
+          return (
+            <>
+              <div className="tm-outcome-story-box">
+                <div className="tm-outcome-section-label">เรื่องราวที่เกิดขึ้น</div>
+                <p className="tm-outcome-message">
+                  <HighlightText text={storyOnly} />
+                </p>
+              </div>
+              {mergedHighlights.length > 0 && (
+                <div className="tm-stack" style={{ gap: '0.35rem', marginTop: '0.45rem' }}>
+                  {mergedHighlights.map((item, i) => {
+                    const palette =
+                      item.tone === 'gold'
+                        ? {
+                            border: 'var(--accent-gold)',
+                            bg: 'rgba(184, 132, 31, 0.14)',
+                            text: 'var(--accent-gold)',
+                          }
+                        : item.tone === 'good'
+                          ? {
+                              border: 'rgba(31, 122, 88, 0.5)',
+                              bg: 'rgba(31, 122, 88, 0.12)',
+                              text: '#1f7a58',
+                            }
+                          : item.tone === 'warn'
+                            ? {
+                                border: '#d49a2a',
+                                bg: 'rgba(212, 154, 42, 0.11)',
+                                text: 'var(--accent-gold)',
+                              }
+                            : item.tone === 'danger'
+                              ? {
+                                  border: 'var(--danger-border)',
+                                  bg: 'var(--danger-bg)',
+                                  text: 'var(--danger-text)',
+                                }
+                              : {
+                                  border: 'var(--border-subtle)',
+                                  bg: 'rgba(120, 114, 108, 0.08)',
+                                  text: 'var(--text-primary)',
+                                };
+                    return (
+                      <div
+                        key={`${item.label}-${i}`}
+                        className="tm-card"
+                        style={{
+                          padding: '0.54rem 0.76rem',
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          borderColor: palette.border,
+                          background: palette.bg,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                          {item.label}
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: palette.text, textAlign: 'right' }}>
+                          {item.value}
+                        </strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {/* Stat/Money/Condition change summary clearly separated */}
         {(data.silverDelta !== 0 ||

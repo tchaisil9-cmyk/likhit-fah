@@ -4335,3 +4335,392 @@ img,
   color: var(--accent-gold);
   border: 1px solid rgba(184, 132, 31, 0.28);
 }
+
+/* ---------- Family Root Tree (ผังตระกูล) ---------- */
+.tm-tree-summary {
+  padding: 0.65rem 0.78rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.tm-tree-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.9rem 0.65rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-surface);
+  position: relative;
+}
+
+.tm-tree-tier-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-gold);
+  background: rgba(184, 132, 31, 0.12);
+  color: var(--accent-gold);
+  margin-bottom: 0.45rem;
+}
+
+.tm-tree-tier-sublabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.tm-tree-stem {
+  width: 2px;
+  height: 24px;
+  background: linear-gradient(180deg, var(--accent-gold), var(--border-gold));
+  margin: 0.35rem auto;
+  border-radius: 2px;
+}
+
+.tm-tree-stem-short {
+  width: 2px;
+  height: 14px;
+  background: var(--border-gold);
+  margin: 0 auto;
+  border-radius: 2px;
+  opacity: 0.75;
+}
+
+.tm-tree-branch-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.48rem;
+  width: 100%;
+}
+
+.tm-tree-self-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.tm-tree-self-wrap .tm-tree-node {
+  max-width: 280px;
+  width: 100%;
+}
+
+.tm-tree-subbranch {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1.5px dashed var(--border-subtle);
+}
+
+.tm-tree-mother-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.5rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(184, 132, 31, 0.04);
+  width: 100%;
+}
+
+.tm-tree-mother-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  padding-left: 0.85rem;
+  margin-left: 0.95rem;
+  border-left: 2px solid var(--border-gold);
+}
+
+.tm-tree-mother-children-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.1rem;
+}
+
+.tm-tree-node {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  padding: 0.5rem 0.58rem;
+  border-radius: 13px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.tm-tree-node-wide {
+  width: 100%;
+}
+
+.tm-tree-node.is-living {
+  border-color: rgba(31, 122, 88, 0.45);
+  box-shadow: 0 2px 8px rgba(31, 122, 88, 0.08);
+}
+
+.tm-tree-node.is-dead {
+  border-style: dashed;
+  border-color: rgba(120, 114, 108, 0.55);
+  background: rgba(120, 114, 108, 0.08);
+  opacity: 0.88;
+}
+
+.tm-tree-node.is-self {
+  border-width: 2px;
+  border-color: var(--accent-gold);
+  background: rgba(184, 132, 31, 0.1);
+  box-shadow: 0 0 0 3px rgba(184, 132, 31, 0.14), 0 4px 14px rgba(184, 132, 31, 0.18);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .tm-tree-node:not(.is-self):hover {
+    transform: translateY(-1px);
+  }
+}
+
+.tm-tree-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-subtle);
+}
+
+.tm-tree-avatar.is-living {
+  border-color: #1f7a58;
+}
+
+.tm-tree-avatar.is-self {
+  width: 54px;
+  height: 54px;
+  border-color: var(--accent-gold);
+}
+
+.tm-tree-avatar.is-dead {
+  border-color: #7c756e;
+  filter: grayscale(0.92) contrast(0.92);
+  opacity: 0.76;
+}
+
+.tm-tree-node-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.tm-tree-node-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.tm-tree-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.tm-tree-node-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  margin-top: 0.12rem;
+}
+
+.tm-tree-rel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(155, 62, 54, 0.1);
+  color: var(--text-primary);
+}
+
+.tm-tree-rel-tag.is-self {
+  background: rgba(184, 132, 31, 0.22);
+  color: var(--accent-gold);
+}
+
+.tm-tree-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.tm-tree-status.is-living {
+  background: rgba(31, 122, 88, 0.15);
+  color: #1f7a58;
+  border: 1px solid rgba(31, 122, 88, 0.32);
+}
+
+.tm-tree-status.is-dead {
+  background: rgba(105, 99, 94, 0.18);
+  color: var(--text-muted);
+  border: 1px solid rgba(105, 99, 94, 0.35);
+}
+
+.tm-tree-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #22a06b;
+  display: inline-block;
+}
+
+.tm-tree-node-meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 0.12rem;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-tree-empty-branch {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding: 0.48rem 0.75rem;
+  border-radius: 12px;
+  border: 1px dashed var(--border-subtle);
+  text-align: center;
+  width: 100%;
+}
+
+.tm-tree-archive-card {
+  padding: 0.7rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.tm-tree-archive-chain {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-theme='ink'] .tm-tree-status.is-living {
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme='ink'] .tm-tree-node.is-dead {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(180, 172, 162, 0.35);
+}
+
+[data-theme='ink'] .tm-tree-status.is-dead {
+  background: rgba(255, 255, 255, 0.08);
+  color: #c7bfb5;
+  border-color: rgba(180, 172, 162, 0.35);
+}
+
+/* ---------- Romance Bar & Section Accents ---------- */
+.tm-romance-bar-fill {
+  background: linear-gradient(90deg, #e06b98 0%, #c93b6f 100%);
+}
+
+.tm-npc-rel-chip.is-romance {
+  background: rgba(217, 83, 132, 0.14);
+  color: #b82f63;
+  border-color: rgba(217, 83, 132, 0.3);
+}
+
+[data-theme='ink'] .tm-npc-rel-chip.is-romance {
+  background: rgba(244, 114, 182, 0.16);
+  color: #f9a8d4;
+  border-color: rgba(244, 114, 182, 0.35);
+}
+
+.tm-romance-sec-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #c0396a;
+  margin: 0.65rem 0 0.25rem;
+  padding-left: 0.15rem;
+}
+
+.tm-romance-sec-label.is-risk {
+  color: var(--danger-text);
+}
+
+[data-theme='ink'] .tm-romance-sec-label {
+  color: #f472b6;
+}
+
+/* ---------- Inline Narrative Focus Highlights (HighlightText) ---------- */
+.tm-hl-gold {
+  color: #9b640a;
+  font-weight: 800;
+  background: rgba(212, 154, 42, 0.14);
+  padding: 0 3px;
+  border-radius: 5px;
+}
+
+.tm-hl-jade {
+  color: #166b4c;
+  font-weight: 800;
+  background: rgba(31, 122, 88, 0.12);
+  padding: 0 3px;
+  border-radius: 5px;
+}
+
+.tm-hl-danger {
+  color: #b02820;
+  font-weight: 800;
+  background: rgba(184, 50, 39, 0.11);
+  padding: 0 3px;
+  border-radius: 5px;
+}
+
+[data-theme='ink'] .tm-hl-gold {
+  color: #f6ce67;
+  background: rgba(246, 206, 103, 0.14);
+}
+
+[data-theme='ink'] .tm-hl-jade {
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.14);
+}
+
+[data-theme='ink'] .tm-hl-danger {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.15);
+}

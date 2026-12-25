@@ -5,6 +5,7 @@ import {
   APP_VERSION,
   CHANGELOG_RELEASES,
   type ChangelogItemKind,
+  type ChangelogSize,
 } from '../../data/changelog';
 
 export interface ChangelogModalProps {
@@ -17,6 +18,12 @@ const KIND_META: Record<ChangelogItemKind, { label: string; badgeClass: string }
   new: { label: 'ใหม่', badgeClass: 'tm-badge-jade' },
   improve: { label: 'ปรับปรุง', badgeClass: 'tm-badge-gold' },
   fix: { label: 'แก้ไข', badgeClass: 'tm-badge-cinnabar' },
+};
+
+const SIZE_META: Record<ChangelogSize, { label: string; badgeClass: string }> = {
+  small: { label: 'อัปเดตเล็ก', badgeClass: '' },
+  medium: { label: 'อัปเดตกลาง', badgeClass: 'tm-badge-gold' },
+  large: { label: 'อัปเดตใหญ่', badgeClass: 'tm-badge-cinnabar' },
 };
 
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({
@@ -75,7 +82,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({
               style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
             >
               <div className="tm-row-between" style={{ flexWrap: 'wrap', gap: '0.35rem' }}>
-                <div className="tm-row" style={{ gap: '0.45rem' }}>
+                <div className="tm-row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
                   <span
                     className={`tm-badge ${idx === 0 ? 'tm-badge-gold' : ''}`}
                     style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}
@@ -83,8 +90,11 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({
                     {idx === 0 && <Sparkles size={12} />}
                     {rel.version}
                   </span>
+                  <span className={`tm-badge ${SIZE_META[rel.size].badgeClass}`}>
+                    {SIZE_META[rel.size].label}
+                  </span>
                   {idx === 0 && (
-                    <span className="tm-badge tm-badge-cinnabar">ล่าสุด</span>
+                    <span className="tm-badge tm-badge-jade">ล่าสุด</span>
                   )}
                 </div>
                 <span className="tm-muted" style={{ fontSize: '0.78rem' }}>

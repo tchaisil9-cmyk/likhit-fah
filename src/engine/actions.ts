@@ -1713,13 +1713,13 @@ export function marryOrTakeConcubine(
     return fail(
       state,
       asConcubine
-        ? 'ปีนี้เจ้ารับอนุภรรยาเข้าเรือนไปแล้ว ลองปีหน้า'
+        ? 'ปีนี้เจ้ารับภรรยารองเข้าเรือนไปแล้ว ลองปีหน้า'
         : 'ปีนี้เจ้าจัดพิธีมงคลวิวาห์ไปแล้ว ลองปีหน้า',
     );
   }
   const hasSpouse = state.npcs.some((n) => n.alive && n.relation === 'spouse');
   if (!asConcubine && hasSpouse) return fail(state, 'เจ้ามีคู่ครองเอกอยู่แล้ว');
-  if (asConcubine && !hasSpouse) return fail(state, 'ต้องแต่งคู่ครองเอกก่อนจึงรับอนุภรรยาได้');
+  if (asConcubine && !hasSpouse) return fail(state, 'ต้องแต่งคู่ครองเอกก่อนจึงรับภรรยารองได้');
   const cost = asConcubine ? 8000 : 5000;
   if (state.silver < cost) return fail(state, `ค่าสินสอดไม่พอ (ต้องการ ${formatCurrency(cost, { compact: true })})`);
 
@@ -1751,7 +1751,7 @@ export function marryOrTakeConcubine(
     affinity: rangeInt(55, 82, rng),
     jealousy: asConcubine ? 35 : 0,
     stats: { health: 75, intellect: rangeInt(45, 78, rng), charisma: rangeInt(55, 88, rng), martial: rangeInt(15, 45, rng) },
-    roleTitle: asConcubine ? 'อนุภรรยาเรือนหลัง' : partnerGender === 'female' ? 'ภรรยาเอก' : 'สามีคู่ชีวิต',
+    roleTitle: asConcubine ? 'ภรรยารองเรือนหลัง' : partnerGender === 'female' ? 'ภรรยาเอก' : 'สามีคู่ชีวิต',
     traits: [],
     memoryFlags: asConcubine ? ['jealous_feud'] : ['arranged_marriage'],
     appearance: randomAppearance(partnerGender, undefined, rng),
@@ -1768,10 +1768,10 @@ export function marryOrTakeConcubine(
       clanPrestige: clamp(state.clanPrestige + (asConcubine ? 1 : 4), 0, 100),
     },
     asConcubine
-      ? `รับ${name}เข้าเป็นอนุภรรยาเรือนหลังสำเร็จ (ระวังไฟหึงหวงในจวน!)`
+      ? `รับ${name}เข้าเป็นภรรยารองเรือนหลังสำเร็จ (ระวังไฟหึงหวงในจวน!)`
       : `เข้าพิธีวิวาห์กับ${name} อย่างสมเกียรติ`,
     'clan',
-    asConcubine ? 'รับอนุภรรยา' : 'เกี้ยวมงคลวิวาห์',
+    asConcubine ? 'รับภรรยารอง' : 'เกี้ยวมงคลวิวาห์',
     'good',
     rng,
   );
@@ -1795,13 +1795,37 @@ export function tryHaveChild(
     : state.npcs.find(
         (n) => n.alive && (n.relation === 'spouse' || n.relation === 'concubine'),
       );
-  if (!partner) return fail(state, 'ต้องมีคู่ครองหรืออนุภรรยาก่อน');
-  const child = createChildNpc(state, partner, undefined, rng);
+  if (!partner) return fail(state, 'ต้องมีคู่ครองหรือภรรยารองก่อน');
+  if (partner.pregnant) {
+    return fail(state, `「${partner.name}」กำลังตั้งครรภ์อยู่แล้ว (ทายาทจะคลอดในปีหน้า)`);
+  }
+  const canConceive = state.character.age >= 18 && partner.age <= 44;
+  const chance = canConceive
+    ? partner.age <= 25
+      ? 0.36
+      : partner.age <= 32
+        ? 0.28
+        : partner.age <= 38
+          ? 0.2
+          : 0.1
+    : 0;
+  const becamePregnant = canConceive && rng() < chance;
+  const nextNpcs = becamePregnant
+    ? state.npcs.map((n) => (n.id === partner.id ? { ...n, pregnant: true } : n))
+    : state.npcs;
+  const story = `เจ้าและ「${partner.name}」ใช้ค่ำคืนแห่งความผูกพันร่วมกันเพื่อหวังสืบสกุล${state.familyName}`;
+  const statusLine = becamePregnant
+    ? 'ผลการตั้งครรภ์: ตั้งท้องแล้ว! (ทายาทจะคลอดในปีหน้า)'
+    : 'ผลการตั้งครรภ์: ไม่ตั้งท้องในครั้งนี้';
   return okResult(
-    { ...state, yearlyActionCounts: markActivityUsed(state, 'have_child'), npcs: [...state.npcs, child] },
-    `เจ้ากับ「${partner.name}」ให้กำเนิดบุตรสืบสกุลนาม「${child.name}」 หน้าตาละม้ายคล้ายพ่อแม่!`,
+    {
+      ...state,
+      yearlyActionCounts: markActivityUsed(state, 'have_child'),
+      npcs: nextNpcs,
+    },
+    `${story}\n\n${statusLine}`,
     'clan',
-    'ทายาทกำเนิดใหม่',
+    becamePregnant ? 'ตั้งครรภ์ทายาทแล้ว!' : 'สานสายใยสืบสกุล',
     'good',
     rng,
   );

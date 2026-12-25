@@ -454,6 +454,7 @@ export function createNewGame(options: CreateNewGameOptions = {}): GameState {
     ancestors: options.existingAncestors ? [...options.existingAncestors] : [],
     deathSummary: null,
     undoSnapshot: null,
+    deathRewindsUsed: 0,
     unlockedAchievements: options.unlockedAchievements ? [...options.unlockedAchievements] : [],
     pendingAchievementToasts: [],
     settings: {
@@ -510,6 +511,7 @@ export function createChildNpc(
     regionId: state.character.regionId,
     isHeir: !hasHeirAlready,
     heirShare: hasHeirAlready ? 0 : 100,
+    ...(otherParent ? { motherId: otherParent.id, motherName: otherParent.name } : {}),
   };
 }
 

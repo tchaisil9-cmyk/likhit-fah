@@ -39,3 +39,12 @@ export {
   CurrencyPill,
   type CurrencyPillProps,
 } from './CurrencyPill';
+
+export {
+  FamilyTreeView,
+  ClanArchiveByFamily,
+  type FamilyTreeViewProps,
+  type ClanArchiveByFamilyProps,
+} from './FamilyTreeView';
+
+export { HighlightText } from './HighlightText';

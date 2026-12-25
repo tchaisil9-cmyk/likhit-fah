@@ -36,6 +36,22 @@ function nextEraMood(stability: number, current: EraMood, rng: RngFn): EraMood {
 }
 
 export const MAX_UNDO_HISTORY = 5;
+export const MAX_DEATH_REWINDS = 3;
+export const MAX_PLAYER_CHILDREN_LIVING = 12;
+export const MAX_PARENT_SIBLINGS_LIVING = 4;
+export const MAX_PARENT_SIBLINGS_TOTAL = 5;
+
+/** Realistic declining annual childbirth probability by age (older = lower chance). */
+export function getFertilityChanceByAge(age: number): number {
+  if (age < 18) return 0;
+  if (age <= 25) return 0.24; // 24% / year (peak youth)
+  if (age <= 30) return 0.18; // 18% / year
+  if (age <= 35) return 0.12; // 12% / year
+  if (age <= 40) return 0.06; // 6% / year
+  if (age <= 45) return 0.025; // 2.5% / year
+  if (age <= 50) return 0.008; // 0.8% / year
+  return 0;
+}
 
 export type UndoSnapshotData = Omit<GameState, 'undoSnapshot' | 'undoHistory'>;
 
@@ -93,6 +109,132 @@ export function undoLastYear(state: GameState): GameState {
     undoSnapshot: null,
     undoHistory: [],
   };
+}
+
+/** Return how many death rewinds remain for this life (`Infinity` for admins). */
+export function getRemainingDeathRewinds(state: GameState, isAdmin = false): number {
+  if (isAdmin) return Infinity;
+  const used = Math.max(0, Math.floor(state.deathRewindsUsed ?? 0));
+  return Math.max(0, MAX_DEATH_REWINDS - used);
+}
+
+/** Whether the player is allowed to rewind time from the death screen. */
+export function canRewindDeath(state: GameState, isAdmin = false): boolean {
+  if (state.phase !== 'death') return false;
+  return isAdmin || getRemainingDeathRewinds(state, false) > 0;
+}
+
+/** Preview the age the character will return to when rewinding from death. */
+export function getDeathRewindTargetAge(state: GameState): number {
+  const history = state.undoHistory;
+  if (history && history.length > 0) {
+    return history[history.length - 1].character.age;
+  }
+  if (state.undoSnapshot) {
+    return state.undoSnapshot.character.age;
+  }
+  return Math.max(0, state.character.age - 1);
+}
+
+/**
+ * Rewind time from the death screen (regular players: max 3 per life, admins: unlimited).
+ * - Restores the latest year-start snapshot when available.
+ * - Falls back to reviving 1 year earlier when snapshots were stripped (e.g. after reload).
+ * - Always preserves & increments `deathRewindsUsed` and removes the premature ancestor entry.
+ */
+export function rewindFromDeath(
+  state: GameState,
+  options: { isAdmin?: boolean; rng?: RngFn } = {},
+): GameState {
+  const isAdmin = Boolean(options.isAdmin);
+  if (!canRewindDeath(state, isAdmin)) return state;
+
+  const rng = options.rng ?? Math.random;
+  const prevUsed = Math.max(0, Math.floor(state.deathRewindsUsed ?? 0));
+  const nextUsed = prevUsed + 1;
+  const prevDeathId = state.deathSummary?.id ?? null;
+  const hasSnapshot = Boolean(
+    (state.undoHistory && state.undoHistory.length > 0) || state.undoSnapshot,
+  );
+
+  let restored: GameState;
+  if (hasSnapshot) {
+    const base = undoLastYear(state);
+    restored = {
+      ...base,
+      character: {
+        ...base.character,
+        alive: true,
+        causeOfDeath: null,
+      },
+      stats: clampStats({
+        ...base.stats,
+        health: Math.max(20, base.stats.health),
+      }),
+      phase: 'playing',
+      activeEvent: null,
+      activeMinigame: null,
+      deathSummary: null,
+    };
+  } else {
+    const rewindAge = Math.max(0, state.character.age - 1);
+    const rewindYear = Math.max(1, state.dynasty.yearNumber - 1);
+    const rewindReign = Math.max(1, state.dynasty.reignYear - 1);
+    restored = {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        yearNumber: rewindYear,
+        reignYear: rewindReign,
+      },
+      character: {
+        ...state.character,
+        age: rewindAge,
+        alive: true,
+        causeOfDeath: null,
+        conditions: [],
+      },
+      stats: clampStats({
+        ...state.stats,
+        health: Math.max(45, state.stats.health),
+        mind: Math.max(40, state.stats.mind),
+      }),
+      phase: 'playing',
+      activeEvent: null,
+      activeMinigame: null,
+      deathSummary: null,
+      undoSnapshot: null,
+      undoHistory: [],
+    };
+  }
+
+  const remainingText = isAdmin
+    ? 'ผู้ดูแล: ไม่จำกัด'
+    : `เหลือสิทธิ์ ${Math.max(0, MAX_DEATH_REWINDS - nextUsed)}/${MAX_DEATH_REWINDS} ครั้ง`;
+
+  restored = {
+    ...restored,
+    deathRewindsUsed: nextUsed,
+    ancestors: prevDeathId
+      ? restored.ancestors.filter((a) => a.id !== prevDeathId)
+      : restored.ancestors,
+    logs: appendLog(
+      restored.logs,
+      {
+        year: restored.dynasty.yearNumber,
+        age: restored.character.age,
+        kind: 'milestone',
+        title: 'ย้อนชะตาหนีพญามัจจุราช',
+        text: hasSnapshot
+          ? `เข็มกาลเวลาย้อนกลับสู่วัย ${restored.character.age} ปี (${remainingText})`
+          : `ฟื้นคืนชะตาจากรอยต่อความเป็นความตาย สู่วัย ${restored.character.age} ปี (${remainingText})`,
+        tone: 'gold',
+      },
+      rng,
+    ),
+  };
+
+  return restored;
 }
 
 export interface AdvanceYearOptions {
@@ -513,20 +655,13 @@ export function advanceYear(
     }
   }
 
-  // Passive natural childbirth chance if married and fertile
-  const livingChildren = npcs.filter((n) => n.alive && n.relation === 'child');
-  if (
-    spouse &&
-    spouse.alive &&
-    nextAge >= 18 &&
-    nextAge <= 44 &&
-    spouse.age <= 44 &&
-    livingChildren.length < 5 &&
-    rng() < 0.16
-  ) {
+  // Deliver babies for any living NPC who was pregnant from last year (1-year pregnancy cycle!)
+  const pregnantMothers = npcs.filter((n) => n.alive && n.pregnant);
+  for (const mother of pregnantMothers) {
+    mother.pregnant = false;
     const child = createChildNpc(
       { familyName: state.familyName, appearance: state.appearance, character, npcs, dynasty, stats },
-      spouse,
+      mother,
       undefined,
       rng,
     );
@@ -538,12 +673,179 @@ export function advanceYear(
         year: nextYear,
         age: nextAge,
         kind: 'clan',
-        title: 'ข่าวดีทายาทเกิดใหม่',
-        text: `สกุล${state.familyName}ได้ต้อนรับ${child.name} (${child.roleTitle}) ลืมตาดูโลกแล้ว!`,
+        title: 'ข่าวดี: คลอดทายาทแล้ว!',
+        text: `「${mother.name}」ให้กำเนิด${child.name} (${child.roleTitle}) อย่างปลอดภัย หลังตั้งครรภ์ครบ 1 ปี!`,
         tone: 'gold',
       },
       rng,
     );
+  }
+
+  // Passive natural conception chance with any non-pregnant fertile spouse/concubine (delivers next year!)
+  const livingChildren = npcs.filter((n) => n.alive && n.relation === 'child');
+  const fertilePartners = npcs.filter(
+    (n) =>
+      n.alive &&
+      !n.pregnant &&
+      (n.relation === 'spouse' || n.relation === 'concubine') &&
+      getFertilityChanceByAge(n.age) > 0,
+  );
+  const chosenPartner =
+    fertilePartners.length > 0 ? pick(fertilePartners, rng) : null;
+  const playerFertility = chosenPartner
+    ? Math.min(getFertilityChanceByAge(nextAge), getFertilityChanceByAge(chosenPartner.age))
+    : 0;
+  if (
+    chosenPartner &&
+    playerFertility > 0 &&
+    livingChildren.length < MAX_PLAYER_CHILDREN_LIVING &&
+    rng() < playerFertility
+  ) {
+    chosenPartner.pregnant = true;
+    logs = appendLog(
+      logs,
+      {
+        year: nextYear,
+        age: nextAge,
+        kind: 'clan',
+        title: 'ข่าวดี: ตั้งครรภ์ทายาท!',
+        text: `หมอหลวงตรวจพบว่า「${chosenPartner.name}」ตั้งครรภ์แล้ว! ทายาทจะลืมตาดูโลกในปีหน้า`,
+        tone: 'gold',
+      },
+      rng,
+    );
+  }
+
+  // Passive NPC parents childbirth (adds younger brothers/sisters for the player, strictly capped to prevent save bloat)
+  const fatherNpc = npcs.find((n) => n.alive && n.relation === 'father');
+  const motherNpc = npcs.find((n) => n.alive && n.relation === 'mother');
+  const allSiblings = npcs.filter((n) => n.relation === 'sibling');
+  const livingSiblings = allSiblings.filter((n) => n.alive);
+  if (
+    fatherNpc &&
+    motherNpc &&
+    motherNpc.age <= 45 &&
+    fatherNpc.age <= 55 &&
+    livingSiblings.length < MAX_PARENT_SIBLINGS_LIVING &&
+    allSiblings.length < MAX_PARENT_SIBLINGS_TOTAL
+  ) {
+    const parentChance =
+      Math.min(
+        getFertilityChanceByAge(motherNpc.age),
+        getFertilityChanceByAge(Math.min(fatherNpc.age, 48)),
+      ) * 0.65;
+    if (parentChance > 0 && rng() < parentChance) {
+      const rawNewSib = createChildNpc(
+        {
+          familyName: state.familyName,
+          appearance: motherNpc.appearance,
+          character: { ...character, gender: motherNpc.gender },
+          npcs,
+          dynasty,
+          stats,
+        },
+        fatherNpc,
+        undefined,
+        rng,
+      );
+      const sibRoleLabel = rawNewSib.gender === 'male' ? 'น้องชายร่วมอุทร' : 'น้องสาวร่วมอุทร';
+      const newSibling: NpcPerson = {
+        ...rawNewSib,
+        id: `sib_${nextYear}_${allSiblings.length}`,
+        relation: 'sibling',
+        age: 0,
+        roleTitle: sibRoleLabel,
+        affinity: rangeInt(55, 85, rng),
+        isHeir: false,
+        heirShare: 0,
+        motherId: motherNpc.id,
+        motherName: motherNpc.name,
+        memoryFlags: [],
+      };
+      npcs = [...npcs, newSibling];
+      logs = appendLog(
+        logs,
+        {
+          year: nextYear,
+          age: nextAge,
+          kind: 'clan',
+          title: `ข่าวดีในครอบครัว: ได้${rawNewSib.gender === 'male' ? 'น้องชาย' : 'น้องสาว'}ใหม่`,
+          text: `บิดาและมารดาให้กำเนิด${sibRoleLabel}นาม「${newSibling.name}」 เพิ่มสมาชิกใหม่ในตระกูล${state.familyName}!`,
+          tone: 'gold',
+        },
+        rng,
+      );
+    }
+  }
+
+  // Passive NPC sibling childbirth (generates nephews/nieces linked to their sibling parent!)
+  let livingNephews = npcs.filter((n) => n.alive && n.relation === 'nephew_niece').length;
+  if (livingNephews < 6) {
+    const eligibleSiblings = npcs.filter(
+      (n) => n.alive && n.relation === 'sibling' && n.age >= 20 && n.age <= 45,
+    );
+    for (const sib of eligibleSiblings) {
+      if (livingNephews >= 6) break;
+      const sibKidsCount = npcs.filter(
+        (n) => n.relation === 'nephew_niece' && n.parentNpcId === sib.id,
+      ).length;
+      if (sibKidsCount >= 3) continue;
+      const chance = getFertilityChanceByAge(sib.age) * 0.65;
+      if (chance <= 0 || rng() >= chance) continue;
+      const rawChild = createChildNpc(
+        {
+          familyName: state.familyName,
+          appearance: sib.appearance,
+          character: { ...character, gender: sib.gender },
+          npcs,
+          dynasty,
+          stats,
+        },
+        null,
+        undefined,
+        rng,
+      );
+      const sibLabel =
+        sib.age > nextAge
+          ? sib.gender === 'male'
+            ? 'พี่ชาย'
+            : 'พี่สาว'
+          : sib.age < nextAge
+            ? sib.gender === 'male'
+              ? 'น้องชาย'
+              : 'น้องสาว'
+            : 'พี่น้อง';
+      const kidLabel = rawChild.gender === 'male' ? 'หลานชาย' : 'หลานสาว';
+      const nephewNpc: NpcPerson = {
+        ...rawChild,
+        id: `nep_${nextYear}_${sib.id}_${livingNephews}`,
+        relation: 'nephew_niece',
+        roleTitle: `${kidLabel} (บุตรของ${sib.name})`,
+        affinity: rangeInt(45, 78, rng),
+        isHeir: false,
+        heirShare: 0,
+        motherId: undefined,
+        motherName: undefined,
+        parentNpcId: sib.id,
+        parentNpcName: sib.name,
+        memoryFlags: [],
+      };
+      npcs = [...npcs, nephewNpc];
+      livingNephews += 1;
+      clanPrestige = clamp(clanPrestige + 1, 0, 100);
+      logs = appendLog(
+        logs,
+        {
+          year: nextYear,
+          age: nextAge,
+          kind: 'clan',
+          title: `ข่าวดีในตระกูล: ได้${kidLabel}ใหม่`,
+          text: `${sibLabel}「${sib.name}」ให้กำเนิด${kidLabel}นาม「${nephewNpc.name}」 สืบต่อความรุ่งเรืองให้ตระกูล${state.familyName}!`,
+          tone: 'gold',
+        },
+        rng,
+      );
+    }
   }
 
   // Qi deviation check for forbidden manual users

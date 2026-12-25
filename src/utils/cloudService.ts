@@ -49,6 +49,22 @@ export interface CloudSaveRow {
   admin_edited_at?: string | null;
 }
 
+export type CloudSaveBackupReason =
+  | 'overwrite_char'
+  | 'manual_overwrite'
+  | 'delete'
+  | 'restore_swap';
+
+export interface CloudSaveBackupRow {
+  id: string;
+  user_id: string;
+  slot: number;
+  reason: CloudSaveBackupReason;
+  schema_version: number;
+  summary: CloudSaveSummary;
+  backed_up_at: string;
+}
+
 export type GameLogEventType =
   | 'life_start'
   | 'death'
@@ -472,6 +488,114 @@ export async function deleteCloudSave(
     .eq('slot', slot);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+/**
+ * List server-recorded backup snapshots for the signed-in player (no payload fetched for speed).
+ */
+export async function listCloudBackups(userId: string): Promise<CloudSaveBackupRow[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('game_save_backups')
+    .select('id, user_id, slot, reason, schema_version, summary, backed_up_at')
+    .eq('user_id', userId)
+    .order('backed_up_at', { ascending: false })
+    .limit(5);
+  if (error || !data) return [];
+  return data as CloudSaveBackupRow[];
+}
+
+export async function fetchAdminBackups(
+  limit = 60,
+): Promise<{ ok: boolean; backups: CloudSaveBackupRow[]; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, backups: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('game_save_backups')
+    .select('id, user_id, slot, reason, schema_version, summary, backed_up_at')
+    .order('backed_up_at', { ascending: false })
+    .limit(limit);
+  if (error) return { ok: false, backups: [], error: error.message };
+  return { ok: true, backups: (data ?? []) as CloudSaveBackupRow[] };
+}
+
+export async function fetchAdminBackupsByUser(
+  userId: string,
+): Promise<{ ok: boolean; backups: CloudSaveBackupRow[]; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, backups: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('game_save_backups')
+    .select('id, user_id, slot, reason, schema_version, summary, backed_up_at')
+    .eq('user_id', userId)
+    .order('backed_up_at', { ascending: false })
+    .limit(10);
+  if (error) return { ok: false, backups: [], error: error.message };
+  return { ok: true, backups: (data ?? []) as CloudSaveBackupRow[] };
+}
+
+/**
+ * Restore a server-recorded backup snapshot via atomic SECURITY DEFINER RPC.
+ * Players can never pass or edit raw JSON — preventing cheating.
+ */
+export async function restoreCloudBackup(
+  backupId: string,
+  targetSlot?: number,
+): Promise<{ ok: boolean; slot?: number; userId?: string; summary?: CloudSaveSummary; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase.rpc('restore_game_save_backup', {
+    p_backup_id: backupId,
+    p_target_slot: targetSlot ?? null,
+  });
+  if (error) {
+    return { ok: false, error: error.message || 'กู้คืนข้อมูลสำรองไม่สำเร็จ' };
+  }
+  const row = (data ?? {}) as { ok?: boolean; slot?: number; user_id?: string; summary?: CloudSaveSummary };
+  return {
+    ok: Boolean(row.ok ?? true),
+    slot: row.slot,
+    userId: row.user_id,
+    summary: row.summary,
+  };
+}
+
+export async function adminDeleteCloudBackup(
+  backupId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { error } = await supabase.from('game_save_backups').delete().eq('id', backupId);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function clearOwnCloudBackups(
+  maxSlot?: number,
+): Promise<{ ok: boolean; deletedCount?: number; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase.rpc('clear_own_game_save_backups', {
+    p_max_slot: maxSlot ?? null,
+  });
+  if (error) return { ok: false, error: error.message || 'ล้างประวัติสำรองไม่สำเร็จ' };
+  return { ok: true, deletedCount: Number(data ?? 0) };
+}
+
+export function formatBackupReasonTh(reason: CloudSaveBackupReason): string {
+  switch (reason) {
+    case 'delete':
+      return 'ถูกลบ';
+    case 'overwrite_char':
+      return 'ถูกทับด้วยตัวใหม่';
+    case 'manual_overwrite':
+      return 'ถูกบันทึกทับ';
+    case 'restore_swap':
+      return 'สลับตอนกู้คืน';
+    default:
+      return 'สำรองอัตโนมัติ';
+  }
 }
 
 /**

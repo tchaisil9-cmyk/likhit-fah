@@ -8,7 +8,7 @@ import {
   Sparkles,
   Swords,
 } from 'lucide-react';
-import { WarningBanner } from '../common';
+import { HighlightText, WarningBanner } from '../common';
 import {
   ILLNESSES,
   REGION_LIST,
@@ -73,7 +73,7 @@ function renderRichLogText(text: string): React.ReactNode {
         </span>
       );
     }
-    return <React.Fragment key={idx}>{tok}</React.Fragment>;
+    return <HighlightText key={idx} text={tok} />;
   });
 }
 

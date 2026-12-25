@@ -5,9 +5,11 @@ import {
   Cloud,
   CloudDownload,
   CloudUpload,
+  History,
   LogIn,
   LogOut,
   RefreshCw,
+  RotateCcw,
   Shield,
   Trash2,
   Trophy,
@@ -16,7 +18,9 @@ import {
 import type { GameState, SaveSlotMeta } from '../../types/game';
 import {
   detectCloudConflict,
+  formatBackupReasonTh,
   slotIdToNumber,
+  type CloudSaveBackupRow,
   type CloudSaveRow,
   type ConflictResolution,
   type UserProfile,
@@ -30,6 +34,7 @@ export interface AccountCloudSectionProps {
   gameState: GameState | null;
   saveSlots: SaveSlotMeta[];
   cloudSaves: CloudSaveRow[];
+  cloudBackups?: CloudSaveBackupRow[];
   syncBusySlot: string | null;
   metaSyncing: boolean;
   onSignInGoogle: () => void;
@@ -40,10 +45,14 @@ export interface AccountCloudSectionProps {
   onUploadCloudSlot: (slotId: string) => void;
   onDownloadCloudSlot: (slotId: string) => void;
   onDeleteCloudSlot: (slotId: string) => void;
+  onRestoreCloudBackup?: (backupId: string, targetSlot: number) => void;
+  onClearCloudBackups?: (maxSlot: number) => void;
   onOpenLeaderboard: () => void;
   onOpenAdmin: () => void;
   cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
   isGhostMode?: boolean;
+  simulatePlayer?: boolean;
+  onToggleSimulatePlayer?: () => void;
 }
 
 interface PendingAction {
@@ -80,6 +89,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
   gameState,
   saveSlots,
   cloudSaves,
+  cloudBackups = [],
   syncBusySlot,
   metaSyncing,
   onSignInGoogle,
@@ -90,14 +100,46 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
   onUploadCloudSlot,
   onDownloadCloudSlot,
   onDeleteCloudSlot,
+  onRestoreCloudBackup,
+  onClearCloudBackups,
   onOpenLeaderboard,
   onOpenAdmin,
   cloudSyncStatus = 'idle',
   isGhostMode = false,
+  simulatePlayer = false,
+  onToggleSimulatePlayer,
 }) => {
+  const effectiveAdmin = Boolean(profile?.is_admin && !simulatePlayer);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile?.display_name ?? '');
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<{
+    backup: CloudSaveBackupRow;
+    targetSlot: number;
+  } | null>(null);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearCountdown, setClearCountdown] = useState(5);
+
+  React.useEffect(() => {
+    if (!clearConfirmOpen) {
+      setClearCountdown(5);
+      return;
+    }
+    setClearCountdown(5);
+    const timer = window.setInterval(() => {
+      setClearCountdown((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [clearConfirmOpen]);
+
+  const maxVisibleSlots = effectiveAdmin ? 5 : 3;
+  const visibleBackups = cloudBackups.filter((b) => b.slot >= 1 && b.slot <= maxVisibleSlots);
 
   React.useEffect(() => {
     setNameDraft(profile?.display_name ?? '');
@@ -254,8 +296,11 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                     >
                       {profile.display_name}
                     </strong>
-                    {profile.is_admin && (
+                    {effectiveAdmin && (
                       <span className="tm-badge tm-badge-cinnabar">ผู้ดูแล</span>
+                    )}
+                    {profile.is_admin && simulatePlayer && (
+                      <span className="tm-badge tm-badge-gold">โหมดผู้เล่นปกติ</span>
                     )}
                   </div>
                 ) : (
@@ -315,6 +360,54 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
         )}
       </div>
 
+      {/* Real Admin Only: Toggle Admin Powers ON/OFF to test as a normal player */}
+      {profile?.is_admin && onToggleSimulatePlayer && (
+        <div
+          className="tm-card tm-row-between"
+          style={{
+            gap: '0.55rem',
+            padding: '0.68rem 0.78rem',
+            borderColor: simulatePlayer ? 'var(--accent-gold)' : 'var(--border-gold)',
+            background: simulatePlayer
+              ? 'rgba(217, 165, 52, 0.12)'
+              : 'rgba(27, 94, 80, 0.08)',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <strong
+              style={{
+                fontSize: '0.82rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              {simulatePlayer ? (
+                <UserCheck size={15} color="var(--accent-gold)" />
+              ) : (
+                <Shield size={15} color="var(--accent-jade)" />
+              )}
+              <span>
+                {simulatePlayer ? 'กำลังทดสอบแบบผู้เล่นปกติ' : 'พลังแอดมิน: เปิดอยู่'}
+              </span>
+            </strong>
+            <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.15rem', lineHeight: 1.4 }}>
+              {simulatePlayer
+                ? 'ซ่อนเครื่องมือ Admin, จำกัดเซฟ 3 ช่อง และย้อนเวลาตาย 3 ครั้ง'
+                : 'ปิดชั่วคราวเพื่อลองเล่นและทดสอบกติกาเหมือนผู้เล่นปกติ'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`tm-btn tm-btn-sm ${simulatePlayer ? 'tm-btn-gold' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={onToggleSimulatePlayer}
+          >
+            {simulatePlayer ? 'เปิดพลังแอดมิน' : 'ปิดพลังแอดมิน'}
+          </button>
+        </div>
+      )}
+
       {/* Global Leaderboard & Admin Entry */}
       <div className="tm-row" style={{ gap: '0.45rem' }}>
         <button
@@ -326,7 +419,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
           <Trophy size={15} />
           <span>กระดานผู้นำ</span>
         </button>
-        {profile?.is_admin && (
+        {effectiveAdmin && (
           <button
             type="button"
             className="tm-btn tm-btn-primary"
@@ -360,7 +453,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
             <strong style={{ fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Cloud size={15} color="var(--accent-jade)" />
               <span>
-                {profile.is_admin
+                {effectiveAdmin
                   ? 'ช่องเซฟบนคลาวด์ (5 ช่อง · Admin)'
                   : 'ช่องเซฟออนไลน์ (3 ช่อง · ซิงก์เรียลไทม์)'}
               </span>
@@ -395,7 +488,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
           {saveSlots
             .filter((local) => {
               const n = slotIdToNumber(local.slotId);
-              return profile.is_admin ? n >= 1 && n <= 5 : n >= 1 && n <= 3;
+              return effectiveAdmin ? n >= 1 && n <= 5 : n >= 1 && n <= 3;
             })
             .map((local) => {
               const slotNum = slotIdToNumber(local.slotId);
@@ -451,7 +544,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                       onClick={() => cloud && requestDownload(local, cloud)}
                     >
                       <CloudDownload size={13} />
-                      <span>{profile.is_admin ? 'ดึงลงเครื่อง' : 'เล่นช่องนี้'}</span>
+                      <span>{effectiveAdmin ? 'ดึงลงเครื่อง' : 'เล่นช่องนี้'}</span>
                     </button>
                     {cloud && (
                       <button
@@ -469,8 +562,195 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
                 </div>
               );
             })}
+
+          {/* Server-Side Anti-Cheat Rolling Save Backups */}
+          <div
+            className="tm-card tm-stack"
+            style={{
+              gap: '0.42rem',
+              marginTop: '0.2rem',
+              padding: '0.62rem 0.7rem',
+              borderColor: 'var(--border-gold)',
+            }}
+          >
+            <div className="tm-row-between" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <History size={15} color="var(--accent-gold)" />
+                <span>ถังสำรองอัตโนมัติ (ล่าสุด {effectiveAdmin ? 5 : 3} ฉบับ)</span>
+              </strong>
+              <div className="tm-row" style={{ gap: '0.35rem', flexShrink: 0 }}>
+                {visibleBackups.length > 0 && onClearCloudBackups && (
+                  <button
+                    type="button"
+                    className="tm-btn tm-btn-sm tm-btn-danger"
+                    disabled={Boolean(syncBusySlot)}
+                    style={{ padding: '0.18rem 0.52rem', fontSize: '0.68rem', minHeight: 0 }}
+                    onClick={() => setClearConfirmOpen(true)}
+                  >
+                    <Trash2 size={12} />
+                    <span>{syncBusySlot === 'clear-backups' ? 'กำลังล้าง...' : 'ล้างทั้งหมด'}</span>
+                  </button>
+                )}
+                <span className="tm-badge" style={{ fontSize: '0.64rem' }}>
+                  {visibleBackups.length} ฉบับ
+                </span>
+              </div>
+            </div>
+            <div className="tm-muted" style={{ fontSize: '0.72rem', lineHeight: 1.45 }}>
+              เซิร์ฟเวอร์สำรองไฟล์เดิมให้อัตโนมัติก่อนลบหรือทับด้วยตัวละครใหม่ (แก้ไขไฟล์ไม่ได้เพื่อกันโกง)
+            </div>
+            {visibleBackups.length === 0 ? (
+              <div className="tm-muted" style={{ fontSize: '0.74rem', textAlign: 'center', padding: '0.35rem 0' }}>
+                ยังไม่มีประวัติสำรอง — ระบบจะเก็บให้เองเมื่อมีเซฟถูกลบหรือถูกทับ
+              </div>
+            ) : (
+              visibleBackups.map((bak) => {
+                const defaultSlot = Math.min(maxVisibleSlots, Math.max(1, bak.slot));
+                const busy = syncBusySlot === `restore-${bak.id}`;
+                return (
+                  <div
+                    key={bak.id}
+                    className="tm-card"
+                    style={{
+                      padding: '0.5rem 0.62rem',
+                      background: 'rgba(184, 132, 31, 0.06)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="tm-row" style={{ gap: '0.3rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '0.8rem' }}>{bak.summary?.fullName ?? 'ไม่ระบุชื่อ'}</strong>
+                        <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.62rem' }}>
+                          รุ่น {bak.summary?.generation ?? 1}
+                        </span>
+                        <span className="tm-badge" style={{ fontSize: '0.62rem' }}>
+                          {formatBackupReasonTh(bak.reason)}
+                        </span>
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.7rem', marginTop: 2 }}>
+                        ช่องเดิม {bak.slot} · อายุ {bak.summary?.age ?? 0} ปี ·{' '}
+                        {formatCurrency(bak.summary?.silver ?? 0, { compact: true })} ·{' '}
+                        {formatThaiTime(bak.backed_up_at)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tm-btn tm-btn-sm tm-btn-gold"
+                      disabled={busy || Boolean(syncBusySlot)}
+                      style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                      onClick={() => setRestoreTarget({ backup: bak, targetSlot: defaultSlot })}
+                    >
+                      <RotateCcw size={13} />
+                      <span>{busy ? 'กำลังกู้...' : 'กู้คืน'}</span>
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
+
+      {/* Restore Backup Confirmation Modal */}
+      {restoreTarget &&
+        createPortal(
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="ยืนยันกู้คืนไฟล์สำรอง"
+            onClick={() => setRestoreTarget(null)}
+            style={{ zIndex: 135 }}
+          >
+            <div
+              className="tm-modal-panel anim-ink-reveal"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row" style={{ gap: '0.55rem', marginBottom: '0.55rem' }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    background: 'rgba(184, 132, 31, 0.14)',
+                    border: '1.5px solid var(--border-gold)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <RotateCcw size={18} color="var(--accent-gold)" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem' }}>ยืนยันกู้คืนไฟล์สำรอง?</h3>
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
+                    {restoreTarget.backup.summary?.fullName} · รุ่น {restoreTarget.backup.summary?.generation ?? 1} · อายุ{' '}
+                    {restoreTarget.backup.summary?.age ?? 0} ปี
+                  </div>
+                </div>
+              </div>
+
+              <div className="tm-card tm-stack" style={{ gap: '0.38rem', fontSize: '0.8rem', marginBottom: '0.68rem' }}>
+                <label className="tm-muted" style={{ fontWeight: 700, fontSize: '0.76rem' }}>
+                  เลือกช่องเซฟปลายทาง
+                </label>
+                <div className="tm-option-pills" style={{ flexWrap: 'wrap' }}>
+                  {Array.from({ length: maxVisibleSlots }, (_, i) => i + 1).map((slotNum) => (
+                    <button
+                      key={slotNum}
+                      type="button"
+                      className={`tm-pill-btn ${restoreTarget.targetSlot === slotNum ? 'active' : ''}`}
+                      onClick={() => setRestoreTarget({ ...restoreTarget, targetSlot: slotNum })}
+                    >
+                      ช่อง {slotNum}
+                    </button>
+                  ))}
+                </div>
+                {(() => {
+                  const occupant = cloudBySlot.get(restoreTarget.targetSlot);
+                  return occupant ? (
+                    <div className="tm-muted" style={{ fontSize: '0.75rem', lineHeight: 1.45 }}>
+                      ช่อง {restoreTarget.targetSlot} มีเซฟ <strong>{occupant.summary.fullName}</strong> (รุ่น{' '}
+                      {occupant.summary.generation} · อายุ {occupant.summary.age} ปี) อยู่ — ระบบจะย้ายเซฟนี้เข้าถังสำรองให้อัตโนมัติก่อนกู้คืน
+                    </div>
+                  ) : (
+                    <div className="tm-muted" style={{ fontSize: '0.75rem' }}>
+                      ช่อง {restoreTarget.targetSlot} ว่างอยู่ กู้คืนลงช่องนี้ได้ทันที
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="tm-row" style={{ gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => setRestoreTarget(null)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    const target = restoreTarget;
+                    setRestoreTarget(null);
+                    onRestoreCloudBackup?.(target.backup.id, target.targetSlot);
+                  }}
+                >
+                  ยืนยันกู้คืน
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Full-Screen Confirmation Modal to Prevent Accidental Overwrite/Delete (Portal escapes drawer) */}
       {pendingAction &&
@@ -566,6 +846,87 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
             </div>
           </div>
         </div>,
+          document.body,
+        )}
+
+      {/* Clear All Backups Confirmation Modal (5s safety countdown) */}
+      {clearConfirmOpen &&
+        createPortal(
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="ยืนยันล้างประวัติสำรองทั้งหมด"
+            onClick={() => setClearConfirmOpen(false)}
+            style={{ zIndex: 136 }}
+          >
+            <div
+              className="tm-modal-panel anim-ink-reveal"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row" style={{ gap: '0.55rem', marginBottom: '0.55rem' }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    background: 'var(--danger-bg)',
+                    border: '1.5px solid var(--danger-border)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <AlertTriangle size={20} color="var(--accent-cinnabar)" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem' }}>ยืนยันล้างประวัติสำรองทั้งหมด?</h3>
+                  <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
+                    ลบถาวรทั้งหมด {visibleBackups.length} ฉบับ (ช่อง 1–{maxVisibleSlots}) · กู้คืนไม่ได้อีก
+                  </div>
+                </div>
+              </div>
+
+              <div className="tm-card tm-stack" style={{ gap: '0.3rem', fontSize: '0.8rem', marginBottom: '0.75rem' }}>
+                <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
+                  รายการที่จะถูกลบถาวร (เซฟที่เล่นอยู่ปัจจุบันจะไม่ถูกแตะ):
+                </div>
+                {visibleBackups.map((b) => (
+                  <div key={b.id} style={{ fontSize: '0.78rem' }}>
+                    • <strong>{b.summary?.fullName ?? 'ไม่ระบุชื่อ'}</strong> · ช่องเดิม {b.slot} · รุ่น{' '}
+                    {b.summary?.generation ?? 1} · อายุ {b.summary?.age ?? 0} ปี
+                  </div>
+                ))}
+              </div>
+
+              <div className="tm-row" style={{ gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => setClearConfirmOpen(false)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-danger"
+                  style={{ flex: 1.25 }}
+                  disabled={clearCountdown > 0}
+                  onClick={() => {
+                    if (clearCountdown > 0) return;
+                    setClearConfirmOpen(false);
+                    onClearCloudBackups?.(maxVisibleSlots);
+                  }}
+                >
+                  {clearCountdown > 0
+                    ? `ยืนยันล้างทั้งหมด (${clearCountdown} วิ)`
+                    : 'ยืนยันล้างทั้งหมด'}
+                </button>
+              </div>
+            </div>
+          </div>,
           document.body,
         )}
     </div>

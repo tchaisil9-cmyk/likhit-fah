@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Brain, Dices, Heart, Smile, Sparkles } from 'lucide-react';
+import { Brain, Dices, Heart, Smile, Sparkles, X } from 'lucide-react';
 import { ORIGIN_MAP, REGIONS, TRAIT_MAP } from '../../data';
 import { RELATION_LABELS_TH } from '../../engine';
 import type { GameState, ThemeMode } from '../../types/game';
@@ -11,27 +11,34 @@ export interface BirthSummaryModalProps {
   state: GameState;
   theme: ThemeMode;
   reducedMotion: boolean;
+  slotLabel?: string;
   onReroll: () => void;
   onStartLife: () => void;
+  onCancel?: () => void;
 }
 
 export const BirthSummaryModal: React.FC<BirthSummaryModalProps> = ({
   state,
   theme,
   reducedMotion,
+  slotLabel,
   onReroll,
   onStartLife,
+  onCancel,
 }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         onStartLife();
+      } else if (e.key === 'Escape' && onCancel) {
+        e.preventDefault();
+        onCancel();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onStartLife]);
+  }, [onCancel, onStartLife]);
 
   const origin = ORIGIN_MAP[state.character.originId];
   const region = REGIONS[state.character.regionId];
@@ -78,14 +85,34 @@ export const BirthSummaryModal: React.FC<BirthSummaryModalProps> = ({
             />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="tm-muted" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
-              จุติสู่ใต้หล้า · รัชศก{state.dynasty.name} ปีที่ {state.dynasty.reignYear}
+            <div className="tm-row-between" style={{ gap: '0.35rem', alignItems: 'flex-start' }}>
+              <div className="tm-muted" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
+                จุติสู่ใต้หล้า · รัชศก{state.dynasty.name} ปีที่ {state.dynasty.reignYear}
+              </div>
+              {onCancel && (
+                <button
+                  type="button"
+                  className="tm-icon-btn"
+                  onClick={onCancel}
+                  aria-label="ยกเลิกและกลับ"
+                  style={{ width: 28, height: 28, flexShrink: 0 }}
+                >
+                  <X size={16} />
+                </button>
+              )}
             </div>
             <h2 id="birth-summary-title" style={{ margin: '2px 0', fontSize: '1.22rem' }}>
               {state.character.fullName}
             </h2>
-            <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
-              {state.character.gender === 'male' ? 'ชาย' : 'หญิง'} · {region.shortTitle} · {origin.name}
+            <div className="tm-row tm-wrap" style={{ gap: '0.35rem', alignItems: 'center' }}>
+              <span className="tm-muted" style={{ fontSize: '0.78rem' }}>
+                {state.character.gender === 'male' ? 'ชาย' : 'หญิง'} · {region.shortTitle} · {origin.name}
+              </span>
+              {slotLabel && (
+                <span className="tm-badge tm-badge-jade" style={{ fontSize: '0.66rem' }}>
+                  {slotLabel}
+                </span>
+              )}
             </div>
           </div>
         </div>

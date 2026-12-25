@@ -61,7 +61,7 @@ export const AGE_GATES: Record<AgeGateKey, AgeGateRule> = {
   caravan_haggle: { minAge: 16, label: 'กองคาราวานค้าขาย', lockReason: 'เปิดเมื่ออายุ 16 ปี' },
   dice_hall: { minAge: 18, label: 'โรงบ่อนทอยเต๋า', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
   marry: { minAge: 16, label: 'สู่ขอ/ออกเรือน', lockReason: 'เปิดเมื่ออายุ 16 ปี' },
-  concubine: { minAge: 18, label: 'รับอนุภรรยา', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
+  concubine: { minAge: 18, label: 'รับภรรยารอง', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
   will: { minAge: 18, label: 'จัดทำพินัยกรรม', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
   underworld: { minAge: 16, label: 'เส้นทางนอกคอก', lockReason: 'เปิดเมื่ออายุ 16 ปี' },
   rebellion: { minAge: 18, label: 'ก่อกบฏชิงแผ่นดิน', lockReason: 'เปิดเมื่ออายุ 18 ปี' },
@@ -323,7 +323,21 @@ export const ACTIVITY_LIMITS = {
   buy_property: 2,
   marry: 1,
   concubine: 1,
-  have_child: 1,
+  meet_crush: 2,
+  matchmaker_hire: 1,
+  matchmaker_reroll: 1,
+  romance_letter: 2,
+  romance_compliment: 2,
+  romance_flirt: 2,
+  romance_date: 2,
+  romance_confess: 1,
+  romance_intimacy: 2,
+  romance_meal: 2,
+  romance_borrow: 1,
+  romance_snoop: 1,
+  romance_tease: 1,
+  romance_insult: 1,
+  have_child: 2,
   educate_child: 1,
   discipline_child: 1,
   family_time: 1,
@@ -373,21 +387,35 @@ export function getActivityLimit(key: ActivityLimitKey): number {
   return ACTIVITY_LIMITS[key];
 }
 
-export function getActivityUsed(state: GameState, key: ActivityLimitKey): number {
-  return state.yearlyActionCounts?.[key] ?? 0;
+function quotaStorageKey(key: ActivityLimitKey, scopeId?: string): string {
+  return scopeId ? `${key}:${scopeId}` : key;
 }
 
-export function getActivityRemaining(state: GameState, key: ActivityLimitKey): number {
-  return Math.max(0, getActivityLimit(key) - getActivityUsed(state, key));
+export function getActivityUsed(
+  state: GameState,
+  key: ActivityLimitKey,
+  scopeId?: string,
+): number {
+  return state.yearlyActionCounts?.[quotaStorageKey(key, scopeId)] ?? 0;
+}
+
+export function getActivityRemaining(
+  state: GameState,
+  key: ActivityLimitKey,
+  scopeId?: string,
+): number {
+  return Math.max(0, getActivityLimit(key) - getActivityUsed(state, key, scopeId));
 }
 
 export function markActivityUsed(
   state: GameState,
   key: ActivityLimitKey,
+  scopeId?: string,
 ): Record<string, number> {
   const prev = state.yearlyActionCounts ?? {};
+  const storageKey = quotaStorageKey(key, scopeId);
   return {
     ...prev,
-    [key]: (prev[key] ?? 0) + 1,
+    [storageKey]: (prev[storageKey] ?? 0) + 1,
   };
 }

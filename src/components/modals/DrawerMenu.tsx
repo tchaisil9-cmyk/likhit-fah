@@ -19,7 +19,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { AppearanceEditor, ChinesePortrait, SealBadge } from '../common';
+import { AppearanceEditor, ChinesePortrait, ClanArchiveByFamily, SealBadge } from '../common';
 import { AccountCloudSection } from './AccountCloudSection';
 import { APP_VERSION } from '../../data/changelog';
 import { ACHIEVEMENTS } from '../../data';
@@ -30,7 +30,7 @@ import type {
   SaveSlotMeta,
   ThemeMode,
 } from '../../types/game';
-import type { CloudSaveRow, UserProfile } from '../../utils/cloudService';
+import type { CloudSaveBackupRow, CloudSaveRow, UserProfile } from '../../utils/cloudService';
 import { formatCurrency } from '../../utils/currency';
 import { playSound } from '../../utils/audio';
 
@@ -69,6 +69,7 @@ export interface DrawerMenuProps {
   profile?: UserProfile | null;
   authLoading?: boolean;
   cloudSaves?: CloudSaveRow[];
+  cloudBackups?: CloudSaveBackupRow[];
   syncBusySlot?: string | null;
   metaSyncing?: boolean;
   onSignInGoogle?: () => void;
@@ -79,12 +80,17 @@ export interface DrawerMenuProps {
   onUploadCloudSlot?: (slotId: string) => void;
   onDownloadCloudSlot?: (slotId: string) => void;
   onDeleteCloudSlot?: (slotId: string) => void;
+  onRestoreCloudBackup?: (backupId: string, targetSlot: number) => void;
+  onClearCloudBackups?: (maxSlot: number) => void;
   onOpenLeaderboard?: () => void;
   onOpenAdmin?: () => void;
   onOpenChangelog?: () => void;
   isAdmin?: boolean;
   isGhostMode?: boolean;
   cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
+  simulatePlayer?: boolean;
+  onToggleSimulatePlayer?: () => void;
+  onDeleteAncestors?: (ids: string[], label: string) => void;
 }
 
 export const DrawerMenu: React.FC<DrawerMenuProps> = ({
@@ -114,6 +120,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   profile = null,
   authLoading = false,
   cloudSaves = [],
+  cloudBackups = [],
   syncBusySlot = null,
   metaSyncing = false,
   onSignInGoogle,
@@ -124,12 +131,17 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onUploadCloudSlot,
   onDownloadCloudSlot,
   onDeleteCloudSlot,
+  onRestoreCloudBackup,
+  onClearCloudBackups,
   onOpenLeaderboard,
   onOpenAdmin,
   onOpenChangelog,
   isAdmin = false,
   isGhostMode = false,
   cloudSyncStatus = 'idle',
+  simulatePlayer = false,
+  onToggleSimulatePlayer,
+  onDeleteAncestors,
 }) => {
   const [section, setSection] = useState<DrawerSection>(initialSection);
   const [pendingLocalAction, setPendingLocalAction] = useState<{
@@ -143,7 +155,16 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
       setSection(!isAdmin && initialSection === 'slots' ? 'menu' : initialSection);
       setPendingLocalAction(null);
     }
-  }, [open, initialSection, isAdmin]);
+    // Only reset active tab when the drawer opens or initialSection changes —
+    // not when isAdmin toggles while staying on the 'cloud' tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialSection]);
+
+  React.useEffect(() => {
+    if (open && !isAdmin && section === 'slots') {
+      setSection('menu');
+    }
+  }, [open, isAdmin, section]);
 
   if (!open) return null;
 
@@ -203,13 +224,6 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
               ช่องเซฟ (5)
             </button>
           )}
-          <button
-            type="button"
-            className={`tm-pill-btn ${section === 'ancestors' ? 'active' : ''}`}
-            onClick={() => setSection('ancestors')}
-          >
-            ประวัติตระกูล
-          </button>
           <button
             type="button"
             className={`tm-pill-btn ${section === 'achievements' ? 'active' : ''}`}
@@ -356,6 +370,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             gameState={gameState}
             saveSlots={saveSlots}
             cloudSaves={cloudSaves}
+            cloudBackups={cloudBackups}
             syncBusySlot={syncBusySlot}
             metaSyncing={metaSyncing}
             onSignInGoogle={() => onSignInGoogle?.()}
@@ -368,10 +383,14 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             onUploadCloudSlot={(slotId) => onUploadCloudSlot?.(slotId)}
             onDownloadCloudSlot={(slotId) => onDownloadCloudSlot?.(slotId)}
             onDeleteCloudSlot={(slotId) => onDeleteCloudSlot?.(slotId)}
+            onRestoreCloudBackup={(backupId, targetSlot) => onRestoreCloudBackup?.(backupId, targetSlot)}
+            onClearCloudBackups={(maxSlot) => onClearCloudBackups?.(maxSlot)}
             onOpenLeaderboard={() => onOpenLeaderboard?.()}
             onOpenAdmin={() => onOpenAdmin?.()}
             cloudSyncStatus={cloudSyncStatus}
             isGhostMode={isGhostMode}
+            simulatePlayer={simulatePlayer}
+            onToggleSimulatePlayer={onToggleSimulatePlayer}
           />
         )}
 
@@ -578,44 +597,20 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             document.body,
           )}
 
-        {/* Section: Hall of Ancestors */}
+        {/* Section: Grouped Clan Archive (when opened from TitleScreen; in-game tree lives in ความสัมพันธ์ → ผังตระกูล) */}
         {section === 'ancestors' && (
           <div className="tm-stack" style={{ gap: '0.55rem' }}>
-            <div className="tm-row">
-              <ScrollText size={16} />
-              <strong>ประวัติตระกูล ({ancestors.length} นาม)</strong>
+            <div className="tm-muted" style={{ fontSize: '0.78rem', lineHeight: 1.45 }}>
+              แยกประวัติตามนามสกุลแต่ละตระกูล — ขณะเล่นสามารถดูผังรากตระกูลทั้งผู้มีชีวิตและผู้ล่วงลับได้ที่แท็บ{' '}
+              <strong>ความสัมพันธ์ → ผังตระกูล</strong>
             </div>
-            {ancestors.length === 0 ? (
-              <div className="tm-card tm-muted" style={{ textAlign: 'center' }}>
-                ยังไม่มีป้ายจารึกบรรพชน จงใช้ชีวิตจนสิ้นอายุขัยเพื่อจารึกชื่อไว้ ณ ที่นี้
-              </div>
-            ) : (
-              [...ancestors].reverse().map((anc) => (
-                <div key={anc.id} className="tm-npc-card">
-                  <ChinesePortrait
-                    dna={anc.appearance}
-                    age={anc.ageAtDeath}
-                    gender={anc.gender}
-                    size={58}
-                    theme={theme}
-                    showFrame
-                    reducedMotion={reducedMotion}
-                  />
-                  <div className="tm-npc-body">
-                    <div className="tm-npc-name-row">
-                      <strong>{anc.fullName}</strong>
-                      <span className="tm-badge tm-badge-cinnabar">{anc.epitaphTitle}</span>
-                    </div>
-                    <div className="tm-muted" style={{ fontSize: '0.76rem' }}>
-                      รุ่นที่ {anc.generation} · อายุ {anc.ageAtDeath} ปี · {anc.score.toLocaleString('en-US')} แต้ม
-                    </div>
-                    <div className="tm-muted" style={{ fontSize: '0.74rem' }}>
-                      {anc.causeOfDeath} · {formatCurrency(anc.finalWealth, { compact: true })}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
+            <ClanArchiveByFamily
+              ancestors={ancestors}
+              theme={theme}
+              reducedMotion={reducedMotion}
+              title={`บันทึกบรรพชนแยกตระกูล (${ancestors.length} นาม)`}
+              onDeleteAncestors={onDeleteAncestors}
+            />
           </div>
         )}
 

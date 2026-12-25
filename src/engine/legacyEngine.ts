@@ -339,7 +339,7 @@ export function continueAsHeir(
       carriedNpcs.push({
         ...npc,
         relation: npc.gender === 'female' ? 'mother' : 'father',
-        roleTitle: npc.relation === 'concubine' ? 'แม่อนุแห่งจวนเก่า' : npc.gender === 'female' ? 'มารดาผู้เฒ่า' : 'บิดาผู้เฒ่า',
+        roleTitle: npc.relation === 'concubine' ? 'แม่รองแห่งจวนเก่า' : npc.gender === 'female' ? 'มารดาผู้เฒ่า' : 'บิดาผู้เฒ่า',
         jealousy: 0,
       });
     } else if (npc.relation === 'rival') {
@@ -423,6 +423,7 @@ export function continueAsHeir(
       surname: state.familyName,
       givenName,
       fullName,
+      ...(heir.motherId ? { motherId: heir.motherId } : {}),
       gender: heir.gender,
       age: heir.age,
       birthYear: state.dynasty.yearNumber - heir.age,
@@ -526,6 +527,8 @@ export function continueAsHeir(
     ancestors: nextAncestors,
     deathSummary: null,
     undoSnapshot: null,
+    undoHistory: [],
+    deathRewindsUsed: 0,
     pendingAchievementToasts: [],
   };
 

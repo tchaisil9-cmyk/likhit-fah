@@ -5,6 +5,7 @@ import type {
   SaveSlotMeta,
 } from '../types/game';
 import { enforceAssetCaps } from '../engine/actions';
+import { ANCIENT_SURNAMES } from '../data/names';
 
 export const SCHEMA_VERSION = 2;
 export const SAVE_SLOT_IDS = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5'] as const;
@@ -119,6 +120,21 @@ export function appendPermanentAncestor(record: AncestorRecord): AncestorRecord[
   }
   const updated = [...current, record];
   savePermanentAncestors(updated);
+  return updated;
+}
+
+export function removePermanentAncestor(recordId: string): AncestorRecord[] {
+  return removePermanentAncestorsByIds([recordId]);
+}
+
+export function removePermanentAncestorsByIds(recordIds: string[]): AncestorRecord[] {
+  if (recordIds.length === 0) return loadPermanentAncestors();
+  const drop = new Set(recordIds);
+  const current = loadPermanentAncestors();
+  const updated = current.filter((r) => !drop.has(r.id));
+  if (updated.length !== current.length) {
+    savePermanentAncestors(updated);
+  }
   return updated;
 }
 
@@ -312,6 +328,7 @@ export function migrateState(raw: GameState): GameState {
     schemaVersion: SCHEMA_VERSION,
     undoSnapshot: null,
     undoHistory: [],
+    deathRewindsUsed: Math.max(0, Math.floor(raw.deathRewindsUsed ?? 0)),
     yearlyActionCounts: raw.yearlyActionCounts ?? {},
     unlockedAchievements: mergedAch,
     pendingAchievementToasts: [],
@@ -324,7 +341,28 @@ export function migrateState(raw: GameState): GameState {
       : [],
     businesses: Array.isArray(raw.businesses) ? raw.businesses : [],
     properties: Array.isArray(raw.properties) ? raw.properties : [],
-    npcs: Array.isArray(raw.npcs) ? raw.npcs : [],
+    npcs: Array.isArray(raw.npcs)
+      ? raw.npcs.map((n, idx) => {
+          if (!n) return n;
+          let patched = n;
+          if (typeof n.name === 'string' && n.name.includes('[object Object]')) {
+            patched = {
+              ...patched,
+              name: n.name.replace(
+                /\[object Object\]/g,
+                ANCIENT_SURNAMES[(n.name.length + idx * 7) % ANCIENT_SURNAMES.length].th,
+              ),
+            };
+          }
+          if (typeof n.roleTitle === 'string' && n.roleTitle.includes('อนุภรรยา')) {
+            patched = {
+              ...patched,
+              roleTitle: patched.roleTitle.replace(/อนุภรรยา/g, 'ภรรยารอง'),
+            };
+          }
+          return patched;
+        })
+      : [],
     heirlooms: Array.isArray(raw.heirlooms) ? raw.heirlooms : [],
     ancestors: Array.isArray(raw.ancestors) ? raw.ancestors : [],
     logs: Array.isArray(raw.logs) ? raw.logs : [],

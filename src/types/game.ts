@@ -307,6 +307,8 @@ export interface CharacterState {
   yearsImprisoned: number;
   totalCharityGiven: Currency;
   totalBribesPaid: Currency;
+  /** Mother/other-parent NPC ID preserved when continuing as an heir (used to distinguish twins vs half-siblings). */
+  motherId?: string;
 }
 
 export interface DynastyState {
@@ -575,8 +577,11 @@ export type NpcRelation =
   | 'mother'
   | 'spouse'
   | 'concubine'
+  | 'lover'
+  | 'crush'
   | 'child'
   | 'sibling'
+  | 'nephew_niece'
   | 'mentor'
   | 'rival'
   | 'friend'
@@ -602,6 +607,24 @@ export interface NpcPerson {
   heirShare?: number; // 0-100 percentage
   isPrimarySpouse?: boolean;
   grandparentId?: string;
+  /** ID of the spouse/concubine parent who bore this child (for family root tree branching). */
+  motherId?: string;
+  /** Cached display name of the other parent for quick display even if archived. */
+  motherName?: string;
+  /** Parent NPC ID for collateral kin such as nephews/nieces (children of siblings). */
+  parentNpcId?: string;
+  /** Cached display name of the sibling parent for nephews/nieces. */
+  parentNpcName?: string;
+  /** Romantic affection meter (0-100) for crushes, lovers, fiancés, and spouses. */
+  romance?: number;
+  /** Progression stage for romantic relationships. */
+  romanceStage?: 'talking' | 'dating' | 'engaged' | 'married';
+  /** Name of betrothal gift accepted when engaged. */
+  betrothalItem?: string;
+  /** Whether a prenuptial property agreement was signed before marriage. */
+  hasPrenup?: boolean;
+  /** Whether this NPC is currently pregnant (delivers child automatically next year). */
+  pregnant?: boolean;
   deathCause?: string;
 }
 
@@ -1237,6 +1260,8 @@ export interface GameState {
   undoSnapshot: Omit<GameState, 'undoSnapshot' | 'undoHistory'> | null;
   /** Rolling history of up to 5 previous year-start snapshots for multi-year rewind. */
   undoHistory?: Array<Omit<GameState, 'undoSnapshot' | 'undoHistory'>>;
+  /** Number of death rewinds consumed in this life (regular players: max 3, admins: unlimited). */
+  deathRewindsUsed?: number;
   unlockedAchievements: string[];
   pendingAchievementToasts: string[];
   /** Claimed life-quest reward IDs (prevents duplicate reward claims). */

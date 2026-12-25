@@ -11,6 +11,7 @@ import {
   History,
   MessageSquarePlus,
   RefreshCw,
+  RotateCcw,
   Save,
   Send,
   Trash2,
@@ -21,12 +22,15 @@ import {
 import { SealBadge } from '../common';
 import type { ExportedSaveBundle, GameState } from '../../types/game';
 import {
+  adminDeleteCloudBackup,
   deleteAdminMessage,
   deleteAdminSave,
   deleteLeaderboardEntry,
   deleteOldAdminLogs,
   fetchAdminAnalytics,
   fetchAdminAuditLogs,
+  fetchAdminBackups,
+  fetchAdminBackupsByUser,
   fetchAdminLogs,
   fetchAdminMessages,
   fetchAdminOverview,
@@ -35,7 +39,9 @@ import {
   fetchAdminSaves,
   fetchAdminSavesByUser,
   fetchLeaderboard,
+  formatBackupReasonTh,
   logAdminAudit,
+  restoreCloudBackup,
   sendAdminMessage,
   toggleLeaderboardHidden,
   updateAdminSavePayload,
@@ -44,6 +50,7 @@ import {
   type AdminMessageRow,
   type AdminOverviewStats,
   type AdminSaveRow,
+  type CloudSaveBackupRow,
   type GameLogEventType,
   type GameLogRow,
   type LeaderboardEntry,
@@ -87,6 +94,8 @@ const AUDIT_LABELS: Record<string, string> = {
   edit_save_json: 'แก้ไขเซฟ (JSON)',
   inject_save_log: 'แทรกข้อความในเซฟ',
   delete_save: 'ลบเซฟคลาวด์',
+  restore_backup: 'กู้คืนไฟล์สำรองให้ผู้เล่น',
+  delete_backup: 'ลบไฟล์สำรอง',
   send_message: 'ส่งข้อความ/ประกาศ',
   delete_message: 'ลบข้อความ',
   leaderboard_hide: 'ซ่อนรายการกระดาน',
@@ -140,6 +149,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [players, setPlayers] = useState<UserProfile[]>([]);
   const [selectedPlayer, setSelectedPlayer] = useState<UserProfile | null>(null);
   const [saves, setSaves] = useState<AdminSaveRow[]>([]);
+  const [backups, setBackups] = useState<CloudSaveBackupRow[]>([]);
+  const [restoringBackupId, setRestoringBackupId] = useState<string | null>(null);
+  const [pendingRestoreBackup, setPendingRestoreBackup] = useState<CloudSaveBackupRow | null>(null);
   const [logs, setLogs] = useState<GameLogRow[]>([]);
   const [logFilter, setLogFilter] = useState<GameLogEventType | 'all'>('all');
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
@@ -205,13 +217,15 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           if (res.ok) setPlayers(res.players);
           else onToast(res.error ?? 'โหลดรายชื่อผู้เล่นไม่สำเร็จ', 'bad');
         } else if (activeTab === 'saves') {
-          const [pRes, sRes] = await Promise.all([
+          const [pRes, sRes, bRes] = await Promise.all([
             players.length === 0 ? fetchAdminPlayers(80) : Promise.resolve({ ok: true, players }),
             userFilter ? fetchAdminSavesByUser(userFilter.id) : fetchAdminSaves(60),
+            userFilter ? fetchAdminBackupsByUser(userFilter.id) : fetchAdminBackups(60),
           ]);
           if (pRes.ok && 'players' in pRes) setPlayers(pRes.players);
           if (sRes.ok) setSaves(sRes.saves);
           else onToast(sRes.error ?? 'โหลดรายการเซฟไม่สำเร็จ', 'bad');
+          if (bRes.ok) setBackups(bRes.backups);
         } else if (activeTab === 'messages') {
           const [pRes, mRes] = await Promise.all([
             players.length === 0 ? fetchAdminPlayers(80) : Promise.resolve({ ok: true, players }),
@@ -434,7 +448,49 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       fullName: s.summary?.fullName ?? '',
     });
     if (editingSave?.id === s.id) setEditingSave(null);
-    onToast('ลบเซฟบนคลาวด์แล้ว', 'good');
+    onToast('ลบเซฟบนคลาวด์แล้ว (ระบบย้ายเข้าถังสำรองให้อัตโนมัติ)', 'good');
+    void loadActiveTab('saves', logFilter, selectedPlayer);
+  };
+
+  const handleRestoreBackup = async (b: CloudSaveBackupRow) => {
+    if (!profile) return;
+    setRestoringBackupId(b.id);
+    try {
+      const res = await restoreCloudBackup(b.id, b.slot);
+      if (!res.ok) {
+        onToast(res.error ?? 'กู้คืนไฟล์สำรองไม่สำเร็จ', 'bad');
+        return;
+      }
+      await logAdminAudit(profile.id, profile.display_name, 'restore_backup', b.user_id, {
+        backupId: b.id,
+        slot: res.slot ?? b.slot,
+        fullName: b.summary?.fullName ?? '',
+        reason: b.reason,
+      });
+      onToast(
+        `กู้คืน「${b.summary?.fullName ?? 'ไม่ระบุชื่อ'}」กลับช่อง ${res.slot ?? b.slot} เรียบร้อยแล้ว`,
+        'gold',
+      );
+      setPendingRestoreBackup(null);
+      void loadActiveTab('saves', logFilter, selectedPlayer);
+    } finally {
+      setRestoringBackupId(null);
+    }
+  };
+
+  const handleDeleteBackup = async (b: CloudSaveBackupRow) => {
+    if (!profile) return;
+    const res = await adminDeleteCloudBackup(b.id);
+    if (!res.ok) {
+      onToast(res.error ?? 'ลบไฟล์สำรองไม่สำเร็จ', 'bad');
+      return;
+    }
+    await logAdminAudit(profile.id, profile.display_name, 'delete_backup', b.user_id, {
+      backupId: b.id,
+      slot: b.slot,
+      fullName: b.summary?.fullName ?? '',
+    });
+    onToast('ลบไฟล์สำรองแล้ว', 'good');
     void loadActiveTab('saves', logFilter, selectedPlayer);
   };
 
@@ -815,6 +871,106 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     </div>
                   </div>
                 ))
+              )}
+
+              {/* Server-Side Rolling Backups Panel */}
+              <div className="tm-card tm-stack" style={{ gap: '0.45rem', marginTop: '0.4rem', borderColor: 'var(--border-gold)' }}>
+                <div className="tm-row-between">
+                  <strong style={{ fontSize: '0.9rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <History size={15} color="var(--accent-gold)" />
+                    <span>ถังสำรองอัตโนมัติ (Server Backups)</span>
+                  </strong>
+                  <span className="tm-badge tm-badge-gold">{backups.length} รายการ</span>
+                </div>
+                {backups.length === 0 ? (
+                  <div className="tm-muted" style={{ fontSize: '0.78rem', textAlign: 'center', padding: '0.35rem 0' }}>
+                    ยังไม่มีไฟล์สำรองอัตโนมัติ
+                  </div>
+                ) : (
+                  backups.map((b) => (
+                    <div key={b.id} className="tm-card" style={{ padding: '0.52rem 0.65rem' }}>
+                      <div className="tm-row-between">
+                        <strong style={{ fontSize: '0.84rem' }}>
+                          ช่อง {b.slot} · {b.summary?.fullName ?? 'ไม่ระบุชื่อ'}
+                        </strong>
+                        <div className="tm-row" style={{ gap: '0.28rem' }}>
+                          <span className="tm-badge tm-badge-gold">รุ่น {b.summary?.generation ?? 1}</span>
+                          <span className="tm-badge">{formatBackupReasonTh(b.reason)}</span>
+                        </div>
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.73rem', marginTop: '0.18rem' }}>
+                        ผู้เล่น: <strong>{playerNameById.get(b.user_id) ?? b.user_id.slice(0, 12)}</strong> · อายุ{' '}
+                        {b.summary?.age ?? 0} ปี · {formatCurrency(b.summary?.silver ?? 0, { compact: true })} ·{' '}
+                        {fmtDate(b.backed_up_at)}
+                      </div>
+                      <div className="tm-row" style={{ gap: '0.35rem', marginTop: '0.38rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="tm-btn tm-btn-sm tm-btn-primary"
+                          disabled={restoringBackupId === b.id}
+                          onClick={() => setPendingRestoreBackup(b)}
+                        >
+                          <RotateCcw size={13} />
+                          <span>{restoringBackupId === b.id ? 'กำลังกู้...' : 'กู้คืนให้ผู้เล่น'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="tm-btn tm-btn-sm tm-btn-danger"
+                          onClick={() => void handleDeleteBackup(b)}
+                        >
+                          <Trash2 size={13} />
+                          <span>ลบถาวร</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {pendingRestoreBackup && (
+                <div
+                  className="tm-modal-backdrop"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="ยืนยันกู้คืนไฟล์สำรองให้ผู้เล่น"
+                  onClick={() => setPendingRestoreBackup(null)}
+                  style={{ zIndex: 260 }}
+                >
+                  <div
+                    className="tm-modal-panel anim-ink-reveal"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ maxWidth: 420 }}
+                  >
+                    <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.02rem' }}>
+                      ยืนยันกู้คืนเซฟให้ผู้เล่น?
+                    </h3>
+                    <p className="tm-muted" style={{ margin: '0 0 0.8rem', fontSize: '0.82rem', lineHeight: 1.55 }}>
+                      กู้คืน <strong>{pendingRestoreBackup.summary?.fullName ?? 'ไม่ระบุชื่อ'}</strong> (รุ่น{' '}
+                      {pendingRestoreBackup.summary?.generation ?? 1} · อายุ {pendingRestoreBackup.summary?.age ?? 0} ปี) ของผู้เล่น{' '}
+                      <strong>{playerNameById.get(pendingRestoreBackup.user_id) ?? pendingRestoreBackup.user_id.slice(0, 12)}</strong>{' '}
+                      กลับไปที่ <strong>ช่อง {pendingRestoreBackup.slot}</strong> (เซฟเดิมในช่องนั้นจะถูกย้ายเข้าถังสำรองอัตโนมัติ)
+                    </p>
+                    <div className="tm-row" style={{ gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="tm-btn"
+                        style={{ flex: 1 }}
+                        onClick={() => setPendingRestoreBackup(null)}
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        className="tm-btn tm-btn-primary"
+                        style={{ flex: 1 }}
+                        disabled={restoringBackupId === pendingRestoreBackup.id}
+                        onClick={() => void handleRestoreBackup(pendingRestoreBackup)}
+                      >
+                        ยืนยันกู้คืน
+                      </button>
+                    </div>
+                  </div>
+                </div>
               )}
             </>
           ) : tab === 'messages' ? (

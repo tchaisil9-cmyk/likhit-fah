@@ -1,6 +1,7 @@
 import React from 'react';
 import { Coins, Sparkles, Zap } from 'lucide-react';
 import { ChinesePortrait, SealBadge } from '../common';
+import { HighlightText } from '../common/HighlightText';
 import { RELATION_LABELS_TH } from '../../engine';
 import type { ResolvedEvent, ThemeMode } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
@@ -89,7 +90,7 @@ export const EventModal: React.FC<EventModalProps> = ({
             whiteSpace: 'pre-line',
           }}
         >
-          {event.narrative}
+          <HighlightText text={event.narrative} />
         </p>
 
         <div className="tm-event-choice-list">

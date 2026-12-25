@@ -51,13 +51,47 @@ export const RELATION_LABELS_TH: Record<NpcPerson['relation'], string> = {
   mother: 'แม่',
   spouse: 'คู่แต่งงาน',
   concubine: 'ภรรยารอง',
+  lover: 'คนรัก',
+  crush: 'คนคุย',
   child: 'ลูก',
   sibling: 'พี่น้อง',
+  nephew_niece: 'หลาน',
   mentor: 'อาจารย์',
   rival: 'คู่ปรับ',
   friend: 'เพื่อน',
   patron: 'ผู้อุปถัมภ์',
 };
+
+/** Exact Thai kinship label distinguishing older/younger siblings, twins, half-siblings, and adopted siblings. */
+export function getNpcRelationLabelTh(
+  npc: Pick<NpcPerson, 'relation' | 'gender' | 'age' | 'motherId' | 'roleTitle' | 'romanceStage'>,
+  playerAge: number,
+  playerMotherId?: string,
+): string {
+  if (npc.relation === 'lover' && npc.romanceStage === 'engaged') {
+    return 'คู่หมั้น';
+  }
+  if (npc.relation === 'nephew_niece') {
+    return npc.gender === 'male' ? 'หลานชาย' : 'หลานสาว';
+  }
+  if (npc.relation === 'sibling') {
+    const isMale = npc.gender === 'male';
+    const isAdopted = Boolean(npc.roleTitle?.includes('บุญธรรม'));
+    if (isAdopted) {
+      if (npc.age > playerAge) return isMale ? 'พี่ชายบุญธรรม' : 'พี่สาวบุญธรรม';
+      if (npc.age < playerAge) return isMale ? 'น้องชายบุญธรรม' : 'น้องสาวบุญธรรม';
+      return isMale ? 'พี่น้องบุญธรรม (ชาย)' : 'พี่น้องบุญธรรม (หญิง)';
+    }
+    if (npc.age > playerAge) return isMale ? 'พี่ชาย' : 'พี่สาว';
+    if (npc.age < playerAge) return isMale ? 'น้องชาย' : 'น้องสาว';
+    // Same age: check motherId when both are known to distinguish twins vs half-siblings
+    if (playerMotherId && npc.motherId && playerMotherId !== npc.motherId) {
+      return isMale ? 'พี่น้องต่างมารดา (ชาย)' : 'พี่น้องต่างมารดา (หญิง)';
+    }
+    return isMale ? 'แฝดชาย' : 'แฝดหญิง';
+  }
+  return RELATION_LABELS_TH[npc.relation];
+}
 
 /** Translate any NPC memory flag key cleanly into Thai prose without raw snake_case leaks. */
 export function formatMemoryFlagTh(flag: string): string {

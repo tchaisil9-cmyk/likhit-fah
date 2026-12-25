@@ -7,4 +7,5 @@ export * from './minigames';
 export * from './careerMinigames';
 export * from './yearEngine';
 export * from './actions';
+export * from './romanceActions';
 export * from './legacyEngine';

@@ -1,7 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { Download, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Download, History, RotateCcw, Trophy, Users } from 'lucide-react';
 import { ChinesePortrait, SealBadge } from '../common';
 import type { AncestorRecord, GameState, NpcPerson, ThemeMode } from '../../types/game';
+import {
+  MAX_DEATH_REWINDS,
+  canRewindDeath,
+  getDeathRewindTargetAge,
+  getRemainingDeathRewinds,
+} from '../../engine/yearEngine';
 import { formatCurrency } from '../../utils/currency';
 import { downloadEpitaphPng } from '../../utils/shareCard';
 import { playSound } from '../../utils/audio';
@@ -13,6 +19,8 @@ export interface DeathSummaryModalProps {
   reducedMotion: boolean;
   onSelectHeir: (heirNpcId: string) => void;
   onStartNewLife: () => void;
+  onRewindDeath?: () => void;
+  isAdmin?: boolean;
   onSubmitLeaderboard?: (record: AncestorRecord) => Promise<void>;
   signedIn?: boolean;
 }
@@ -24,6 +32,8 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
   reducedMotion,
   onSelectHeir,
   onStartNewLife,
+  onRewindDeath,
+  isAdmin = false,
   onSubmitLeaderboard,
   signedIn = false,
 }) => {
@@ -33,6 +43,14 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
   const [submittedBoard, setSubmittedBoard] = useState(false);
   const [selectedHeirId, setSelectedHeirId] = useState<string | null>(null);
   const [showHeirPicker, setShowHeirPicker] = useState(false);
+  const [confirmRewind, setConfirmRewind] = useState(false);
+
+  const rewindAllowed = canRewindDeath(state, isAdmin);
+  const remainingRewinds = getRemainingDeathRewinds(state, isAdmin);
+  const rewindTargetAge = getDeathRewindTargetAge(state);
+  const hasSnapshot = Boolean(
+    (state.undoHistory && state.undoHistory.length > 0) || state.undoSnapshot,
+  );
 
   const livingHeirs: NpcPerson[] = state.npcs.filter(
     (n) => n.alive && n.relation === 'child',
@@ -139,8 +157,86 @@ export const DeathSummaryModal: React.FC<DeathSummaryModalProps> = ({
             </div>
           </div>
 
-          {!showHeirPicker ? (
+          {confirmRewind ? (
+            <div
+              className="tm-card tm-stack"
+              style={{
+                gap: '0.55rem',
+                padding: '0.85rem',
+                borderColor: 'var(--accent-gold)',
+                background: 'var(--bg-surface-elevated, var(--bg-surface))',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontWeight: 700, color: 'var(--accent-gold)' }}>
+                <History size={17} />
+                <span>ยืนยันการย้อนเวลากลับ</span>
+              </div>
+              <div className="tm-muted" style={{ fontSize: '0.83rem', lineHeight: 1.55 }}>
+                {hasSnapshot
+                  ? `ย้อนกลับไปต้นปีวัย ${rewindTargetAge} ปี ก่อนถึงวาระสิ้นอายุขัย`
+                  : `ฟื้นคืนชะตากลับไปวัย ${rewindTargetAge} ปี พร้อมฟื้นฟูสุขภาพ`}
+                <br />
+                {isAdmin
+                  ? 'สิทธิ์ผู้ดูแลระบบ: ย้อนเวลาได้ไม่จำกัดครั้ง'
+                  : `จะใช้สิทธิ์ย้อนเวลา 1 ครั้ง (หลังใช้จะเหลือ ${Math.max(0, remainingRewinds - 1)}/${MAX_DEATH_REWINDS} ครั้ง)`}
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="tm-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => setConfirmRewind(false)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-gold"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    setConfirmRewind(false);
+                    onRewindDeath?.();
+                  }}
+                >
+                  <History size={15} />
+                  <span>ย้อนเวลาเลย</span>
+                </button>
+              </div>
+            </div>
+          ) : !showHeirPicker ? (
             <div className="tm-stack" style={{ gap: '0.5rem' }}>
+              {onRewindDeath && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-block"
+                  style={
+                    rewindAllowed
+                      ? {
+                          background: 'linear-gradient(135deg, #1b5e50 0%, #2a7f6c 100%)',
+                          borderColor: '#d9b55f',
+                          color: '#f8f2e4',
+                          fontWeight: 700,
+                          boxShadow: '0 4px 14px rgba(27, 94, 80, 0.28)',
+                        }
+                      : undefined
+                  }
+                  disabled={!rewindAllowed}
+                  onClick={() => {
+                    playSound('guzheng');
+                    setConfirmRewind(true);
+                  }}
+                >
+                  <History size={16} />
+                  <span>
+                    {isAdmin
+                      ? 'ย้อนเวลากลับ (ผู้ดูแล: ไม่จำกัด)'
+                      : rewindAllowed
+                        ? `ย้อนเวลากลับ (เหลือ ${remainingRewinds}/${MAX_DEATH_REWINDS} ครั้ง)`
+                        : `ย้อนเวลากลับ (ใช้ครบ ${MAX_DEATH_REWINDS}/${MAX_DEATH_REWINDS} ครั้งแล้ว)`}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 className="tm-btn tm-btn-gold tm-btn-block"

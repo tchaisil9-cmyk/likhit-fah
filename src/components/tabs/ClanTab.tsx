@@ -7,38 +7,53 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Eye,
+  Flame,
+  Flower2,
+  Gem,
   Gift,
+  GitFork,
   Heart,
+  HeartCrack,
   HeartHandshake,
   Lock,
+  Mail,
   MessageCircle,
   ScrollText,
   ShieldAlert,
   Smile,
+  Sparkles,
   Swords,
   Users,
+  Utensils,
   X,
 } from 'lucide-react';
-import { ChinesePortrait } from '../common';
+import { ChinesePortrait, FamilyTreeView } from '../common';
+import { MatchmakerModal } from '../modals/MatchmakerModal';
 import {
   askSupportFromNpc,
+  BETROTHAL_ITEMS,
   disciplineChild,
+  doRomanceAction,
   educateChild,
   formatMemoryFlagTh,
   getActivityLimit,
   getActivityRemaining,
+  getNpcRelationLabelTh,
+  hireMatchmaker,
   infantBondWithNpc,
-  marryOrTakeConcubine,
+  meetNewCrush,
   mendRelationWithNpc,
   reconcileHousehold,
-  RELATION_LABELS_TH,
   sendGiftToNpc,
   setWillShares,
   spendTimeWithAllFamily,
   spendTimeWithNpc,
   talkToNpc,
-  tryHaveChild,
+  WEDDING_TIERS,
   type ActionResult,
+  type BetrothalItemDef,
+  type WeddingTierDef,
 } from '../../engine';
 import type { GameState, NpcPerson, ThemeMode } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
@@ -48,6 +63,9 @@ export interface ClanTabProps {
   theme: ThemeMode;
   reducedMotion: boolean;
   onAction: (result: ActionResult) => void;
+  onDeleteAncestors?: (ids: string[], label: string) => void;
+  isAdmin?: boolean;
+  onSilentUpdateState?: (next: GameState) => void;
 }
 
 function affinityPct(val: number): number {
@@ -70,8 +88,12 @@ function affinityLabel(val: number): string {
   return 'เคียดแค้น';
 }
 
-function renderQuotaPill(state: GameState, key: Parameters<typeof getActivityRemaining>[1]) {
-  const rem = getActivityRemaining(state, key);
+function renderQuotaPill(
+  state: GameState,
+  key: Parameters<typeof getActivityRemaining>[1],
+  scopeId?: string,
+) {
+  const rem = getActivityRemaining(state, key, scopeId);
   const lim = getActivityLimit(key);
   return (
     <span className={`tm-quota-pill ${rem === 0 ? 'is-done' : ''}`}>
@@ -85,6 +107,9 @@ export const ClanTab: React.FC<ClanTabProps> = ({
   theme,
   reducedMotion,
   onAction,
+  onDeleteAncestors,
+  isAdmin = false,
+  onSilentUpdateState,
 }) => {
   const livingNpcs = useMemo(() => state.npcs.filter((n) => n.alive), [state.npcs]);
   const livingChildren = useMemo(
@@ -95,6 +120,8 @@ export const ClanTab: React.FC<ClanTabProps> = ({
   const npcGroups = useMemo(() => {
     const parents = livingNpcs.filter((n) => n.relation === 'father' || n.relation === 'mother');
     const partners = livingNpcs.filter((n) => n.relation === 'spouse' || n.relation === 'concubine');
+    const lovers = livingNpcs.filter((n) => n.relation === 'lover');
+    const crushes = livingNpcs.filter((n) => n.relation === 'crush');
     const children = livingNpcs.filter((n) => n.relation === 'child');
     const others = livingNpcs.filter(
       (n) =>
@@ -102,17 +129,28 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         n.relation !== 'mother' &&
         n.relation !== 'spouse' &&
         n.relation !== 'concubine' &&
+        n.relation !== 'lover' &&
+        n.relation !== 'crush' &&
         n.relation !== 'child',
     );
     return [
+      { key: 'partners', label: 'คู่ครองและภรรยารอง', npcs: partners },
+      { key: 'lovers', label: 'คนรักและคู่หมั้น', npcs: lovers },
+      { key: 'crushes', label: 'คนคุย', npcs: crushes },
       { key: 'parents', label: 'พ่อแม่', npcs: parents },
-      { key: 'partners', label: 'คู่ครองและอนุภรรยา', npcs: partners },
       { key: 'children', label: 'บุตร/ทายาท', npcs: children },
       { key: 'others', label: 'พี่น้องและคนใกล้ชิด', npcs: others },
     ].filter((g) => g.npcs.length > 0);
   }, [livingNpcs]);
 
+  const [subView, setSubView] = useState<'list' | 'tree'>('list');
+  const [matchmakerOpen, setMatchmakerOpen] = useState(false);
   const [selectedNpcId, setSelectedNpcId] = useState<string | null>(null);
+  const [proposeNpcId, setProposeNpcId] = useState<string | null>(null);
+  const [selectedBetrothal, setSelectedBetrothal] = useState<BetrothalItemDef['id']>('jade_hairpin');
+  const [weddingNpcId, setWeddingNpcId] = useState<string | null>(null);
+  const [selectedWeddingTier, setSelectedWeddingTier] = useState<WeddingTierDef['id']>('family');
+  const [withPrenup, setWithPrenup] = useState(false);
   const [willOpen, setWillOpen] = useState(false);
   const [draftShares, setDraftShares] = useState<Record<string, number>>({});
   const [primaryHeirId, setPrimaryHeirId] = useState<string | undefined>(
@@ -147,9 +185,20 @@ export const ClanTab: React.FC<ClanTabProps> = ({
     (c) => (effectiveShares[c.id] ?? 0) === 0 || ((effectiveShares[c.id] ?? 0) < 20 && c.affinity <= 35),
   );
 
-  const remMarry = getActivityRemaining(state, 'marry');
-  const remConcubine = getActivityRemaining(state, 'concubine');
-  const remChild = getActivityRemaining(state, 'have_child');
+  const remMeetCrush = getActivityRemaining(state, 'meet_crush');
+  const remMatchmakerHire = getActivityRemaining(state, 'matchmaker_hire');
+  const selId = selectedNpc?.id;
+  const remRomLetter = getActivityRemaining(state, 'romance_letter', selId);
+  const remRomCompliment = getActivityRemaining(state, 'romance_compliment', selId);
+  const remRomFlirt = getActivityRemaining(state, 'romance_flirt', selId);
+  const remRomDate = getActivityRemaining(state, 'romance_date', selId);
+  const remRomConfess = getActivityRemaining(state, 'romance_confess', selId);
+  const remRomIntimacy = getActivityRemaining(state, 'romance_intimacy', selId);
+  const remRomMeal = getActivityRemaining(state, 'romance_meal', selId);
+  const remRomBorrow = getActivityRemaining(state, 'romance_borrow', selId);
+  const remRomSnoop = getActivityRemaining(state, 'romance_snoop', selId);
+  const remRomTease = getActivityRemaining(state, 'romance_tease', selId);
+  const remRomInsult = getActivityRemaining(state, 'romance_insult', selId);
   const remFamily = getActivityRemaining(state, 'family_time');
   const remReconcile = getActivityRemaining(state, 'reconcile');
   const remChat = getActivityRemaining(state, 'npc_chat');
@@ -183,9 +232,20 @@ export const ClanTab: React.FC<ClanTabProps> = ({
   const npcExpr = (npc: NpcPerson): 'calm' | 'happy' | 'angry' | 'sad' =>
     npc.affinity < -15 ? 'angry' : npc.affinity < 0 ? 'sad' : npc.age <= 7 ? 'happy' : 'calm';
 
+  const isRomanticNpc = (npc: NpcPerson) =>
+    npc.relation === 'crush' ||
+    npc.relation === 'lover' ||
+    npc.relation === 'spouse' ||
+    npc.relation === 'concubine';
+
+  const getNpcRomanceVal = (npc: NpcPerson) =>
+    npc.romance ?? (npc.relation === 'spouse' ? 75 : npc.relation === 'lover' ? 60 : 30);
+
   const renderNpcRow = (npc: NpcPerson) => {
     const pct = affinityPct(npc.affinity);
     const color = affinityColor(npc.affinity);
+    const romantic = isRomanticNpc(npc);
+    const romanceVal = getNpcRomanceVal(npc);
     return (
       <button
         key={npc.id}
@@ -210,9 +270,12 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         <div className="tm-oml-body">
           <div className="tm-oml-title" style={{ flexWrap: 'wrap' }}>
             <span>{npc.name}</span>
-            <span className="tm-npc-rel-chip">{RELATION_LABELS_TH[npc.relation]}</span>
+            <span className={`tm-npc-rel-chip ${romantic ? 'is-romance' : ''}`}>
+              {getNpcRelationLabelTh(npc, state.character.age, state.character.motherId)}
+            </span>
             {npc.isHeir && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>ทายาทเอก</span>}
             {npc.isPrimarySpouse && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>คู่ครองเอก</span>}
+            {npc.pregnant && <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.64rem' }}>ตั้งท้อง · คลอดปีหน้า</span>}
           </div>
           <div className="tm-oml-sub">
             {npc.gender === 'male' ? 'ชาย' : 'หญิง'} · อายุ {npc.age} ปี · {npc.roleTitle}
@@ -226,6 +289,17 @@ export const ClanTab: React.FC<ClanTabProps> = ({
               />
             </div>
           </div>
+          {romantic && (
+            <div className="tm-npc-bar-row" style={{ marginTop: 3 }}>
+              <span className="tm-npc-bar-label" style={{ color: '#c0396a' }}>โรแมนติก</span>
+              <div className="tm-npc-bar-track">
+                <div
+                  className="tm-npc-bar-fill tm-romance-bar-fill"
+                  style={{ width: `${Math.min(100, Math.max(0, romanceVal))}%` }}
+                />
+              </div>
+            </div>
+          )}
           {npc.jealousy !== undefined && npc.jealousy > 15 && (
             <div className="tm-npc-bar-row" style={{ marginTop: 3 }}>
               <span className="tm-npc-bar-label" style={{ color: 'var(--danger-text)' }}>ไฟหึงหวง</span>
@@ -246,9 +320,32 @@ export const ClanTab: React.FC<ClanTabProps> = ({
     );
   };
 
+  const deceasedCount = useMemo(() => {
+    const deadNpcs = state.npcs.filter(
+      (n) =>
+        !n.alive &&
+        (n.relation === 'father' ||
+          n.relation === 'mother' ||
+          n.relation === 'spouse' ||
+          n.relation === 'concubine' ||
+          n.relation === 'sibling' ||
+          n.relation === 'nephew_niece' ||
+          n.relation === 'child'),
+    ).length;
+    const seen = new Set<string>();
+    let clanAnc = 0;
+    for (const a of state.ancestors) {
+      if (a.familyName === state.familyName && !seen.has(a.id)) {
+        seen.add(a.id);
+        clanAnc++;
+      }
+    }
+    return deadNpcs + clanAnc;
+  }, [state.ancestors, state.familyName, state.npcs]);
+
   return (
     <div className="tm-stack" style={{ gap: '0.25rem' }}>
-      <div className="tm-row-between" style={{ marginBottom: '0.2rem' }}>
+      <div className="tm-row-between" style={{ marginBottom: '0.2rem', flexWrap: 'wrap', gap: '0.35rem' }}>
         <h2 className="tm-oml-heading" style={{ margin: 0 }}>
           ความสัมพันธ์
         </h2>
@@ -257,6 +354,43 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         </span>
       </div>
 
+      {/* Sub-view Switcher: รายชื่อผู้คน vs ผังตระกูล (รากต้นไม้) */}
+      <div className="tm-option-pills" style={{ margin: '0.2rem 0 0.25rem' }}>
+        <button
+          type="button"
+          className={`tm-pill-btn ${subView === 'list' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          onClick={() => setSubView('list')}
+        >
+          <Users size={14} />
+          <span>ผู้คน ({livingNpcs.length})</span>
+        </button>
+        <button
+          type="button"
+          className={`tm-pill-btn ${subView === 'tree' ? 'active' : ''}`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          onClick={() => setSubView('tree')}
+        >
+          <GitFork size={14} />
+          <span>ผังตระกูล</span>
+          {deceasedCount > 0 && (
+            <span style={{ fontSize: '0.68rem', opacity: 0.85 }}>
+              (ล่วงลับ {deceasedCount})
+            </span>
+          )}
+        </button>
+      </div>
+
+      {subView === 'tree' ? (
+        <FamilyTreeView
+          state={state}
+          theme={theme}
+          reducedMotion={reducedMotion}
+          onSelectLivingNpc={(id) => setSelectedNpcId(id)}
+          onDeleteAncestors={onDeleteAncestors}
+        />
+      ) : (
+        <>
       {/* Top Clean One More Life-Style Actions List */}
       <div className="tm-oml-list" style={{ marginTop: '0.35rem' }}>
         <button
@@ -283,47 +417,59 @@ export const ClanTab: React.FC<ClanTabProps> = ({
           <ChevronRight size={18} className="tm-oml-chevron" />
         </button>
 
-        {state.character.age >= 16 && (
-          !hasSpouse ? (
-            <button
-              type="button"
-              className={`tm-oml-row ${remMarry <= 0 || state.silver < 5000 ? 'is-locked' : ''}`}
-              disabled={remMarry <= 0 || state.silver < 5000}
-              onClick={() => onAction(marryOrTakeConcubine(state, false))}
-            >
-              <span className="tm-oml-icon tone-cinnabar"><Heart size={20} /></span>
-              <div className="tm-oml-body">
-                <div className="tm-oml-title">
-                  <span>เกี้ยวมงคลวิวาห์</span>
-                  {renderQuotaPill(state, 'marry')}
-                </div>
-                <div className="tm-oml-sub">
-                  สู่ขอคู่ครองเอก · {formatCurrency(5000, { compact: true })}
-                </div>
+        {!hasSpouse && (
+          <button
+            type="button"
+            className={`tm-oml-row ${state.character.age < 14 || remMeetCrush <= 0 ? 'is-locked' : ''}`}
+            disabled={state.character.age < 14 || remMeetCrush <= 0}
+            onClick={() => onAction(meetNewCrush(state))}
+          >
+            <span className={`tm-oml-icon ${state.character.age >= 14 ? 'tone-cinnabar' : 'tone-muted'}`}>
+              <Sparkles size={20} />
+            </span>
+            <div className="tm-oml-body">
+              <div className="tm-oml-title">
+                {state.character.age < 14 && <Lock size={14} />}
+                <span>หาคนคุย (แวะงานชมโคม)</span>
+                {state.character.age >= 14 && renderQuotaPill(state, 'meet_crush')}
               </div>
-              <ChevronRight size={18} className="tm-oml-chevron" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={`tm-oml-row ${remConcubine <= 0 || state.silver < 8000 ? 'is-locked' : ''}`}
-              disabled={remConcubine <= 0 || state.silver < 8000}
-              onClick={() => onAction(marryOrTakeConcubine(state, true))}
-            >
-              <span className="tm-oml-icon tone-cinnabar"><Heart size={20} /></span>
-              <div className="tm-oml-body">
-                <div className="tm-oml-title">
-                  <span>รับอนุภรรยาเรือนหลัง</span>
-                  {renderQuotaPill(state, 'concubine')}
-                </div>
-                <div className="tm-oml-sub">
-                  ขยายวงศ์ตระกูล · {formatCurrency(8000, { compact: true })}
-                </div>
+              <div className="tm-oml-sub">
+                {state.character.age < 14
+                  ? 'เปิดเมื่ออายุ 14 ปี'
+                  : 'พบปะสานสัมพันธ์: คนคุย → คนรัก → คู่หมั้น → แต่งงาน'}
               </div>
-              <ChevronRight size={18} className="tm-oml-chevron" />
-            </button>
-          )
+            </div>
+            <ChevronRight size={18} className="tm-oml-chevron" />
+          </button>
         )}
+
+        <button
+          type="button"
+          className={`tm-oml-row ${state.character.age < 14 || remMatchmakerHire <= 0 ? 'is-locked' : ''}`}
+          disabled={state.character.age < 14 || remMatchmakerHire <= 0}
+          onClick={() => setMatchmakerOpen(true)}
+        >
+          <span className={`tm-oml-icon ${state.character.age >= 14 && remMatchmakerHire > 0 ? 'tone-gold' : 'tone-muted'}`}>
+            <HeartHandshake size={20} />
+          </span>
+          <div className="tm-oml-body">
+            <div className="tm-oml-title">
+              {state.character.age < 14 && <Lock size={14} />}
+              <span>จ้างแม่สื่อ (เลือกคู่จาก 4 คน)</span>
+              {state.character.age >= 14 && renderQuotaPill(state, 'matchmaker_hire')}
+            </div>
+            <div className="tm-oml-sub">
+              {state.character.age < 14
+                ? 'เปิดเมื่ออายุ 14 ปี'
+                : remMatchmakerHire <= 0
+                  ? 'ปีนี้เจ้าเลือกคู่ผ่านแม่สื่อแล้ว'
+                  : hasSpouse
+                    ? 'มีภรรยาเอกแล้ว — จัดหาได้เฉพาะภรรยารอง (8 ตำลึงเงิน)'
+                    : 'ยังไม่มีภรรยา — จัดหาได้เฉพาะคนคุย (1 ตำลึงเงิน)'}
+            </div>
+          </div>
+          <ChevronRight size={18} className="tm-oml-chevron" />
+        </button>
 
         {hasJealousy && (
           <button
@@ -430,7 +576,7 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         </div>
       )}
 
-      {/* Grouped NPC Roster (พ่อแม่ · คู่ครองและอนุภรรยา · บุตร/ทายาท · พี่น้องและคนใกล้ชิด) */}
+      {/* Grouped NPC Roster (พ่อแม่ · คู่ครองและภรรยารอง · บุตร/ทายาท · พี่น้องและคนใกล้ชิด) */}
       {npcGroups.map((group) => (
         <React.Fragment key={group.key}>
           <div className="tm-oml-section-label">
@@ -441,6 +587,8 @@ export const ClanTab: React.FC<ClanTabProps> = ({
           </div>
         </React.Fragment>
       ))}
+        </>
+      )}
 
       {/* Tappable NPC Detail & Interaction Sheet (portaled to body so it floats cleanly above bottom nav) */}
       {selectedNpc && createPortal(
@@ -476,7 +624,12 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                   <h2 id="npc-sheet-title" style={{ margin: 0, fontSize: '1.15rem' }}>
                     {selectedNpc.name}
                   </h2>
-                  <span className="tm-npc-rel-chip">{RELATION_LABELS_TH[selectedNpc.relation]}</span>
+                  <span className={`tm-npc-rel-chip ${isRomanticNpc(selectedNpc) ? 'is-romance' : ''}`}>
+                    {getNpcRelationLabelTh(selectedNpc, state.character.age, state.character.motherId)}
+                  </span>
+                  {selectedNpc.pregnant && (
+                    <span className="tm-badge tm-badge-gold" style={{ fontSize: '0.66rem' }}>ตั้งท้อง · คลอดปีหน้า</span>
+                  )}
                 </div>
                 <div className="tm-muted" style={{ fontSize: '0.8rem', marginTop: 2 }}>
                   {selectedNpc.gender === 'male' ? 'ชาย' : 'หญิง'} · อายุ {selectedNpc.age} ปี · {selectedNpc.roleTitle}
@@ -510,6 +663,27 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                 />
               </div>
 
+              {isRomanticNpc(selectedNpc) && (
+                <div style={{ marginTop: 8 }}>
+                  <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
+                    <span style={{ fontWeight: 700, color: '#c0396a' }}>โรแมนติก / จิตใจปฏิพัทธ์</span>
+                    <span style={{ fontWeight: 700 }}>{getNpcRomanceVal(selectedNpc)}%</span>
+                  </div>
+                  <div className="tm-npc-bar-track" style={{ height: 7, marginTop: 4 }}>
+                    <div
+                      className="tm-npc-bar-fill tm-romance-bar-fill"
+                      style={{ width: `${Math.min(100, Math.max(0, getNpcRomanceVal(selectedNpc)))}%` }}
+                    />
+                  </div>
+                  {selectedNpc.betrothalItem && (
+                    <div className="tm-muted" style={{ fontSize: '0.72rem', marginTop: 4 }}>
+                      ของหมั้น: {selectedNpc.betrothalItem}
+                      {selectedNpc.hasPrenup ? ' · มีหนังสือสินสอดก่อนสมรส' : ''}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {selectedNpc.jealousy !== undefined && selectedNpc.jealousy > 0 && (
                 <div style={{ marginTop: 8 }}>
                   <div className="tm-row-between" style={{ fontSize: '0.8rem' }}>
@@ -539,9 +713,301 @@ export const ClanTab: React.FC<ClanTabProps> = ({
               )}
             </div>
 
+            {/* Romance Progression Actions (คนคุย → คนรัก → คู่หมั้น → แต่งงาน) */}
+            {isRomanticNpc(selectedNpc) && (
+              <>
+                <div className="tm-romance-sec-label">
+                  เรื่องหัวใจ ({getNpcRelationLabelTh(selectedNpc, state.character.age, state.character.motherId)})
+                </div>
+                <div className="tm-oml-list">
+                  {/* Stage-up primary button */}
+                  {selectedNpc.relation === 'crush' && (
+                    <button
+                      type="button"
+                      className="tm-oml-row"
+                      onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'ask_date'))}
+                    >
+                      <span className="tm-oml-icon tone-cinnabar"><Heart size={19} /></span>
+                      <div className="tm-oml-body">
+                        <div className="tm-oml-title">ขอคบเป็นคนรัก</div>
+                        <div className="tm-oml-sub">เลื่อนขั้นจากคนคุย → คนรัก (ขึ้นกับค่าโรแมนติกและเสน่ห์)</div>
+                      </div>
+                      <ChevronRight size={17} className="tm-oml-chevron" />
+                    </button>
+                  )}
+
+                  {selectedNpc.relation === 'lover' && selectedNpc.romanceStage !== 'engaged' && (
+                    <button
+                      type="button"
+                      className="tm-oml-row"
+                      onClick={() => {
+                        setSelectedBetrothal('jade_hairpin');
+                        setProposeNpcId(selectedNpc.id);
+                      }}
+                    >
+                      <span className="tm-oml-icon tone-gold"><Gem size={19} /></span>
+                      <div className="tm-oml-body">
+                        <div className="tm-oml-title">สู่ขอหมั้นหมาย</div>
+                        <div className="tm-oml-sub">เลือกของหมั้น 3 ระดับ เพื่อก้าวสู่สถานะคู่หมั้น</div>
+                      </div>
+                      <ChevronRight size={17} className="tm-oml-chevron" />
+                    </button>
+                  )}
+
+                  {selectedNpc.relation === 'lover' && selectedNpc.romanceStage === 'engaged' && (
+                    <button
+                      type="button"
+                      className="tm-oml-row"
+                      onClick={() => {
+                        setSelectedWeddingTier('family');
+                        setWithPrenup(false);
+                        setWeddingNpcId(selectedNpc.id);
+                      }}
+                    >
+                      <span className="tm-oml-icon tone-gold"><HeartHandshake size={19} /></span>
+                      <div className="tm-oml-body">
+                        <div className="tm-oml-title">จัดงานมงคลวิวาห์</div>
+                        <div className="tm-oml-sub">เลือกระดับงานแต่งและหนังสือสินสอดก่อนสมรส</div>
+                      </div>
+                      <ChevronRight size={17} className="tm-oml-chevron" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomLetter <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomLetter <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'letter'))}
+                  >
+                    <span className="tm-oml-icon tone-indigo"><Mail size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ส่งจดหมายรัก</span>
+                        {renderQuotaPill(state, 'romance_letter', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">ฟรี · เพิ่มค่าความสัมพันธ์และโรแมนติก</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomCompliment <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomCompliment <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'compliment'))}
+                  >
+                    <span className="tm-oml-icon tone-cinnabar"><Flower2 size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ชมโฉม</span>
+                        {renderQuotaPill(state, 'romance_compliment', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">ฟรี · คำชมหวานชื่นให้ใจพองโต</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  {selectedNpc.relation === 'crush' && (
+                    <button
+                      type="button"
+                      className={`tm-oml-row ${remRomFlirt <= 0 ? 'is-locked' : ''}`}
+                      disabled={remRomFlirt <= 0}
+                      onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'flirt'))}
+                    >
+                      <span className="tm-oml-icon tone-gold"><Smile size={19} /></span>
+                      <div className="tm-oml-body">
+                        <div className="tm-oml-title">
+                          <span>หยอดคำหวาน</span>
+                          {renderQuotaPill(state, 'romance_flirt', selectedNpc.id)}
+                        </div>
+                        <div className="tm-oml-sub">เสน่ห์สูงมีโอกาสสำเร็จมาก</div>
+                      </div>
+                      <ChevronRight size={17} className="tm-oml-chevron" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomDate <= 0 || state.silver < 600 ? 'is-locked' : ''}`}
+                    disabled={remRomDate <= 0 || state.silver < 600}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'date'))}
+                  >
+                    <span className="tm-oml-icon tone-jade"><Sparkles size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ชวนเดินชมโคม</span>
+                        {renderQuotaPill(state, 'romance_date', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">จ่าย {formatCurrency(600, { compact: true })} · เพิ่มโรแมนติกสูง</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  {selectedNpc.relation !== 'crush' && (
+                    <>
+                      <button
+                        type="button"
+                        className={`tm-oml-row ${remRomConfess <= 0 ? 'is-locked' : ''}`}
+                        disabled={remRomConfess <= 0}
+                        onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'confess_love'))}
+                      >
+                        <span className="tm-oml-icon tone-cinnabar"><Heart size={19} /></span>
+                        <div className="tm-oml-body">
+                          <div className="tm-oml-title">
+                            <span>บอกรักซาบซึ้ง</span>
+                            {renderQuotaPill(state, 'romance_confess', selectedNpc.id)}
+                          </div>
+                          <div className="tm-oml-sub">เพิ่มความรักและความผูกพันอย่างลึกซึ้ง</div>
+                        </div>
+                        <ChevronRight size={17} className="tm-oml-chevron" />
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`tm-oml-row ${remRomIntimacy <= 0 ? 'is-locked' : ''}`}
+                        disabled={remRomIntimacy <= 0}
+                        onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'intimacy'))}
+                      >
+                        <span className="tm-oml-icon tone-cinnabar"><Flame size={19} /></span>
+                        <div className="tm-oml-body">
+                          <div className="tm-oml-title">
+                            <span>ร่วมหออุ่นเตียง</span>
+                            {renderQuotaPill(state, 'romance_intimacy', selectedNpc.id)}
+                          </div>
+                          <div className="tm-oml-sub">เพิ่มความใกล้ชิด · มีโอกาสให้กำเนิดทายาท</div>
+                        </div>
+                        <ChevronRight size={17} className="tm-oml-chevron" />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <div className="tm-romance-sec-label">ใช้เวลาด้วยกัน</div>
+                <div className="tm-oml-list">
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomMeal <= 0 || state.silver < 400 ? 'is-locked' : ''}`}
+                    disabled={remRomMeal <= 0 || state.silver < 400}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'meal'))}
+                  >
+                    <span className="tm-oml-icon tone-gold"><Utensils size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ชวนร่วมโต๊ะอาหาร</span>
+                        {renderQuotaPill(state, 'romance_meal', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">จ่าย {formatCurrency(400, { compact: true })} · ดื่มชาเสวยสำรับร่วมกัน</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+                </div>
+
+                <div className="tm-romance-sec-label">เรื่องเงิน</div>
+                <div className="tm-oml-list">
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomBorrow <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomBorrow <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'borrow_money'))}
+                  >
+                    <span className="tm-oml-icon tone-gold"><Coins size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ขอยืมเงิน</span>
+                        {renderQuotaPill(state, 'romance_borrow', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">อาจได้เงินใช้หรือทำอีกฝ่ายขุ่นเคือง</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+                </div>
+
+                <div className="tm-romance-sec-label is-risk">เสี่ยง</div>
+                <div className="tm-oml-list">
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomSnoop <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomSnoop <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'snoop_letters'))}
+                  >
+                    <span className="tm-oml-icon tone-indigo"><Eye size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>แอบตรวจหีบจดหมาย</span>
+                        {renderQuotaPill(state, 'romance_snoop', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">ระวังถูกจับได้หรือพบความลับบาดใจ</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomTease <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomTease <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'tease'))}
+                  >
+                    <span className="tm-oml-icon tone-gold"><Smile size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>หยอกเย้าแกล้งกัน</span>
+                        {renderQuotaPill(state, 'romance_tease', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">อาจฮาหรือโดนงอน</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`tm-oml-row ${remRomInsult <= 0 ? 'is-locked' : ''}`}
+                    disabled={remRomInsult <= 0}
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'insult'))}
+                  >
+                    <span className="tm-oml-icon tone-cinnabar"><ShieldAlert size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title">
+                        <span>ต่อว่า / ดูถูก</span>
+                        {renderQuotaPill(state, 'romance_insult', selectedNpc.id)}
+                      </div>
+                      <div className="tm-oml-sub">ทำให้ความสัมพันธ์และคุณธรรมลดลง</div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="tm-oml-row"
+                    onClick={() => runNpcAction(doRomanceAction(state, selectedNpc.id, 'breakup'))}
+                  >
+                    <span className="tm-oml-icon tone-cinnabar"><HeartCrack size={19} /></span>
+                    <div className="tm-oml-body">
+                      <div className="tm-oml-title" style={{ color: 'var(--danger-text)' }}>
+                        {selectedNpc.relation === 'crush'
+                          ? 'ตัดใจจากคนคุย'
+                          : selectedNpc.relation === 'lover'
+                            ? selectedNpc.romanceStage === 'engaged'
+                              ? 'ถอนหมั้น'
+                              : 'เลิกรา'
+                            : 'ขอหย่าขาด'}
+                      </div>
+                      <div className="tm-oml-sub">
+                        {selectedNpc.relation === 'spouse' || selectedNpc.relation === 'concubine'
+                          ? selectedNpc.hasPrenup
+                            ? 'มีหนังสือสินสอด เสียค่าธรรมเนียมน้อย'
+                            : 'อาจต้องแบ่งสินสมรส 25%'
+                          : 'ยุติความสัมพันธ์ทันที'}
+                      </div>
+                    </div>
+                    <ChevronRight size={17} className="tm-oml-chevron" />
+                  </button>
+                </div>
+              </>
+            )}
+
             {/* Clean Action Rows inside NPC Sheet */}
-            <div className="tm-oml-section-label" style={{ marginTop: '0.15rem' }}>
-              การปฏิสัมพันธ์
+            <div className="tm-oml-section-label" style={{ marginTop: '0.55rem' }}>
+              การปฏิสัมพันธ์ทั่วไป
             </div>
             <div className="tm-oml-list">
               {isInfant && (
@@ -700,32 +1166,6 @@ export const ClanTab: React.FC<ClanTabProps> = ({
                 </button>
               )}
 
-              {(selectedNpc.relation === 'spouse' || selectedNpc.relation === 'concubine') && (
-                <button
-                  type="button"
-                  className={`tm-oml-row ${state.character.age < 16 || remChild <= 0 ? 'is-locked' : ''}`}
-                  disabled={state.character.age < 16 || remChild <= 0}
-                  onClick={() => runNpcAction(tryHaveChild(state, Math.random, selectedNpc.id))}
-                >
-                  <span className={`tm-oml-icon ${state.character.age >= 16 ? 'tone-cinnabar' : 'tone-muted'}`}>
-                    <Baby size={19} />
-                  </span>
-                  <div className="tm-oml-body">
-                    <div className="tm-oml-title">
-                      {state.character.age < 16 && <Lock size={14} />}
-                      <span>กำเนิดทายาทสืบสกุล</span>
-                      {state.character.age >= 16 && renderQuotaPill(state, 'have_child')}
-                    </div>
-                    <div className="tm-oml-sub">
-                      {state.character.age < 16
-                        ? 'เปิดเมื่ออายุ 16 ปี'
-                        : `ให้กำเนิดบุตรร่วมกับ${selectedNpc.name} ถ่ายทอดพันธุกรรม`}
-                    </div>
-                  </div>
-                  <ChevronRight size={17} className="tm-oml-chevron" />
-                </button>
-              )}
-
               {selectedNpc.relation === 'child' && (
                 <>
                   <button
@@ -789,6 +1229,203 @@ export const ClanTab: React.FC<ClanTabProps> = ({
         </div>,
         document.body,
       )}
+
+      {/* Matchmaker Modal (จ้างแม่สื่อเลือกคู่ 4 คน) */}
+      <MatchmakerModal
+        open={matchmakerOpen}
+        state={state}
+        theme={theme}
+        reducedMotion={reducedMotion}
+        isAdmin={isAdmin}
+        onClose={() => setMatchmakerOpen(false)}
+        onSelectCandidate={(candidate, purpose) => {
+          onAction(hireMatchmaker(state, candidate, purpose));
+        }}
+        onSilentUpdateState={onSilentUpdateState}
+      />
+
+      {/* Betrothal Proposal Modal (สู่ขอหมั้นหมาย — เลือกของหมั้น 3 ระดับ) */}
+      {proposeNpcId && (() => {
+        const target = livingNpcs.find((n) => n.id === proposeNpcId);
+        if (!target) return null;
+        return createPortal(
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="สู่ขอหมั้นหมาย"
+            onClick={() => setProposeNpcId(null)}
+            style={{ zIndex: 150 }}
+          >
+            <div
+              className={`tm-modal-panel ${reducedMotion ? '' : 'anim-ink-reveal'}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row-between" style={{ marginBottom: '0.55rem' }}>
+                <div className="tm-row" style={{ gap: '0.4rem' }}>
+                  <Gem size={18} color="var(--accent-gold)" />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>สู่ขอหมั้นหมายกับ {target.name}</h3>
+                </div>
+                <button type="button" className="tm-icon-btn" onClick={() => setProposeNpcId(null)} aria-label="ปิดหน้าต่าง">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.65rem' }}>
+                เลือกของหมั้นแทนใจ ยิ่งล้ำค่ายิ่งเพิ่มโอกาสตอบตกลงและค่าโรแมนติก
+              </div>
+              <div className="tm-stack" style={{ gap: '0.45rem', marginBottom: '0.8rem' }}>
+                {BETROTHAL_ITEMS.map((item) => {
+                  const selected = selectedBetrothal === item.id;
+                  const canAfford = state.silver >= item.cost;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`tm-origin-card ${selected ? 'selected' : ''}`}
+                      disabled={!canAfford}
+                      style={{ textAlign: 'left', opacity: canAfford ? 1 : 0.55 }}
+                      onClick={() => setSelectedBetrothal(item.id)}
+                    >
+                      <div className="tm-row-between">
+                        <strong style={{ fontSize: '0.88rem' }}>{item.name}</strong>
+                        <span className="tm-badge tm-badge-gold">{formatCurrency(item.cost, { compact: true })}</span>
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.75rem', marginTop: 2 }}>
+                        {item.desc} · โรแมนติก +{item.romanceBonus}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="button" className="tm-btn" style={{ flex: 1 }} onClick={() => setProposeNpcId(null)}>
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-gold"
+                  style={{ flex: 1 }}
+                  disabled={
+                    state.silver < (BETROTHAL_ITEMS.find((b) => b.id === selectedBetrothal)?.cost ?? 0)
+                  }
+                  onClick={() => {
+                    const id = proposeNpcId;
+                    setProposeNpcId(null);
+                    runNpcAction(doRomanceAction(state, id, 'propose', { betrothalId: selectedBetrothal }));
+                  }}
+                >
+                  <Gem size={15} />
+                  <span>ยื่นของหมั้น</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        );
+      })()}
+
+      {/* Wedding Ceremony Modal (จัดงานมงคลวิวาห์ — 3 ระดับ + หนังสือสินสอดก่อนสมรส) */}
+      {weddingNpcId && (() => {
+        const target = livingNpcs.find((n) => n.id === weddingNpcId);
+        if (!target) return null;
+        return createPortal(
+          <div
+            className="tm-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="จัดงานมงคลวิวาห์"
+            onClick={() => setWeddingNpcId(null)}
+            style={{ zIndex: 150 }}
+          >
+            <div
+              className={`tm-modal-panel ${reducedMotion ? '' : 'anim-ink-reveal'}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 420 }}
+            >
+              <div className="tm-row-between" style={{ marginBottom: '0.55rem' }}>
+                <div className="tm-row" style={{ gap: '0.4rem' }}>
+                  <HeartHandshake size={18} color="var(--accent-cinnabar)" />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>งานมงคลวิวาห์กับ {target.name}</h3>
+                </div>
+                <button type="button" className="tm-icon-btn" onClick={() => setWeddingNpcId(null)} aria-label="ปิดหน้าต่าง">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="tm-muted" style={{ fontSize: '0.8rem', marginBottom: '0.65rem' }}>
+                เลือกรูปแบบพิธีแต่งงานและตัดสินใจเรื่องหนังสือสินสอดก่อนสมรส
+              </div>
+              <div className="tm-stack" style={{ gap: '0.45rem', marginBottom: '0.7rem' }}>
+                {WEDDING_TIERS.map((tier) => {
+                  const selected = selectedWeddingTier === tier.id;
+                  const canAfford = state.silver >= tier.cost;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      className={`tm-origin-card ${selected ? 'selected' : ''}`}
+                      disabled={!canAfford}
+                      style={{ textAlign: 'left', opacity: canAfford ? 1 : 0.55 }}
+                      onClick={() => setSelectedWeddingTier(tier.id)}
+                    >
+                      <div className="tm-row-between">
+                        <strong style={{ fontSize: '0.88rem' }}>{tier.name}</strong>
+                        <span className="tm-badge tm-badge-gold">{formatCurrency(tier.cost, { compact: true })}</span>
+                      </div>
+                      <div className="tm-muted" style={{ fontSize: '0.75rem', marginTop: 2 }}>
+                        {tier.desc} · บารมี +{tier.prestigeGain} · ความสุข +{tier.mindGain}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label
+                className="tm-card tm-row"
+                style={{ gap: '0.5rem', padding: '0.55rem 0.7rem', marginBottom: '0.8rem', cursor: 'pointer' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={withPrenup}
+                  onChange={(e) => setWithPrenup(e.target.checked)}
+                />
+                <div style={{ fontSize: '0.78rem', lineHeight: 1.4 }}>
+                  <strong>ทำหนังสือสินสอดก่อนสมรส</strong>
+                  <div className="tm-muted">แยกทรัพย์สินเดิมชัดเจน (ลดความเสียหายหากหย่าในอนาคต)</div>
+                </div>
+              </label>
+
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="button" className="tm-btn" style={{ flex: 1 }} onClick={() => setWeddingNpcId(null)}>
+                  ยังไม่พร้อม
+                </button>
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={
+                    state.silver < (WEDDING_TIERS.find((t) => t.id === selectedWeddingTier)?.cost ?? 0)
+                  }
+                  onClick={() => {
+                    const id = weddingNpcId;
+                    setWeddingNpcId(null);
+                    runNpcAction(
+                      doRomanceAction(state, id, 'wed', {
+                        weddingTierId: selectedWeddingTier,
+                        withPrenup,
+                      }),
+                    );
+                  }}
+                >
+                  <Heart size={15} />
+                  <span>จัดพิธีวิวาห์</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        );
+      })()}
     </div>
   );
 };
