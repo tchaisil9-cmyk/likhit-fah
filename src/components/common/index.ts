@@ -39,3 +39,8 @@ export {
   CurrencyPill,
   type CurrencyPillProps,
 } from './CurrencyPill';
+
+export {
+  GoogleSignInButton,
+  type GoogleSignInButtonProps,
+} from './GoogleSignInButton';
