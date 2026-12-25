@@ -12,15 +12,31 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1.5`** (Service Worker `likhit-fah-v13` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.6`** (`อัปเดตใหญ่`, Service Worker `likhit-fah-v14` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
 - **Title:** `ลิขิตฟ้า (ชะตาเหนือแผ่นดิน)` with golden `v1` pill on `TitleScreen`.
 - **Pure Thai UI (`ไทยล้วน`):** **0** player-facing Chinese characters anywhere in UI, modals, SVG labels, or share cards. **Use Western/Arabic numerals (`0-9`) everywhere — never Thai numerals (`๐-๙`).**
+  - Always use **`ภรรยารอง`** (never `อนุภรรยา` — `storage.ts` auto-heals legacy saves).
   - `src/components/common/SealBadge.tsx` renders Thai text on one centered auto-sized line (detects `/[\u0e00-\u0e7f]/`) so combining Thai vowels/tone marks never split.
 - **No skip / auto-resolve** in any minigame (exams, duels, Fan-Tan, Sic Bo, Pai Gow, caravan haggle, 4 career minigames).
-- **Per-activity yearly quotas** — never introduce a shared `แรงกาย` / AP / stamina pool.
+- **Per-activity yearly quotas** — never introduce a shared `แรงกาย` / AP / stamina pool. Romance quotas are **per-NPC** (`${key}:${npcId}`).
+- **Safe Save Slot Allocation & Death Rewind (`src/App.tsx`, `src/engine/yearEngine.ts`):**
+  - Never hardcode `slotId: 'slot1'` when starting/randomizing a new life. Use `findEmptyCloudSlot(isAdmin)`, prompt the pre-creation slot picker if full (`3/3` normal, `5/5` admin), and keep `BirthSummaryModal` previews strictly in-memory until the player clicks `เริ่มใช้ชีวิต`.
+  - `MAX_DEATH_REWINDS = 3` per life for normal players, unlimited for effective admins (`isAdmin`).
+- **Admin Power Toggle (`isRealAdmin` vs `isAdmin`):**
+  - `isRealAdmin = Boolean(profile?.is_admin)` (keeps hidden slots 4–5 safe in `flushCloudUpload` / `handleContinueAutoSave` and shows the toggle card in `บัญชี (ออนไลน์)`).
+  - `isAdmin = isRealAdmin && !adminTestAsPlayer` (`localStorage: tm_admin_as_player`) — controls Dev Mode, Admin Dashboard, 5-slot UI/picker, unlimited death rewinds, and unlimited matchmaker rerolls.
+- **Romance, Matchmaker & Kinship Locks (`src/engine/romanceActions.ts`, `src/components/common/FamilyTreeView.tsx`):**
+  - 4-stage romance: `คนคุย → คนรัก → คู่หมั้น → แต่งงาน` with 3 betrothal/wedding tiers, prenup, and 1-year pregnancy cycle (`pregnant: true` → delivers next year + `BabyNamingModal`).
+  - Matchmaker (`จ้างแม่สื่อ`, `matchmaker_hire: 1`/yr, `แนะนำคนใหม่` 1/yr regular / unlimited admin): if `hasSpouse`, hide `หาคนคุย` and Matchmaker offers **`ภรรยารอง`** only; if no spouse, Matchmaker offers **`คนคุย`** only.
+  - Family tree lives under `ความสัมพันธ์ → ผังตระกูล` (capped at `รุ่นทวด`, children nested under mother `motherId`, siblings share `รุ่น`, twins vs half-siblings via `getNpcRelationLabelTh`).
+- **Critical Gotchas (Learned in v1.6):**
+  - `ANCIENT_SURNAMES` entries are `{ th, hanzi }` — always access `.th` (never interpolate the object directly).
+  - `appendLog` caps at `maxKeep = 220` — detect new log entries by comparing the last log's `.id`, **never** `next.logs.length > prev.logs.length`.
+  - Use `HighlightText` for golden-bold (jade/cinnabar semantic) inline highlights in `ActivityOutcomeModal`, `EventModal`, and `FateTab`.
+  - When writing tests for unconfigured Supabase branches (e.g. `googleIdentity.test.ts`), mock `supabaseClient.getSupabase` to return `null` so tests pass even when `.env.local` exists.
 - **Unified customizable SVG portraits** (`src/components/common/ChinesePortrait.tsx`) with escalating Qi Aura VFX (Realm `0`–`5`). Do NOT revert to static cropped WebP portraits. See sibling skill `wuxia-svg-aura-vfx`.
 - **10 real ink-wash WebP wealth assets** in `public/images/wealth/` (5 business + 5 property), always resolved via `import.meta.env.BASE_URL`.
 - **Single sources of truth (`src/engine/`):**
@@ -35,11 +51,11 @@ Current Version: **`v1.5`** (Service Worker `likhit-fah-v13` in `public/sw.js`, 
   - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
 - **Dev Mode Admin-Only Lock:** Dev Mode button in `DrawerMenu`, floating `Dev` FAB, `DevPanelModal`, and `Ctrl+Shift+D`/`Alt+D` hotkey are **strictly hidden/blocked unless `profile?.is_admin === true`**.
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
-- **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1` → `v1.1` → `v1.2` → `v1.3` ...) across:
-  1. `src/data/changelog.ts` (`APP_VERSION` + prepend new release entry to `CHANGELOG_RELEASES`)
+- **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1.5` → `v1.6` → `v1.7` ...) across:
+  1. `src/data/changelog.ts` (`APP_VERSION` + prepend new release entry to `CHANGELOG_RELEASES` **including `size: 'small' | 'medium' | 'large'`** → `อัปเดตเล็ก` / `อัปเดตกลาง` / `อัปเดตใหญ่`)
   2. `package.json` (`"version": "X.Y.0"`)
   3. `src/utils/sentry.ts` (`release: 'likhit-fah@X.Y.0'`)
-  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v9` → `likhit-fah-v10`)
+  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v14` → `likhit-fah-v15`)
   Then run `typecheck`, `test`, `build`, commit & push to `main`, and publish `dist/` to `gh-pages`.
 
 ## 2. Quick Start & Commands (PC — macOS / Windows / Linux)
@@ -48,7 +64,7 @@ Current Version: **`v1.5`** (Service Worker `likhit-fah-v13` in `public/sw.js`, 
 npm install
 npm run dev          # http://127.0.0.1:5173 (Dev Mode: ?dev=1)
 npm run typecheck    # tsc --noEmit
-npm test             # vitest run (13 test files / 68+ tests)
+npm test             # vitest run (19 test files / 91+ tests)
 npm run build        # tsc --noEmit && vite build
 npm run preview      # http://127.0.0.1:4173
 ```
@@ -75,19 +91,23 @@ src/
     helpers.ts                # isImprisoned(), stats, clan/court helpers
     legacyEngine.ts           # Will, inheritance, multi-generation play
     minigames.ts              # Exam, duel, Fan-Tan, Sic Bo, Pai Gow (+ Qi cheat), haggle/caravan
-    yearEngine.ts             # Yearly tick, salary, interest, living costs, aging
+    romanceActions.ts         # 4-stage romance, per-NPC quotas, matchmaker, pregnancy
+    yearEngine.ts             # Yearly tick, fertility by age, NPC/parent births, death rewind
   data/
+    changelog.ts              # APP_VERSION + CHANGELOG_RELEASES (with size: small|medium|large)
     court.ts, commerce.ts, martial.ts, health.ts, names.ts, origins.ts,
     regions.ts, titles.ts, achievements.ts, events/*.ts (9 files)
   utils/
     storage.ts                # localStorage saves (5 slots), Export/Import JSON, migrateState (v2)
+    cloudService.ts           # Supabase auth, 3/5-slot cloud sync, backups RPC, admin API, realtime
+    googleIdentity.ts         # Google Direct Sign-In (GIS + ID token) scaffold
     audio.ts, music.ts        # Procedural Web Audio SFX + dynamic BGM
-    currency.ts, rng.ts, shareCard.ts
+    currency.ts, rng.ts, shareCard.ts, sentry.ts
   components/
-    common/                   # ChinesePortrait (SVG+VFX), AppearanceEditor, SealBadge, SceneBanner
-    screens/                  # TitleScreen (v1), CreateScreen, GameShell
+    common/                   # ChinesePortrait, FamilyTreeView, HighlightText, AppearanceEditor, SealBadge, SceneBanner, GoogleSignInButton
+    screens/                  # TitleScreen, CreateScreen, GameShell
     tabs/                     # LifeTab, WorkTab, WealthTab, ClanTab, ActivitiesTab, CourtTab, JianghuTab, FateTab
-    modals/                   # MinigameModal, CareerMinigameModal, PrisonPanel, DevPanelModal, DrawerMenu, etc.
+    modals/                   # MatchmakerModal, BabyNamingModal, AccountCloudSection, AdminDashboardModal, ChangelogModal, MinigameModal, etc.
   styles/                     # theme.css, app.css, animations.css
   __tests__/                  # Vitest unit & regression suites (incl. qa_polish.test.ts)
 public/
@@ -107,12 +127,13 @@ Before declaring any feature complete (or before deploying):
    - Confirm **`0` Chinese characters** in rendered DOM.
    - Visually inspect screenshots before finishing.
 4. On GitHub Pages deploy (only when user says **`อัพขึ้น`**):
-   - Increment the game version (`v1` → `v1.1` → `v1.2` ...) in `TitleScreen.tsx`, `package.json`, and `src/utils/sentry.ts`.
+   - Increment the game version (`v1.6` → `v1.7` ...) in `src/data/changelog.ts` (including `size`), `package.json`, and `src/utils/sentry.ts`.
    - Bump `CACHE_NAME` in `public/sw.js`.
    - Run `typecheck`, `test`, and `build` (`dist/`).
    - Push `main` and publish `dist/` to `gh-pages` branch.
 
-## 5. Related Skills & Next Planned Feature
+## 5. Related Skills & Current Backend
 
 - **SVG Portraits & Qi Aura VFX:** `.agents/skills/wuxia-svg-aura-vfx/SKILL.md`
-- **Online Login / Cloud Saves / Logs (Supabase, not started yet):** `.agents/skills/likhit-fah-supabase/SKILL.md`
+- **Live Supabase Backend (Sync, Backups, Realtime, Admin, Security):** `.agents/skills/likhit-fah-supabase/SKILL.md`
+- **Planned Auth Upgrade:** `docs/google-direct-signin-plan.md` (GIS + ID token scaffold added in `f1ff247`)
