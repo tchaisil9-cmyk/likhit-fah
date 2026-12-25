@@ -279,6 +279,41 @@ export async function signInWithGoogle(): Promise<{ ok: boolean; error?: string 
   }
 }
 
+/**
+ * Direct Google Sign-In using an ID token returned by Google Identity Services (GIS).
+ * Avoids redirecting users through the `*.supabase.co` callback URL.
+ */
+export async function signInWithGoogleIdToken(
+  idToken: string,
+  rawNonce: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { ok: false, error: 'ยังไม่ได้ตั้งค่าระบบออนไลน์ (กรุณาระบุค่า Supabase)' };
+  }
+  const cleanToken = idToken.trim();
+  const cleanNonce = rawNonce.trim();
+  if (!cleanToken || !cleanNonce) {
+    return { ok: false, error: 'ข้อมูลยืนยันตัวตนจาก Google ไม่ครบถ้วน กรุณาลองใหม่' };
+  }
+  try {
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: cleanToken,
+      nonce: cleanNonce,
+    });
+    if (error) {
+      return { ok: false, error: `ไม่สามารถยืนยันตัวตน Google ได้: ${error.message}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการยืนยันตัวตน Google',
+    };
+  }
+}
+
 export async function signOutAccount(): Promise<{ ok: boolean; error?: string }> {
   const supabase = getSupabase();
   if (!supabase) return { ok: true };

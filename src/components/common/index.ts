@@ -48,3 +48,8 @@ export {
 } from './FamilyTreeView';
 
 export { HighlightText } from './HighlightText';
+
+export {
+  GoogleSignInButton,
+  type GoogleSignInButtonProps,
+} from './GoogleSignInButton';
