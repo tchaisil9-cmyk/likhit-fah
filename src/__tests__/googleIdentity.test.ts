@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createOAuthNoncePair,
   getGoogleClientId,
   sha256Hex,
 } from '../utils/googleIdentity';
 import { signInWithGoogleIdToken } from '../utils/cloudService';
+import * as supabaseClient from '../utils/supabaseClient';
 
 describe('Google Identity Services scaffold', () => {
   it('hashes strings with standard SHA-256 hex digest', async () => {
@@ -32,8 +33,13 @@ describe('Google Identity Services scaffold', () => {
   });
 
   it('returns Thai error safely when Supabase is not configured', async () => {
-    const res = await signInWithGoogleIdToken('dummy-token', 'dummy-nonce');
-    expect(res.ok).toBe(false);
-    expect(res.error).toContain('ยังไม่ได้ตั้งค่าระบบออนไลน์');
+    const spy = vi.spyOn(supabaseClient, 'getSupabase').mockReturnValue(null);
+    try {
+      const res = await signInWithGoogleIdToken('dummy-token', 'dummy-nonce');
+      expect(res.ok).toBe(false);
+      expect(res.error).toContain('ยังไม่ได้ตั้งค่าระบบออนไลน์');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
