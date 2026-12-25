@@ -311,23 +311,23 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                   </span>
                 </div>
                 <div className="tm-row-between">
-                  <span>เปิดหน้ากิจกรรม</span>
+                  <span>เปิดหน้าชีวิต</span>
                   <kbd className="tm-kbd">1</kbd>
                 </div>
                 <div className="tm-row-between">
-                  <span>เปิดหน้าราชสำนัก</span>
+                  <span>เปิดหน้าการงาน</span>
                   <kbd className="tm-kbd">2</kbd>
                 </div>
                 <div className="tm-row-between">
-                  <span>เปิดหน้ายุทธภพ</span>
+                  <span>เปิดหน้าทรัพย์สิน</span>
                   <kbd className="tm-kbd">3</kbd>
                 </div>
                 <div className="tm-row-between">
-                  <span>เปิดหน้าสัมพันธ์</span>
+                  <span>เปิดหน้าความสัมพันธ์</span>
                   <kbd className="tm-kbd">4</kbd>
                 </div>
                 <div className="tm-row-between">
-                  <span>เปิดหน้าทรัพย์สิน</span>
+                  <span>เปิดหน้ากิจกรรม</span>
                   <kbd className="tm-kbd">5</kbd>
                 </div>
                 <div className="tm-row-between">

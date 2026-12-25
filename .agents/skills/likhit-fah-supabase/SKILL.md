@@ -7,7 +7,7 @@ description: >-
   auth, cloud saves, backups, telemetry logs, leaderboard, or admin features.
 ---
 
-# ลิขิตฟ้า — Supabase Online Backend Reference (`v1.6` Live)
+# ลิขิตฟ้า — Supabase Online Backend Reference (`v1.7` Live — Schema same as `v1.6`)
 
 Project ID: `znrsjbevmrsvvrgvfbrl` (`ap-southeast-1`, `https://znrsjbevmrsvvrgvfbrl.supabase.co`)
 Local Env: `.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable key, **gitignored — never commit `.env*` or expose `service_role`**).
@@ -53,6 +53,7 @@ Local Env: `.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (p
 - `subscribeToRealtimeUpdates()` pushes instant `admin_messages` and admin save edits (`admin_edited_at` changed; defers cleanly if player is inside a minigame).
 - **Planned Auth Upgrade:** `docs/google-direct-signin-plan.md` — Google Identity Services (`src/utils/googleIdentity.ts` + `GoogleSignInButton.tsx`) is scaffolded and ready to wire up when `VITE_GOOGLE_CLIENT_ID` is configured.
 - **Note for tests:** When `.env.local` exists locally, `getSupabase()` returns a live client. Always mock `supabaseClient.getSupabase` to return `null` inside tests covering the unconfigured offline branch (see `src/__tests__/googleIdentity.test.ts`).
+- **Note for `supabase_mcp` RLS edits:** Prefer `ALTER POLICY ...` over `DROP POLICY / CREATE POLICY` when modifying existing RLS policies via MCP `execute_sql` (`DROP/CREATE POLICY` can time out on the MCP gateway, whereas `ALTER POLICY` and `ALTER TABLE ... ADD CONSTRAINT ... NOT VALID` complete in `< 1s`).
 
 ## 5. Free-Tier Capacity Snapshot (`25 ธ.ค. 2026`)
 

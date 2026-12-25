@@ -12,7 +12,7 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1.6`** (`อัปเดตใหญ่`, Service Worker `likhit-fah-v14` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.7`** (`อัปเดตกลาง`, Service Worker `likhit-fah-v15` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 
@@ -39,6 +39,12 @@ Current Version: **`v1.6`** (`อัปเดตใหญ่`, Service Worker `l
   - When writing tests for unconfigured Supabase branches (e.g. `googleIdentity.test.ts`), mock `supabaseClient.getSupabase` to return `null` so tests pass even when `.env.local` exists.
 - **Unified customizable SVG portraits** (`src/components/common/ChinesePortrait.tsx`) with escalating Qi Aura VFX (Realm `0`–`5`). Do NOT revert to static cropped WebP portraits. See sibling skill `wuxia-svg-aura-vfx`.
 - **10 real ink-wash WebP wealth assets** in `public/images/wealth/` (5 business + 5 property), always resolved via `import.meta.env.BASE_URL`.
+- **Desktop ↔ Mobile UI Parity Lock (`src/components/screens/GameShell.tsx`, `src/styles/app.css`):**
+  - Single unified `GAME_TABS` (`ชีวิต · การงาน · ทรัพย์สิน · ความสัมพันธ์ · กิจกรรม`), single `activeTab` state, and single `renderActiveTabPanel(isDesktop: boolean)` used by BOTH mobile and desktop (never split tab JSX or duplicate feature paths).
+  - Keyboard shortcuts `1–5` and `Tab`/`Shift+Tab` use physical `e.code` and match `GAME_TABS` order (sync `DrawerMenu.tsx` cheat sheet whenever changing tabs).
+  - `LifeTab` accepts `hideCenterDuplicates={isDesktop}` so desktop center column stays the sole owner of `SceneBanner` and full `JournalTimeline` while the right `ชีวิต` tab renders `สรุปชีวิตตอนนี้` + illnesses + quick buttons.
+  - Matching controls on both desktop & mobile: Golden Ticker Strip (`renderTickerStrip()` — inside `.tm-desk-ticker-wrap` on desktop), Ghost Mode pill (`.tm-mobile-ghost-pill` on mobile), Achievements star shortcut (`ตราความสำเร็จ`), and **one single Undo button** beside `โตขึ้นอีกปี` (no duplicate left-column Undo on desktop).
+  - Weighted `.tm-desk-tabs` (`0.78fr 0.92fr 1fr 1.38fr 0.92fr`) prevents `ความสัมพันธ์` from overflowing at `1024px–1440px`.
 - **Single sources of truth (`src/engine/`):**
   - `isImprisoned(state)` — guards desktop Age-Up/Undo, hotkeys (`Space`/`Enter`/`Ctrl+Z`), official salary, palace allowance, and new `annualCase`.
   - `HEIRLOOM_SELL_RATIO` (`0.85`) — shared between `sellHeirloom` payout and `WealthTab.tsx` display.
@@ -51,11 +57,11 @@ Current Version: **`v1.6`** (`อัปเดตใหญ่`, Service Worker `l
   - `.tm-dev-fab` stays a compact bottom-right floating pill (never overlaps the golden ticker strip).
 - **Dev Mode Admin-Only Lock:** Dev Mode button in `DrawerMenu`, floating `Dev` FAB, `DevPanelModal`, and `Ctrl+Shift+D`/`Alt+D` hotkey are **strictly hidden/blocked unless `profile?.is_admin === true`**.
 - **GitHub Deploy Rule:** **Never** push or deploy to GitHub / GitHub Pages unless the user explicitly says **`อัพขึ้น`**.
-- **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1.5` → `v1.6` → `v1.7` ...) across:
+- **Version Bump Rule on Every `อัพขึ้น`:** Increment the game version sequentially (`v1.7` → `v1.8` ...) across:
   1. `src/data/changelog.ts` (`APP_VERSION` + prepend new release entry to `CHANGELOG_RELEASES` **including `size: 'small' | 'medium' | 'large'`** → `อัปเดตเล็ก` / `อัปเดตกลาง` / `อัปเดตใหญ่`)
   2. `package.json` (`"version": "X.Y.0"`)
   3. `src/utils/sentry.ts` (`release: 'likhit-fah@X.Y.0'`)
-  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v14` → `likhit-fah-v15`)
+  4. `public/sw.js` (`CACHE_NAME` bumped sequentially, e.g., `likhit-fah-v15` → `likhit-fah-v16`)
   Then run `typecheck`, `test`, `build`, commit & push to `main`, and publish `dist/` to `gh-pages`.
 
 ## 2. Quick Start & Commands (PC — macOS / Windows / Linux)
@@ -68,6 +74,11 @@ npm test             # vitest run (19 test files / 91+ tests)
 npm run build        # tsc --noEmit && vite build
 npm run preview      # http://127.0.0.1:4173
 ```
+
+### PC Windows Shell Notes
+
+- PowerShell execution policy blocks `npm.ps1` → always use **`npm.cmd`** (`npm.cmd run dev`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`).
+- Local Windows helper scripts (`start_web.bat`, `stop_web.bat`) and the `README.md` launcher note are kept intentionally untracked/unstaged on PC.
 
 ### Android Sandbox Notes (if resuming on Antigravity Android)
 
@@ -127,7 +138,7 @@ Before declaring any feature complete (or before deploying):
    - Confirm **`0` Chinese characters** in rendered DOM.
    - Visually inspect screenshots before finishing.
 4. On GitHub Pages deploy (only when user says **`อัพขึ้น`**):
-   - Increment the game version (`v1.6` → `v1.7` ...) in `src/data/changelog.ts` (including `size`), `package.json`, and `src/utils/sentry.ts`.
+   - Increment the game version (`v1.7` → `v1.8` ...) in `src/data/changelog.ts` (including `size`), `package.json`, and `src/utils/sentry.ts`.
    - Bump `CACHE_NAME` in `public/sw.js`.
    - Run `typecheck`, `test`, and `build` (`dist/`).
    - Push `main` and publish `dist/` to `gh-pages` branch.

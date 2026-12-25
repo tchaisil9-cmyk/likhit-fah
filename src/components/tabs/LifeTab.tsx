@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { SceneBanner, WarningBanner } from '../common';
 import { JournalTimeline } from './FateTab';
-import { ILLNESSES } from '../../data';
+import { ILLNESSES, QI_REALM_MAP, REGIONS, SEASON_META, ERA_MOOD_META } from '../../data';
 import {
   getLifeStageThaiLabel,
   treatCondition,
@@ -24,6 +24,8 @@ export interface LifeTabProps {
   reducedMotion: boolean;
   onAction: (result: ActionResult) => void;
   onOpenTab: (tab: 'life' | 'work' | 'wealth' | 'relations' | 'activities') => void;
+  /** On desktop the center column already renders the full JournalTimeline and SceneBanner. */
+  hideCenterDuplicates?: boolean;
 }
 
 export const LifeTab: React.FC<LifeTabProps> = ({
@@ -35,6 +37,7 @@ export const LifeTab: React.FC<LifeTabProps> = ({
   reducedMotion,
   onAction,
   onOpenTab,
+  hideCenterDuplicates = false,
 }) => {
   const { age } = state.character;
   const stageLabel = getLifeStageThaiLabel(age);
@@ -67,19 +70,63 @@ export const LifeTab: React.FC<LifeTabProps> = ({
         />
       )}
 
-      {/* Clean Journal Timeline (Top, like One More Life screenshot #2) */}
-      <div className="tm-card" style={{ padding: '0.65rem 0.78rem' }}>
-        <JournalTimeline logs={state.logs.slice(-8)} />
-      </div>
+      {!hideCenterDuplicates ? (
+        <>
+          {/* Clean Journal Timeline (Top, like One More Life screenshot #2) */}
+          <div className="tm-card" style={{ padding: '0.65rem 0.78rem' }}>
+            <JournalTimeline logs={state.logs.slice(-8)} />
+          </div>
 
-      {/* Live Illustrated Scene Banner with Player Inside! */}
-      <SceneBanner
-        state={state}
-        wardrobe={wardrobe}
-        expression={expression}
-        theme={theme}
-        reducedMotion={reducedMotion}
-      />
+          {/* Live Illustrated Scene Banner with Player Inside! */}
+          <SceneBanner
+            state={state}
+            wardrobe={wardrobe}
+            expression={expression}
+            theme={theme}
+            reducedMotion={reducedMotion}
+          />
+        </>
+      ) : (
+        <div className="tm-card tm-stack" style={{ gap: '0.45rem' }}>
+          <h2 className="tm-oml-heading" style={{ margin: 0 }}>สรุปชีวิตตอนนี้</h2>
+          <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+            <span className="tm-muted">ราชวงศ์และยุคสมัย</span>
+            <strong>{state.dynasty.name} · {ERA_MOOD_META[state.dynasty.mood].label}</strong>
+          </div>
+          <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+            <span className="tm-muted">ถิ่นที่อยู่ / ฤดู</span>
+            <strong>{REGIONS[state.character.regionId].shortTitle} · {SEASON_META[state.dynasty.season].label}</strong>
+          </div>
+          <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+            <span className="tm-muted">รุ่นตระกูล / วัย</span>
+            <strong>รุ่นที่ {state.generation} · อายุ {age} ปี ({stageLabel})</strong>
+          </div>
+          <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+            <span className="tm-muted">ตำแหน่ง / ขั้นลมปราณ</span>
+            <strong>
+              {state.court.officeRank !== 0 ? state.court.officeTitle : QI_REALM_MAP[state.jianghu.qiRealm].name}
+            </strong>
+          </div>
+          <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
+            <span className="tm-muted">ความมั่นคงแผ่นดิน</span>
+            <strong>{state.dynasty.stability}%</strong>
+          </div>
+          <div className="tm-row tm-wrap" style={{ gap: '0.35rem', paddingTop: '0.2rem' }}>
+            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('work')}>
+              การงาน
+            </button>
+            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('wealth')}>
+              ทรัพย์สิน
+            </button>
+            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('relations')}>
+              ความสัมพันธ์
+            </button>
+            <button type="button" className="tm-btn tm-btn-sm tm-btn-primary" style={{ flex: 1 }} onClick={() => onOpenTab('activities')}>
+              กิจกรรม
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Active illness / poison card if sick */}
       {state.character.conditions.length > 0 && (

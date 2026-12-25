@@ -7,8 +7,6 @@ import {
   CalendarPlus,
   ChevronDown,
   ChevronUp,
-  Coins,
-  Crown,
   Ghost,
   Heart,
   MapPin,
@@ -35,8 +33,6 @@ import { JournalTimeline } from '../tabs/FateTab';
 import { LifeTab } from '../tabs/LifeTab';
 import { WorkTab } from '../tabs/WorkTab';
 import { ActivitiesTab } from '../tabs/ActivitiesTab';
-import { CourtTab } from '../tabs/CourtTab';
-import { JianghuTab } from '../tabs/JianghuTab';
 import { ClanTab } from '../tabs/ClanTab';
 import { WealthTab, type WealthSubView } from '../tabs/WealthTab';
 import { QuestsModal } from '../modals/QuestsModal';
@@ -88,24 +84,12 @@ export interface GameShellProps {
   onSilentUpdateState?: (next: GameState) => void;
 }
 
-const MOBILE_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'life', label: 'ชีวิต', icon: <BookOpen size={19} /> },
-  { id: 'work', label: 'การงาน', icon: <Briefcase size={19} /> },
-  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Backpack size={19} /> },
-  { id: 'relations', label: 'ความสัมพันธ์', icon: <Users size={19} /> },
-  { id: 'activities', label: 'กิจกรรม', icon: <Target size={19} /> },
-];
-
-const DESKTOP_RIGHT_TABS: {
-  id: 'activities' | 'court' | 'jianghu' | 'clan' | 'wealth';
-  label: string;
-  icon: React.ReactNode;
-}[] = [
-  { id: 'activities', label: 'กิจกรรม', icon: <Target size={17} /> },
-  { id: 'court', label: 'ราชสำนัก', icon: <Crown size={17} /> },
-  { id: 'jianghu', label: 'ยุทธภพ', icon: <Swords size={17} /> },
-  { id: 'clan', label: 'สัมพันธ์', icon: <Users size={17} /> },
-  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Coins size={17} /> },
+const GAME_TABS: { id: GameTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'life', label: 'ชีวิต', icon: <BookOpen size={18} /> },
+  { id: 'work', label: 'การงาน', icon: <Briefcase size={18} /> },
+  { id: 'wealth', label: 'ทรัพย์สิน', icon: <Backpack size={18} /> },
+  { id: 'relations', label: 'ความสัมพันธ์', icon: <Users size={18} /> },
+  { id: 'activities', label: 'กิจกรรม', icon: <Target size={18} /> },
 ];
 
 export const GameShell: React.FC<GameShellProps> = ({
@@ -132,14 +116,12 @@ export const GameShell: React.FC<GameShellProps> = ({
   onSilentUpdateState,
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
-  const [desktopRightTab, setDesktopRightTab] = useState<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'>('activities');
   const [wealthSubView, setWealthSubView] = useState<WealthSubView>('hub');
   const [statsExpanded, setStatsExpanded] = useState(false);
 
   const handleOpenCaravan = () => {
     setWealthSubView('caravan');
     setActiveTab('wealth');
-    setDesktopRightTab('wealth');
   };
 
   useEffect(() => {
@@ -147,10 +129,8 @@ export const GameShell: React.FC<GameShellProps> = ({
     if (navRequest.target === 'caravan') {
       setWealthSubView('caravan');
       setActiveTab('wealth');
-      setDesktopRightTab('wealth');
     } else if (navRequest.target === 'exam') {
       setActiveTab('work');
-      setDesktopRightTab('court');
     }
   }, [navRequest]);
   const [questsOpen, setQuestsOpen] = useState(false);
@@ -217,31 +197,18 @@ export const GameShell: React.FC<GameShellProps> = ({
 
   // Global keyboard shortcuts using physical e.code so they work on BOTH Thai & English layouts
   useEffect(() => {
-    const TAB_ORDER: Array<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'> = [
-      'activities',
-      'court',
-      'jianghu',
-      'clan',
-      'wealth',
-    ];
-    const DIGIT_TO_TAB: Record<string, 'activities' | 'court' | 'jianghu' | 'clan' | 'wealth'> = {
-      Digit1: 'activities',
-      Numpad1: 'activities',
-      Digit2: 'court',
-      Numpad2: 'court',
-      Digit3: 'jianghu',
-      Numpad3: 'jianghu',
-      Digit4: 'clan',
-      Numpad4: 'clan',
-      Digit5: 'wealth',
-      Numpad5: 'wealth',
-    };
-    const DESK_TO_MOBILE_TAB: Record<'activities' | 'court' | 'jianghu' | 'clan' | 'wealth', GameTab> = {
-      activities: 'activities',
-      court: 'work',
-      jianghu: 'work',
-      clan: 'relations',
-      wealth: 'wealth',
+    const TAB_ORDER: GameTab[] = ['life', 'work', 'wealth', 'relations', 'activities'];
+    const DIGIT_TO_TAB: Record<string, GameTab> = {
+      Digit1: 'life',
+      Numpad1: 'life',
+      Digit2: 'work',
+      Numpad2: 'work',
+      Digit3: 'wealth',
+      Numpad3: 'wealth',
+      Digit4: 'relations',
+      Numpad4: 'relations',
+      Digit5: 'activities',
+      Numpad5: 'activities',
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -264,26 +231,23 @@ export const GameShell: React.FC<GameShellProps> = ({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isInput || modalOpen || questsOpen || travelSheetOpen || charDetailOpen) return;
 
-      // 1-5 jump directly to desktop tabs (works on Thai & English layouts)
+      // 1-5 jump directly to tabs (same order on mobile & desktop, works on Thai & English layouts)
       const mappedTab = DIGIT_TO_TAB[e.code];
       if (mappedTab) {
         if (imprisoned) return;
         e.preventDefault();
-        setDesktopRightTab(mappedTab);
-        setActiveTab(DESK_TO_MOBILE_TAB[mappedTab]);
+        setActiveTab(mappedTab);
         return;
       }
 
-      // Tab / Shift+Tab cycles right-side tabs in a loop
+      // Tab / Shift+Tab cycles tabs in a loop
       if (e.code === 'Tab') {
         if (imprisoned) return;
         e.preventDefault();
-        setDesktopRightTab((prev) => {
+        setActiveTab((prev) => {
           const idx = TAB_ORDER.indexOf(prev);
           const step = e.shiftKey ? -1 : 1;
-          const next = TAB_ORDER[(idx + step + TAB_ORDER.length) % TAB_ORDER.length];
-          setActiveTab(DESK_TO_MOBILE_TAB[next]);
-          return next;
+          return TAB_ORDER[(idx + step + TAB_ORDER.length) % TAB_ORDER.length];
         });
         return;
       }
@@ -305,25 +269,58 @@ export const GameShell: React.FC<GameShellProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canUndo, imprisoned, modalOpen, questsOpen, travelSheetOpen, charDetailOpen, onAdvanceYear, onToggleSound, onToggleTheme, onUndoYear]);
 
-  const renderDesktopRightPanel = () => {
-    switch (desktopRightTab) {
-      case 'activities':
+  const renderTickerStrip = () => (
+    <div
+      className={`tm-ticker-strip ${reducedMotion ? 'is-static' : ''}`}
+      role="region"
+      aria-label="ข่าวสารแผ่นดิน"
+    >
+      <div className="tm-ticker-track">
+        {tickerItems.map((txt, idx) => (
+          <span key={`t1-${idx}`} className="tm-ticker-item">{txt}</span>
+        ))}
+        {!reducedMotion && tickerItems.map((txt, idx) => (
+          <span key={`t2-${idx}`} className="tm-ticker-item" aria-hidden="true">{txt}</span>
+        ))}
+      </div>
+    </div>
+  );
+
+  const renderActiveTabPanel = (isDesktop: boolean) => {
+    switch (activeTab) {
+      case 'life':
         return (
-          <ActivitiesTab
+          <LifeTab
+            state={state}
+            warnings={warnings}
+            wardrobe={wardrobe.preset}
+            expression={expression}
+            theme={theme}
+            reducedMotion={reducedMotion}
+            onAction={onAction}
+            onOpenTab={setActiveTab}
+            hideCenterDuplicates={isDesktop}
+          />
+        );
+      case 'work':
+        return (
+          <WorkTab
             state={state}
             reducedMotion={reducedMotion}
             onAction={onAction}
-            onOpenTravel={() => setTravelSheetOpen(true)}
-            onOpenCustomize={() => onOpenDrawer('appearance')}
-            onToggleRoutine={onToggleRoutine}
-            onOpenCaravan={handleOpenCaravan}
+            onOpenTab={setActiveTab}
           />
         );
-      case 'court':
-        return <CourtTab state={state} onAction={onAction} />;
-      case 'jianghu':
-        return <JianghuTab state={state} reducedMotion={reducedMotion} onAction={onAction} />;
-      case 'clan':
+      case 'wealth':
+        return (
+          <WealthTab
+            state={state}
+            onAction={onAction}
+            initialSubView={wealthSubView}
+            onSubViewChange={setWealthSubView}
+          />
+        );
+      case 'relations':
         return (
           <ClanTab
             state={state}
@@ -335,13 +332,16 @@ export const GameShell: React.FC<GameShellProps> = ({
             onSilentUpdateState={onSilentUpdateState}
           />
         );
-      case 'wealth':
+      case 'activities':
         return (
-          <WealthTab
+          <ActivitiesTab
             state={state}
+            reducedMotion={reducedMotion}
             onAction={onAction}
-            initialSubView={wealthSubView}
-            onSubViewChange={setWealthSubView}
+            onOpenTravel={() => setTravelSheetOpen(true)}
+            onOpenCustomize={() => onOpenDrawer('appearance')}
+            onToggleRoutine={onToggleRoutine}
+            onOpenCaravan={handleOpenCaravan}
           />
         );
     }
@@ -418,61 +418,64 @@ export const GameShell: React.FC<GameShellProps> = ({
         </header>
 
         {/* Atmospheric Character Banner (Circular Avatar + Cash Big Right) */}
-        <div className={`tm-char-banner era-${state.dynasty.mood}`}>
-          <button
-            type="button"
-            className="tm-char-banner-btn"
-            onClick={() => setCharDetailOpen(true)}
-            aria-label="เปิดข้อมูลตัวละคร"
-          >
-            <div className={`tm-char-avatar-ring ${state.jianghu.qiRealm >= 2 ? `tm-qi-avatar-${state.jianghu.qiRealm}` : ''}`.trim()}>
-              <ChinesePortrait
-                dna={state.appearance}
-                age={state.character.age}
-                gender={state.character.gender}
-                expression={expression}
-                wardrobe={wardrobe.preset}
-                qiRealm={state.jianghu.qiRealm}
-                disguisedAsMale={state.court.disguisedAsMale}
-                size={54}
-                theme={theme}
-                showFrame={false}
-                showQiAura={false}
-                reducedMotion={reducedMotion}
-              />
-            </div>
-
-            <div className="tm-char-info">
-              <div className="tm-char-name">
-                {state.character.fullName}
+        <div
+          className={`tm-char-banner era-${state.dynasty.mood}`}
+          style={isGhostMode ? { flexDirection: 'column', alignItems: 'flex-start', gap: '0.35rem' } : undefined}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem', width: '100%' }}>
+            <button
+              type="button"
+              className="tm-char-banner-btn"
+              onClick={() => setCharDetailOpen(true)}
+              aria-label="เปิดข้อมูลตัวละคร"
+            >
+              <div className={`tm-char-avatar-ring ${state.jianghu.qiRealm >= 2 ? `tm-qi-avatar-${state.jianghu.qiRealm}` : ''}`.trim()}>
+                <ChinesePortrait
+                  dna={state.appearance}
+                  age={state.character.age}
+                  gender={state.character.gender}
+                  expression={expression}
+                  wardrobe={wardrobe.preset}
+                  qiRealm={state.jianghu.qiRealm}
+                  disguisedAsMale={state.court.disguisedAsMale}
+                  size={54}
+                  theme={theme}
+                  showFrame={false}
+                  showQiAura={false}
+                  reducedMotion={reducedMotion}
+                />
               </div>
-              <div className="tm-char-sub">
-                {state.character.age} ปี · {genderLabel} · {roleShort} · {region.shortTitle}
-              </div>
-            </div>
-          </button>
 
-          <CurrencyPill
-            amount={state.silver}
-            sublabel={`ปีที่ ${state.dynasty.reignYear} · ${seasonMeta.label}`}
-          />
+              <div className="tm-char-info">
+                <div className="tm-char-name">
+                  {state.character.fullName}
+                </div>
+                <div className="tm-char-sub">
+                  {state.character.age} ปี · {genderLabel} · {roleShort} · {region.shortTitle}
+                </div>
+              </div>
+            </button>
+
+            <CurrencyPill
+              amount={state.silver}
+              sublabel={`ปีที่ ${state.dynasty.reignYear} · ${seasonMeta.label}`}
+            />
+          </div>
+          {isGhostMode && (
+            <button
+              type="button"
+              className="tm-mobile-ghost-pill"
+              onClick={onOpenAccount}
+              title="กดเพื่อเข้าสู่ระบบและบันทึกขึ้นคลาวด์"
+            >
+              <Ghost size={12} />
+              <span>โหมดผี · ไม่เซฟคลาวด์</span>
+            </button>
+          )}
         </div>
 
         {/* Golden-Amber Live World News Ticker Strip */}
-        <div
-          className={`tm-ticker-strip ${reducedMotion ? 'is-static' : ''}`}
-          role="region"
-          aria-label="ข่าวสารแผ่นดิน"
-        >
-          <div className="tm-ticker-track">
-            {tickerItems.map((txt, idx) => (
-              <span key={`t1-${idx}`} className="tm-ticker-item">{txt}</span>
-            ))}
-            {!reducedMotion && tickerItems.map((txt, idx) => (
-              <span key={`t2-${idx}`} className="tm-ticker-item" aria-hidden="true">{txt}</span>
-            ))}
-          </div>
-        </div>
+        {renderTickerStrip()}
       </div>
 
       {/* Main Mobile Content */}
@@ -495,58 +498,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             </div>
           )
         ) : (
-          <>
-            {activeTab === 'life' && (
-              <LifeTab
-                state={state}
-                warnings={warnings}
-                wardrobe={wardrobe.preset}
-                expression={expression}
-                theme={theme}
-                reducedMotion={reducedMotion}
-                onAction={onAction}
-                onOpenTab={setActiveTab}
-              />
-            )}
-            {activeTab === 'work' && (
-              <WorkTab
-                state={state}
-                reducedMotion={reducedMotion}
-                onAction={onAction}
-                onOpenTab={setActiveTab}
-              />
-            )}
-            {activeTab === 'wealth' && (
-              <WealthTab
-                state={state}
-                onAction={onAction}
-                initialSubView={wealthSubView}
-                onSubViewChange={setWealthSubView}
-              />
-            )}
-            {activeTab === 'relations' && (
-              <ClanTab
-                state={state}
-                theme={theme}
-                reducedMotion={reducedMotion}
-                onAction={onAction}
-                onDeleteAncestors={onDeleteAncestors}
-                isAdmin={isAdmin}
-                onSilentUpdateState={onSilentUpdateState}
-              />
-            )}
-            {activeTab === 'activities' && (
-              <ActivitiesTab
-                state={state}
-                reducedMotion={reducedMotion}
-                onAction={onAction}
-                onOpenTravel={() => setTravelSheetOpen(true)}
-                onOpenCustomize={() => onOpenDrawer('appearance')}
-                onToggleRoutine={onToggleRoutine}
-                onOpenCaravan={handleOpenCaravan}
-              />
-            )}
-          </>
+          renderActiveTabPanel(false)
         )}
       </main>
 
@@ -655,7 +607,7 @@ export const GameShell: React.FC<GameShellProps> = ({
 
       {/* Bottom 5-Tab Navigation Bar */}
       <nav className="tm-bottom-nav" aria-label="แถบนำทางหลัก">
-        {MOBILE_TABS.map((tab) => (
+        {GAME_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -796,6 +748,17 @@ export const GameShell: React.FC<GameShellProps> = ({
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                className="tm-quest-pill"
+                onClick={() => onOpenDrawer('achievements')}
+                aria-label="ตราความสำเร็จ"
+                title="ตราความสำเร็จ"
+                style={{ padding: '0.18rem 0.58rem', fontSize: '0.72rem' }}
+              >
+                <Star size={12} color="#7c4500" fill="#d97706" />
+                <span>ตราความสำเร็จ</span>
+              </button>
               {isGhostMode && (
                 <button
                   type="button"
@@ -817,16 +780,20 @@ export const GameShell: React.FC<GameShellProps> = ({
               reducedMotion={reducedMotion}
               compact
               onRemedy={(w) => {
+                const hasOfficeOrSect =
+                  state.court.officeRank !== 0 ||
+                  state.court.innerPalaceRank > 0 ||
+                  Boolean(state.jianghu.sectId);
                 if (w.id.includes('disguise') || w.id.includes('investigation') || w.id.includes('execution')) {
-                  setDesktopRightTab('court');
+                  setActiveTab(state.court.officeRank !== 0 || state.court.innerPalaceRank > 0 ? 'work' : 'activities');
                 } else if (w.id.includes('vendetta') || w.id.includes('bounty')) {
-                  setDesktopRightTab('jianghu');
+                  setActiveTab(hasOfficeOrSect ? 'work' : 'activities');
                 } else if (w.id.includes('jealousy') || w.id.includes('heir')) {
-                  setDesktopRightTab('clan');
+                  setActiveTab('relations');
                 } else if (w.id.includes('debt') || w.id.includes('pawn') || w.id.includes('wealth')) {
-                  setDesktopRightTab('wealth');
+                  setActiveTab('wealth');
                 } else {
-                  setDesktopRightTab('activities');
+                  setActiveTab('activities');
                 }
               }}
             />
@@ -854,22 +821,6 @@ export const GameShell: React.FC<GameShellProps> = ({
           </div>
 
           <div className="tm-card tm-stack" style={{ gap: '0.4rem' }}>
-            {canUndo && (
-              <button
-                type="button"
-                className="tm-btn tm-btn-gold tm-btn-block"
-                disabled={imprisoned}
-                onClick={onUndoYear}
-                title={imprisoned ? 'ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาได้' : `ย้อนชะตาได้ ${undoCount} ปี (Ctrl+Z)`}
-              >
-                <Undo2 size={16} />
-                <span>
-                  {imprisoned
-                    ? 'ล็อกย้อนชะตา (ติดคุก)'
-                    : `ย้อนชะตา 1 ปี (ย้อนได้ ${undoCount} ปี · Ctrl+Z)`}
-                </span>
-              </button>
-            )}
             <div className="tm-row" style={{ gap: '0.3rem' }}>
               <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={onToggleMusic} title="เปิด/ปิดเพลง">
                 <Music size={14} />
@@ -931,7 +882,7 @@ export const GameShell: React.FC<GameShellProps> = ({
                   imprisoned
                     ? 'ขณะถูกคุมขังในคุกหลวง ไม่อาจย้อนชะตาได้'
                     : canUndo
-                      ? `ย้อนชะตาได้ ${undoCount} ปี`
+                      ? `ย้อนชะตาได้ ${undoCount} ปี (Ctrl+Z)`
                       : 'ยังไม่มีย้อนหลัง'
                 }
                 aria-label={
@@ -962,6 +913,10 @@ export const GameShell: React.FC<GameShellProps> = ({
                 </span>
               </button>
             </div>
+          </div>
+
+          <div className="tm-desk-ticker-wrap">
+            {renderTickerStrip()}
           </div>
 
           {imprisoned && state.phase === 'playing' && (
@@ -1003,19 +958,19 @@ export const GameShell: React.FC<GameShellProps> = ({
           ) : (
             <>
               <div className="tm-desk-tabs">
-                {DESKTOP_RIGHT_TABS.map((t) => (
+                {GAME_TABS.map((t) => (
                   <button
                     key={t.id}
                     type="button"
-                    className={`tm-desk-tab-btn ${desktopRightTab === t.id ? 'active' : ''}`}
-                    onClick={() => setDesktopRightTab(t.id)}
+                    className={`tm-desk-tab-btn ${activeTab === t.id ? 'active' : ''}`}
+                    onClick={() => setActiveTab(t.id)}
                   >
                     {t.icon}
                     <span>{t.label}</span>
                   </button>
                 ))}
               </div>
-              {renderDesktopRightPanel()}
+              {renderActiveTabPanel(true)}
             </>
           )}
         </aside>
