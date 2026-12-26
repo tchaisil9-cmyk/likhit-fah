@@ -40,10 +40,12 @@ Current Version: **`v1.7`** (`อัปเดตกลาง`, Service Worker `l
 - **Unified customizable SVG portraits** (`src/components/common/ChinesePortrait.tsx`) with escalating Qi Aura VFX (Realm `0`–`5`). Do NOT revert to static cropped WebP portraits. See sibling skill `wuxia-svg-aura-vfx`.
 - **10 real ink-wash WebP wealth assets** in `public/images/wealth/` (5 business + 5 property), always resolved via `import.meta.env.BASE_URL`.
 - **Desktop ↔ Mobile UI Parity Lock (`src/components/screens/GameShell.tsx`, `src/styles/app.css`):**
-  - Single unified `GAME_TABS` (`ชีวิต · การงาน · ทรัพย์สิน · ความสัมพันธ์ · กิจกรรม`), single `activeTab` state, and single `renderActiveTabPanel(isDesktop: boolean)` used by BOTH mobile and desktop (never split tab JSX or duplicate feature paths).
-  - Keyboard shortcuts `1–5` and `Tab`/`Shift+Tab` use physical `e.code` and match `GAME_TABS` order (sync `DrawerMenu.tsx` cheat sheet whenever changing tabs).
-  - `LifeTab` accepts `hideCenterDuplicates={isDesktop}` so desktop center column stays the sole owner of `SceneBanner` and full `JournalTimeline` while the right `ชีวิต` tab renders `สรุปชีวิตตอนนี้` + illnesses + quick buttons.
-  - Matching controls on both desktop & mobile: Golden Ticker Strip (`renderTickerStrip()` — inside `.tm-desk-ticker-wrap` on desktop), Ghost Mode pill (`.tm-mobile-ghost-pill` on mobile), Achievements star shortcut (`ตราความสำเร็จ`), and **one single Undo button** beside `โตขึ้นอีกปี` (no duplicate left-column Undo on desktop).
+  - Single unified `GAME_TABS` (`ชีวิต · การงาน · ทรัพย์สิน · ความสัมพันธ์ · กิจกรรม`), single `activeTab` state, and single `renderActiveTabPanel(isDesktop: boolean)`.
+  - **Single-tree mount (`isDesktopLayout`):** Gate mobile vs desktop layouts with `matchMedia('(min-width: 1024px)')` (never mount both trees at once). Keep shared modals (`travelSheetOpen`, `QuestsModal`, `CharacterDetailModal`) outside both branches.
+  - Keyboard shortcuts `1–5` and `Tab`/`Shift+Tab` use physical `e.code` (sync `DrawerMenu.tsx` cheat sheet) and bail when `document.querySelector('[role="dialog"][aria-modal="true"]')` is truthy.
+  - `LifeTab` accepts `hideCenterDuplicates={isDesktop}`: suppresses duplicate `WarningBanner`, `SceneBanner`, and `JournalTimeline` on desktop; uses symmetric 2×2 quick buttons and `innerPalaceRank` title fallback in `สรุปชีวิตตอนนี้`, `roleShort`, and desktop left column.
+  - `ActivitiesTab` accepts controllable `initialPathSubView` / `onPathSubViewChange` so `DevPanel` jump (`navRequest.target === 'exam'`) opens `activities → exam` directly.
+  - Matching controls on both desktop & mobile: Golden Ticker Strip (`renderTickerStrip()` — inside `.tm-desk-ticker-wrap` on desktop), Ghost Mode pill (aligned height/padding on both), Achievements star shortcut, and **one single Undo button** beside `โตขึ้นอีกปี`.
   - Weighted `.tm-desk-tabs` (`0.78fr 0.92fr 1fr 1.38fr 0.92fr`) prevents `ความสัมพันธ์` from overflowing at `1024px–1440px`.
 - **Single sources of truth (`src/engine/`):**
   - `isImprisoned(state)` — guards desktop Age-Up/Undo, hotkeys (`Space`/`Enter`/`Ctrl+Z`), official salary, palace allowance, and new `annualCase`.
@@ -145,6 +147,10 @@ Before declaring any feature complete (or before deploying):
 
 ## 5. Related Skills & Current Backend
 
+- **UI Craft / Themes / Responsive Parity:** `.agents/skills/likhit-fah-ui-craft/SKILL.md`
+- **Narrative / Romance / Balance / Kinship:** `.agents/skills/likhit-fah-narrative-balance/SKILL.md`
+- **Interactive Minigames:** `.agents/skills/likhit-fah-minigames/SKILL.md`
+- **QA / Security / Release Runbook:** `.agents/skills/likhit-fah-qa-release/SKILL.md`
 - **SVG Portraits & Qi Aura VFX:** `.agents/skills/wuxia-svg-aura-vfx/SKILL.md`
 - **Live Supabase Backend (Sync, Backups, Realtime, Admin, Security):** `.agents/skills/likhit-fah-supabase/SKILL.md`
 - **Planned Auth Upgrade:** `docs/google-direct-signin-plan.md` (GIS + ID token scaffold added in `f1ff247`)
