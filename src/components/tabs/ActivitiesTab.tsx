@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -63,6 +63,15 @@ import {
 import type { GameState, PetKind } from '../../types/game';
 import { formatCurrency } from '../../utils/currency';
 
+export type ActivitiesPathSubView =
+  | 'hub'
+  | 'exam'
+  | 'politics'
+  | 'palace'
+  | 'jianghu'
+  | 'underworld'
+  | 'gambling';
+
 export interface ActivitiesTabProps {
   state: GameState;
   reducedMotion?: boolean;
@@ -71,6 +80,8 @@ export interface ActivitiesTabProps {
   onOpenCustomize: () => void;
   onToggleRoutine?: (habitId: string) => void;
   onOpenCaravan?: () => void;
+  initialPathSubView?: ActivitiesPathSubView;
+  onPathSubViewChange?: (sub: ActivitiesPathSubView) => void;
 }
 
 const ROUTINE_OPTIONS: Array<{
@@ -107,10 +118,23 @@ export const ActivitiesTab: React.FC<ActivitiesTabProps> = ({
   onOpenCustomize,
   onToggleRoutine,
   onOpenCaravan,
+  initialPathSubView,
+  onPathSubViewChange,
 }) => {
-  const [pathSubView, setPathSubView] = useState<
-    'hub' | 'exam' | 'politics' | 'palace' | 'jianghu' | 'underworld' | 'gambling'
-  >('hub');
+  const [pathSubView, setPathSubViewState] = useState<ActivitiesPathSubView>(
+    initialPathSubView ?? 'hub',
+  );
+
+  useEffect(() => {
+    if (initialPathSubView !== undefined) {
+      setPathSubViewState(initialPathSubView);
+    }
+  }, [initialPathSubView]);
+
+  const setPathSubView = (next: ActivitiesPathSubView) => {
+    setPathSubViewState(next);
+    onPathSubViewChange?.(next);
+  };
   const [gambleBet, setGambleBet] = useState<number>(1000);
   const [routineOpen, setRoutineOpen] = useState(false);
   const [templeOpen, setTempleOpen] = useState(false);

@@ -12,7 +12,7 @@ description: >-
 
 Repo: `https://github.com/tchaisil9-cmyk/likhit-fah`
 Live (GitHub Pages): `https://tchaisil9-cmyk.github.io/likhit-fah/`
-Current Version: **`v1.7`** (`อัปเดตกลาง`, Service Worker `likhit-fah-v15` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
+Current Version: **`v1.8`** (`อัปเดตเล็ก`, Service Worker `likhit-fah-v16` in `public/sw.js`, `SCHEMA_VERSION = 2` in `src/utils/storage.ts`)
 
 ## 1. Non-Negotiable Design Locks
 

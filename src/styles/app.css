@@ -3677,10 +3677,6 @@ img,
   background: linear-gradient(90deg, #3a2d15 0%, #4b391a 50%, #3a2d15 100%);
 }
 
-.tm-card-elevated > .tm-desk-ticker-wrap {
-  margin-top: 0.65rem;
-}
-
 .tm-desk-ticker-wrap .tm-ticker-strip {
   width: 100%;
   max-width: 100%;

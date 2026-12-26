@@ -14,13 +14,27 @@ export interface ChangelogRelease {
   highlights: ChangelogItem[];
 }
 
-export const APP_VERSION = 'v1.7';
+export const APP_VERSION = 'v1.8';
 
 /**
  * Release notes shown in-game to players (newest first).
  * Pure Thai only, Western/Arabic digits (0-9) only.
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: 'v1.8',
+    size: 'small',
+    date: '26 ธ.ค. 2026',
+    title: 'แก้บัคหน้าคอม-มือถือ ซ่อนแถบเตือนซ้ำ ล็อกคีย์ลัดหลังหน้าต่าง และเพิ่มประสิทธิภาพการเรนเดอร์',
+    highlights: [
+      { kind: 'fix', text: 'แก้แถบเตือนอันตราย (WarningBanner) ขึ้นซ้ำ 2 จุดพร้อมกันบนหน้าคอมในแท็บชีวิต' },
+      { kind: 'fix', text: 'แก้ปุ่มลัดกระโดดไปสอบขุนนางให้เปิดหน้ากิจกรรม → สอบขุนนางได้ตรงๆ ทั้งสามัญชนและขุนนาง' },
+      { kind: 'improve', text: 'ปรับการเรนเดอร์หน้าจอมือถือและคอมให้ mount เฉพาะเลย์เอาต์ที่ใช้งานจริง (ลดการวาด DOM และภาพ SVG ซ้ำซ้อน)' },
+      { kind: 'fix', text: 'ป้องกันคีย์ลัด (Space/Enter/1–5/Tab/Ctrl+Z) ทำงานทะลุหน้าต่างป็อปอัปภายในแท็บ' },
+      { kind: 'fix', text: 'แสดงยศสายวังใน (innerPalaceTitle) ในการ์ดสรุปชีวิตตอนนี้ แถบชื่อ และคอลัมน์ซ้ายบนคอม' },
+      { kind: 'improve', text: 'จัดปุ่มลัด 4 ปุ่มในสรุปชีวิตตอนนี้เป็นกริด 2×2 สมมาตร ปรับขนาดป้ายโหมดผีบนคอม และลบ CSS ที่ไม่ได้ใช้งาน' },
+    ],
+  },
   {
     version: 'v1.7',
     size: 'medium',

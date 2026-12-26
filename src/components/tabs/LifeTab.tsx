@@ -45,7 +45,7 @@ export const LifeTab: React.FC<LifeTabProps> = ({
 
   return (
     <div className="tm-stack" style={{ gap: '0.68rem' }}>
-      {warnings.length > 0 && (
+      {!hideCenterDuplicates && warnings.length > 0 && (
         <WarningBanner
           warnings={warnings}
           reducedMotion={reducedMotion}
@@ -104,24 +104,28 @@ export const LifeTab: React.FC<LifeTabProps> = ({
           <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
             <span className="tm-muted">ตำแหน่ง / ขั้นลมปราณ</span>
             <strong>
-              {state.court.officeRank !== 0 ? state.court.officeTitle : QI_REALM_MAP[state.jianghu.qiRealm].name}
+              {state.court.officeRank !== 0
+                ? state.court.officeTitle
+                : state.court.innerPalaceRank > 0
+                  ? state.court.innerPalaceTitle
+                  : QI_REALM_MAP[state.jianghu.qiRealm].name}
             </strong>
           </div>
           <div className="tm-row-between" style={{ fontSize: '0.82rem' }}>
             <span className="tm-muted">ความมั่นคงแผ่นดิน</span>
             <strong>{state.dynasty.stability}%</strong>
           </div>
-          <div className="tm-row tm-wrap" style={{ gap: '0.35rem', paddingTop: '0.2rem' }}>
-            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('work')}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.4rem', paddingTop: '0.2rem' }}>
+            <button type="button" className="tm-btn tm-btn-sm" onClick={() => onOpenTab('work')}>
               การงาน
             </button>
-            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('wealth')}>
+            <button type="button" className="tm-btn tm-btn-sm" onClick={() => onOpenTab('wealth')}>
               ทรัพย์สิน
             </button>
-            <button type="button" className="tm-btn tm-btn-sm" style={{ flex: 1 }} onClick={() => onOpenTab('relations')}>
+            <button type="button" className="tm-btn tm-btn-sm" onClick={() => onOpenTab('relations')}>
               ความสัมพันธ์
             </button>
-            <button type="button" className="tm-btn tm-btn-sm tm-btn-primary" style={{ flex: 1 }} onClick={() => onOpenTab('activities')}>
+            <button type="button" className="tm-btn tm-btn-sm tm-btn-primary" onClick={() => onOpenTab('activities')}>
               กิจกรรม
             </button>
           </div>

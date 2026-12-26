@@ -32,7 +32,7 @@ import { ChinesePortrait, CurrencyPill, SceneBanner, StatBar, WarningBanner } fr
 import { JournalTimeline } from '../tabs/FateTab';
 import { LifeTab } from '../tabs/LifeTab';
 import { WorkTab } from '../tabs/WorkTab';
-import { ActivitiesTab } from '../tabs/ActivitiesTab';
+import { ActivitiesTab, type ActivitiesPathSubView } from '../tabs/ActivitiesTab';
 import { ClanTab } from '../tabs/ClanTab';
 import { WealthTab, type WealthSubView } from '../tabs/WealthTab';
 import { QuestsModal } from '../modals/QuestsModal';
@@ -117,7 +117,26 @@ export const GameShell: React.FC<GameShellProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<GameTab>('life');
   const [wealthSubView, setWealthSubView] = useState<WealthSubView>('hub');
+  const [activitiesSubView, setActivitiesSubView] = useState<ActivitiesPathSubView>('hub');
   const [statsExpanded, setStatsExpanded] = useState(false);
+  const [isDesktopLayout, setIsDesktopLayout] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktopLayout(e.matches);
+    setIsDesktopLayout(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   const handleOpenCaravan = () => {
     setWealthSubView('caravan');
@@ -130,7 +149,8 @@ export const GameShell: React.FC<GameShellProps> = ({
       setWealthSubView('caravan');
       setActiveTab('wealth');
     } else if (navRequest.target === 'exam') {
-      setActiveTab('work');
+      setActivitiesSubView('exam');
+      setActiveTab('activities');
     }
   }, [navRequest]);
   const [questsOpen, setQuestsOpen] = useState(false);
@@ -190,9 +210,11 @@ export const GameShell: React.FC<GameShellProps> = ({
   const roleShort =
     state.court.officeRank !== 0
       ? state.court.officeTitle
-      : state.jianghu.sectId
-        ? 'ชาวยุทธ์'
-        : stageLabel;
+      : state.court.innerPalaceRank > 0
+        ? state.court.innerPalaceTitle
+        : state.jianghu.sectId
+          ? 'ชาวยุทธ์'
+          : stageLabel;
   const gTravel = checkAgeGate(state.character.age, 'travel_region');
 
   // Global keyboard shortcuts using physical e.code so they work on BOTH Thai & English layouts
@@ -219,9 +241,11 @@ export const GameShell: React.FC<GameShellProps> = ({
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
 
+      const hasOpenDialog = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+
       // Ctrl/Cmd+Z undo (physical KeyZ works on Thai layout too)
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !isInput) {
-        if (canUndo && !imprisoned && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen) {
+        if (canUndo && !imprisoned && !modalOpen && !questsOpen && !travelSheetOpen && !charDetailOpen && !hasOpenDialog) {
           e.preventDefault();
           onUndoYear();
         }
@@ -229,7 +253,7 @@ export const GameShell: React.FC<GameShellProps> = ({
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isInput || modalOpen || questsOpen || travelSheetOpen || charDetailOpen) return;
+      if (isInput || modalOpen || questsOpen || travelSheetOpen || charDetailOpen || hasOpenDialog) return;
 
       // 1-5 jump directly to tabs (same order on mobile & desktop, works on Thai & English layouts)
       const mappedTab = DIGIT_TO_TAB[e.code];
@@ -342,6 +366,8 @@ export const GameShell: React.FC<GameShellProps> = ({
             onOpenCustomize={() => onOpenDrawer('appearance')}
             onToggleRoutine={onToggleRoutine}
             onOpenCaravan={handleOpenCaravan}
+            initialPathSubView={activitiesSubView}
+            onPathSubViewChange={setActivitiesSubView}
           />
         );
     }
@@ -358,7 +384,9 @@ export const GameShell: React.FC<GameShellProps> = ({
   return (
     <div className="tm-shell">
       {/* ==================== MOBILE LAYOUT (<1024px) — One More Life-Inspired ==================== */}
-      <div className="tm-topbar" style={{ padding: 0, border: 'none' }}>
+      {!isDesktopLayout && (
+        <>
+          <div className="tm-topbar" style={{ padding: 0, border: 'none' }}>
         {/* Jade-Green Top App Bar */}
         <header className="tm-jade-bar">
           <div className="tm-jade-left">
@@ -619,6 +647,8 @@ export const GameShell: React.FC<GameShellProps> = ({
           </button>
         ))}
       </nav>
+        </>
+      )}
 
       {/* Travel Bottom Sheet / Modal */}
       {travelSheetOpen && (
@@ -689,6 +719,7 @@ export const GameShell: React.FC<GameShellProps> = ({
       />
 
       {/* ==================== DESKTOP 3-COLUMN 'โต๊ะหนังสือขุนนาง' (>=1024px) ==================== */}
+      {isDesktopLayout && (
       <div className="tm-desktop-layout">
         {/* LEFT COLUMN */}
         <aside className="tm-desk-col tm-desk-left">
@@ -718,7 +749,11 @@ export const GameShell: React.FC<GameShellProps> = ({
                 <div style={{ fontWeight: 800, fontSize: '1.18rem' }}>{state.character.fullName}</div>
                 <div className="tm-muted" style={{ fontSize: '0.82rem' }}>
                   {stageLabel} · อายุ {state.character.age} ปี ·{' '}
-                  {state.court.officeRank !== 0 ? state.court.officeTitle : qiDef.name}
+                  {state.court.officeRank !== 0
+                    ? state.court.officeTitle
+                    : state.court.innerPalaceRank > 0
+                      ? state.court.innerPalaceTitle
+                      : qiDef.name}
                 </div>
               </div>
             </button>
@@ -763,7 +798,12 @@ export const GameShell: React.FC<GameShellProps> = ({
                 <button
                   type="button"
                   className="tm-badge tm-badge-cinnabar"
-                  style={{ cursor: 'pointer', border: '1px solid rgba(178,43,34,0.35)' }}
+                  style={{
+                    cursor: 'pointer',
+                    border: '1px solid rgba(178,43,34,0.35)',
+                    padding: '0.18rem 0.58rem',
+                    fontSize: '0.72rem',
+                  }}
                   onClick={onOpenAccount}
                   title="กดเพื่อเข้าสู่ระบบและบันทึกขึ้นคลาวด์"
                 >
@@ -975,6 +1015,7 @@ export const GameShell: React.FC<GameShellProps> = ({
           )}
         </aside>
       </div>
+      )}
     </div>
   );
 };
