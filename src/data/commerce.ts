@@ -12,7 +12,6 @@ export const BUSINESS_DEFS: Record<BusinessType, BusinessDef> = {
   inn: {
     type: 'inn',
     name: 'โรงเตี๊ยมและหอสุรา',
-    hanzi: '客棧',
     description:
       'ศูนย์รวมข่าวสารแห่งยุทธภพ รายรับมั่นคงสม่ำเสมอ แต่ต้องคอยรับมือจอมยุทธ์เมาสุราและพวกกินแล้วหนี',
     baseCost: 28000,
@@ -23,7 +22,6 @@ export const BUSINESS_DEFS: Record<BusinessType, BusinessDef> = {
   apothecary: {
     type: 'apothecary',
     name: 'หอโอสถสมุนไพร',
-    hanzi: '藥鋪',
     description:
       'ยิ่งแผ่นดินเกิดโรคระบาดหรือศึกสงคราม หอโอสถยิ่งขายดีเป็นเทน้ำเทท่า ได้ทั้งเงินและกุศล',
     baseCost: 38000,
@@ -34,7 +32,6 @@ export const BUSINESS_DEFS: Record<BusinessType, BusinessDef> = {
   caravan: {
     type: 'caravan',
     name: 'กองคาราวานค้าข้ามเมือง',
-    hanzi: '商隊',
     description:
       'ขนส่งผ้าไหม ใบชา และเหล็กกล้าระหว่างแคว้น กำไรงามที่สุดทว่าเสี่ยงถูกโจรป่าดักปล้น',
     baseCost: 75000,
@@ -45,7 +42,6 @@ export const BUSINESS_DEFS: Record<BusinessType, BusinessDef> = {
   kiln: {
     type: 'kiln',
     name: 'เตาเครื่องเคลือบและหัตถกรรม',
-    hanzi: '窯廠',
     description:
       'ผลิตเครื่องเคลือบส่งขายราชสำนักและท่าเรือฝูเจี้ยน สร้างกำไรก้อนโตในยุคทองรุ่งเรือง',
     baseCost: 55000,
@@ -56,7 +52,6 @@ export const BUSINESS_DEFS: Record<BusinessType, BusinessDef> = {
   pawnshop: {
     type: 'pawnshop',
     name: 'โรงรับจำนำและหอเงินตรา',
-    hanzi: '當鋪',
     description:
       'รับจำนำหยก เครื่องประดับ และที่ดิน เงินต่อเงินยิ่งร่ำรวยเร็วในยามข้าวยากหมากแพง แต่ระวังผู้จัดการยักยอก',
     baseCost: 95000,
@@ -72,7 +67,6 @@ export const PROPERTY_DEFS: Record<PropertyType, PropertyDef> = {
   farmland: {
     type: 'farmland',
     name: 'ที่ดินนาข้าวชานเมือง',
-    hanzi: '良田',
     description: 'ไร่นาอุดมสมบูรณ์ เก็บค่าเช่าเป็นข้าวเปลือกและอีแปะทุกปี ยากที่จะสูญค่า',
     baseValue: 22000,
     yearlyYield: 2000,
@@ -82,7 +76,6 @@ export const PROPERTY_DEFS: Record<PropertyType, PropertyDef> = {
   courtyard: {
     type: 'courtyard',
     name: 'เรือนสี่ประสาน',
-    hanzi: '四合院',
     description: 'บ้านตระกูลอันอบอุ่น มีลานดอกท้อกลางบ้าน เหมาะสำหรับอยู่กันพร้อมหน้าทั้งวงศ์',
     baseValue: 48000,
     yearlyYield: 1500,
@@ -92,7 +85,6 @@ export const PROPERTY_DEFS: Record<PropertyType, PropertyDef> = {
   warehouse: {
     type: 'warehouse',
     name: 'คลังสินค้าและท่าเทียบเรือ',
-    hanzi: '倉庫',
     description: 'เก็บกักตุนสินค้าและปล่อยเช่าแก่กองคาราวาน ทำเงินได้งอกงามทุกฤดูกาล',
     baseValue: 65000,
     yearlyYield: 5600,
@@ -102,7 +94,6 @@ export const PROPERTY_DEFS: Record<PropertyType, PropertyDef> = {
   villa: {
     type: 'villa',
     name: 'สวนตากอากาศริมทะเลสาบ',
-    hanzi: '別院',
     description: 'ศาลาไม้ริมน้ำล้อมรอบด้วยต้นหลิว ช่วยบำรุงจิตใจและเป็นที่พักรับรองขุนนางชั้นสูง',
     baseValue: 130000,
     yearlyYield: 4200,
@@ -112,7 +103,6 @@ export const PROPERTY_DEFS: Record<PropertyType, PropertyDef> = {
   mansion: {
     type: 'mansion',
     name: 'จวนอัครมหาเสนาบดี',
-    hanzi: '華府',
     description: 'คฤหาสน์หลังใหญ่เสาแดงหลังคาทอง สัญลักษณ์แห่งอำนาจและเกียรติยศของตระกูลชั้นนำ',
     baseValue: 280000,
     yearlyYield: 8500,
@@ -127,7 +117,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   silk: {
     id: 'silk',
     name: 'ผ้าไหมเจียงหนาน',
-    hanzi: '絲綢',
     basePrice: 3200,
     description: 'ผ้าไหมเนื้อนุ่มเงางามเป็นที่หมายปองของขุนนางเมืองหลวงและพ่อค้าต่างแดน',
     volatility: 0.35,
@@ -135,7 +124,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   tea: {
     id: 'tea',
     name: 'ใบชาหลงจิ่งชั้นเลิศ',
-    hanzi: '名茶',
     basePrice: 900,
     description: 'ชาเขียวกลิ่นหอมละมุน ดื่มแล้วตาสว่าง เป็นของกำนัลประจำวงบัณฑิตและแม่ทัพ',
     volatility: 0.28,
@@ -143,7 +131,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   herbs: {
     id: 'herbs',
     name: 'สมุนไพรป่าลึก',
-    hanzi: '靈藥',
     basePrice: 1500,
     description: 'โสมและรากไม้หายากจากยูนนานและหุบเขายุทธภพ ขายได้ราคาสูงยามเกิดโรคระบาด',
     volatility: 0.42,
@@ -151,7 +138,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   salt: {
     id: 'salt',
     name: 'เกลือสมุทรต้มบริสุทธิ์',
-    hanzi: '官鹽',
     basePrice: 400,
     description: 'สินค้าจำเป็นในชีวิตประจำวันและผูกขาดโดยทางการ กำไรงามหากขนขึ้นดินแดนตอนใน',
     volatility: 0.25,
@@ -159,7 +145,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   porcelain: {
     id: 'porcelain',
     name: 'เครื่องเคลือบลายคราม',
-    hanzi: '瓷器',
     basePrice: 2200,
     description: 'ถ้วยชามและแจกันเคลือบเงาดุจหยก ล้ำค่ายิ่งนักเมื่อส่งเข้าเมืองหลวงหรือด่านเหนือ',
     volatility: 0.32,
@@ -167,7 +152,6 @@ export const GOODS_DEFS: Record<GoodsId, GoodsDef> = {
   ironware: {
     id: 'ironware',
     name: 'เหล็กกล้าและศาสตราวุธ',
-    hanzi: '精鐵',
     basePrice: 1200,
     description: 'แร่เหล็กเนื้อดีจากแดนเหนือ ราคาพุ่งทะยานราวทองคำยามสงครามและกลียุค',
     volatility: 0.45,

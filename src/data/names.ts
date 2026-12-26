@@ -3,54 +3,54 @@ import type { EraMood, Season } from '../types/game';
 /** แซ่จีนโบราณพร้อมตัวอักษรฮั่น */
 export interface SurnameEntry {
   th: string;
-  hanzi: string;
+  hanzi?: string;
 }
 
 export const ANCIENT_SURNAMES: SurnameEntry[] = [
-  { th: 'หลี่', hanzi: '李' },
-  { th: 'หวัง', hanzi: '王' },
-  { th: 'จาง', hanzi: '張' },
-  { th: 'หลิว', hanzi: '劉' },
-  { th: 'เฉิน', hanzi: '陳' },
-  { th: 'หยาง', hanzi: '楊' },
-  { th: 'จ้าว', hanzi: '趙' },
-  { th: 'หวง', hanzi: '黃' },
-  { th: 'โจว', hanzi: '周' },
-  { th: 'อู๋', hanzi: '吳' },
-  { th: 'สวี', hanzi: '徐' },
-  { th: 'ซุน', hanzi: '孫' },
-  { th: 'หู', hanzi: '胡' },
-  { th: 'จู', hanzi: '朱' },
-  { th: 'เกา', hanzi: '高' },
-  { th: 'หลิน', hanzi: '林' },
-  { th: 'เหอ', hanzi: '何' },
-  { th: 'กัว', hanzi: '郭' },
-  { th: 'หม่า', hanzi: '馬' },
-  { th: 'หลัว', hanzi: '羅' },
-  { th: 'เหลียง', hanzi: '梁' },
-  { th: 'ซ่ง', hanzi: '宋' },
-  { th: 'เจิ้ง', hanzi: '鄭' },
-  { th: 'เซี่ย', hanzi: '謝' },
-  { th: 'หาน', hanzi: '韓' },
-  { th: 'ถัง', hanzi: '唐' },
-  { th: 'เฝิง', hanzi: '馮' },
-  { th: 'เสิ่น', hanzi: '沈' },
-  { th: 'ซู', hanzi: '蘇' },
-  { th: 'กู้', hanzi: '顧' },
-  { th: 'เว่ย', hanzi: '魏' },
-  { th: 'ฉิน', hanzi: '秦' },
-  { th: 'เปา', hanzi: '包' },
-  { th: 'ไป๋', hanzi: '白' },
-  { th: 'ฟาง', hanzi: '方' },
-  { th: 'มู่', hanzi: '慕' },
-  { th: 'เซียว', hanzi: '蕭' },
-  { th: 'เยี่ย', hanzi: '葉' },
-  { th: 'ฉู่', hanzi: '楚' },
-  { th: 'ซือหม่า', hanzi: '司馬' },
-  { th: 'โอวหยาง', hanzi: '歐陽' },
-  { th: 'มู่หรง', hanzi: '慕容' },
-  { th: 'เซี่ยโหว', hanzi: '夏侯' },
-  { th: 'กงซุน', hanzi: '公孫' },
+  { th: 'หลี่' },
+  { th: 'หวัง' },
+  { th: 'จาง' },
+  { th: 'หลิว' },
+  { th: 'เฉิน' },
+  { th: 'หยาง' },
+  { th: 'จ้าว' },
+  { th: 'หวง' },
+  { th: 'โจว' },
+  { th: 'อู๋' },
+  { th: 'สวี' },
+  { th: 'ซุน' },
+  { th: 'หู' },
+  { th: 'จู' },
+  { th: 'เกา' },
+  { th: 'หลิน' },
+  { th: 'เหอ' },
+  { th: 'กัว' },
+  { th: 'หม่า' },
+  { th: 'หลัว' },
+  { th: 'เหลียง' },
+  { th: 'ซ่ง' },
+  { th: 'เจิ้ง' },
+  { th: 'เซี่ย' },
+  { th: 'หาน' },
+  { th: 'ถัง' },
+  { th: 'เฝิง' },
+  { th: 'เสิ่น' },
+  { th: 'ซู' },
+  { th: 'กู้' },
+  { th: 'เว่ย' },
+  { th: 'ฉิน' },
+  { th: 'เปา' },
+  { th: 'ไป๋' },
+  { th: 'ฟาง' },
+  { th: 'มู่' },
+  { th: 'เซียว' },
+  { th: 'เยี่ย' },
+  { th: 'ฉู่' },
+  { th: 'ซือหม่า' },
+  { th: 'โอวหยาง' },
+  { th: 'มู่หรง' },
+  { th: 'เซี่ยโหว' },
+  { th: 'กงซุน' },
 ];
 
 export const MALE_GIVEN_NAMES: string[] = [
@@ -83,23 +83,23 @@ export const FEMALE_GIVEN_NAMES: string[] = [
 
 export interface DynastyNameEntry {
   name: string;
-  hanzi: string;
+  hanzi?: string;
   reignTitles: string[];
 }
 
 export const DYNASTY_NAMES: DynastyNameEntry[] = [
-  { name: 'ราชวงศ์ต้าเฉียน', hanzi: '大乾', reignTitles: ['ชิงหมิง', 'หย่งไท่', 'เทียนจ้าว', 'เจาเหอ'] },
-  { name: 'ราชวงศ์ต้าฉี', hanzi: '大齊', reignTitles: ['เจิ้งชิ่ง', 'อู่ผิง', 'ฉางซิง', 'ต้าเต๋อ'] },
-  { name: 'ราชวงศ์ต้าเหยียน', hanzi: '大炎', reignTitles: ['หงอู่', 'เฉิงอวี้', 'จิ่งไท่', 'เทียนเฉิง'] },
-  { name: 'ราชวงศ์ต้าโจว', hanzi: '大周', reignTitles: ['เหวินเต๋อ', 'กวงซวี่', 'ว่านเซิ่ง', 'อันชาง'] },
-  { name: 'ราชวงศ์ต้าเหลียง', hanzi: '大梁', reignTitles: ['ไท่ชิง', 'ต้าทง', 'เฉิงเหิง', 'ผู่ทง'] },
-  { name: 'ราชวงศ์ต้าจิ้น', hanzi: '大晉', reignTitles: ['เทียนฝู', 'เสียนหนิง', 'ไท่คัง', 'หย่งเจีย'] },
-  { name: 'ราชวงศ์ต้าซู', hanzi: '大蜀', reignTitles: ['เจาเฉิง', 'เทียนฮั่น', 'กว่างเจิ้ง', 'ฉางอวิ๋น'] },
-  { name: 'ราชวงศ์ต้าเว่ย', hanzi: '大魏', reignTitles: ['เจิ้งสื่อ', 'หย่งชู', 'จิ่งหมิง', 'ชิงอวิ๋น'] },
-  { name: 'ราชวงศ์ต้าหนิง', hanzi: '大寧', reignTitles: ['ชุนหัว', 'ไท่เหอ', 'อี้หนิง', 'ชางผิง'] },
-  { name: 'ราชวงศ์ต้าหมิน', hanzi: '大旻', reignTitles: ['เสวียนเต๋อ', 'ชิ่งอวิ๋น', 'เหยียนอัน', 'เฉียนหยวน'] },
-  { name: 'ราชวงศ์ต้าเฉิน', hanzi: '大辰', reignTitles: ['ซิงอู่', 'เทียนชี่', 'หย่งหมิง', 'หงจื้อ'] },
-  { name: 'ราชวงศ์ต้าหลัน', hanzi: '大瀾', reignTitles: ['ชิงเหอ', 'จิ่งอวี้', 'ชางไท่', 'รุ่ยหลง'] },
+  { name: 'ราชวงศ์ต้าเฉียน', reignTitles: ['ชิงหมิง', 'หย่งไท่', 'เทียนจ้าว', 'เจาเหอ'] },
+  { name: 'ราชวงศ์ต้าฉี', reignTitles: ['เจิ้งชิ่ง', 'อู่ผิง', 'ฉางซิง', 'ต้าเต๋อ'] },
+  { name: 'ราชวงศ์ต้าเหยียน', reignTitles: ['หงอู่', 'เฉิงอวี้', 'จิ่งไท่', 'เทียนเฉิง'] },
+  { name: 'ราชวงศ์ต้าโจว', reignTitles: ['เหวินเต๋อ', 'กวงซวี่', 'ว่านเซิ่ง', 'อันชาง'] },
+  { name: 'ราชวงศ์ต้าเหลียง', reignTitles: ['ไท่ชิง', 'ต้าทง', 'เฉิงเหิง', 'ผู่ทง'] },
+  { name: 'ราชวงศ์ต้าจิ้น', reignTitles: ['เทียนฝู', 'เสียนหนิง', 'ไท่คัง', 'หย่งเจีย'] },
+  { name: 'ราชวงศ์ต้าซู', reignTitles: ['เจาเฉิง', 'เทียนฮั่น', 'กว่างเจิ้ง', 'ฉางอวิ๋น'] },
+  { name: 'ราชวงศ์ต้าเว่ย', reignTitles: ['เจิ้งสื่อ', 'หย่งชู', 'จิ่งหมิง', 'ชิงอวิ๋น'] },
+  { name: 'ราชวงศ์ต้าหนิง', reignTitles: ['ชุนหัว', 'ไท่เหอ', 'อี้หนิง', 'ชางผิง'] },
+  { name: 'ราชวงศ์ต้าหมิน', reignTitles: ['เสวียนเต๋อ', 'ชิ่งอวิ๋น', 'เหยียนอัน', 'เฉียนหยวน'] },
+  { name: 'ราชวงศ์ต้าเฉิน', reignTitles: ['ซิงอู่', 'เทียนชี่', 'หย่งหมิง', 'หงจื้อ'] },
+  { name: 'ราชวงศ์ต้าหลัน', reignTitles: ['ชิงเหอ', 'จิ่งอวี้', 'ชางไท่', 'รุ่ยหลง'] },
 ];
 
 export const REIGN_TITLES: string[] = [
@@ -157,39 +157,34 @@ export const NPC_ARCHETYPES: Record<
   patron: ['ผู้หนุนหลังในราชสำนัก', 'เจ้าสำนักผู้เอ็นดู', 'มหาเศรษฐีผู้อุปถัมภ์', 'ขุนนางผู้เปิดทาง'],
 };
 
-export const ERA_MOOD_META: Record<EraMood, { label: string; hanzi: string; description: string }> = {
+export const ERA_MOOD_META: Record<EraMood, { label: string; hanzi?: string; description: string }> = {
   prosperous: {
     label: 'ยุคทองรุ่งเรือง',
-    hanzi: '盛世',
     description: 'พืชผลอุดมสมบูรณ์ ราษฎรอยู่เย็นเป็นสุข กลีบดอกท้อปลิดปลิวทั่วธานี',
   },
   declining: {
     label: 'รัชศกเสื่อมถอย',
-    hanzi: '衰世',
     description: 'ขันทีเรืองอำนาจ ขุนนางกังฉินกินเมือง กลิ่นอายหมอกหม่นปกคลุมราชสำนัก',
   },
   famine: {
     label: 'กลียุคทุพภิกขภัย',
-    hanzi: '大饑',
     description: 'แล้งหนักข้าวยากหมากแพง โจรผู้ร้ายชุกชุมทั่วทุกหัวระแหง',
   },
   border_war: {
     label: 'ไฟสงครามพรมแดน',
-    hanzi: '邊戰',
     description: 'ศึกประชิดด่านเหนือ กลองรบดังกึกก้อง เสบียงถูกเกณฑ์ส่งแนวหน้า',
   },
   chaos: {
     label: 'แผ่นดินลุกเป็นไฟ',
-    hanzi: '亂世',
     description: 'วีรบุรุษและโจรป่าชูธงทั่วหล้า ชะตาฟ้ากำลังเปลี่ยนผู้ครองแผ่นดิน',
   },
 };
 
-export const SEASON_META: Record<Season, { label: string; hanzi: string }> = {
-  spring: { label: 'ฤดูใบไม้ผลิ', hanzi: '春' },
-  summer: { label: 'ฤดูร้อน', hanzi: '夏' },
-  autumn: { label: 'ฤดูใบไม้ร่วง', hanzi: '秋' },
-  winter: { label: 'ฤดูหนาว', hanzi: '冬' },
+export const SEASON_META: Record<Season, { label: string; hanzi?: string }> = {
+  spring: { label: 'ฤดูใบไม้ผลิ' },
+  summer: { label: 'ฤดูร้อน' },
+  autumn: { label: 'ฤดูใบไม้ร่วง' },
+  winter: { label: 'ฤดูหนาว' },
 };
 
 export const DEATH_CAUSES_COMMON: string[] = [

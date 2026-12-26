@@ -1,14 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createNewGame } from '../engine';
 import {
+  CLOUD_SAVE_MAX_BYTES,
+  buildCloudSaveBundle,
   computeNetWorth,
   detectCloudConflict,
   slotIdToNumber,
   slotNumberToId,
+  uploadSaveToSlot,
   type CloudSaveRow,
 } from '../utils/cloudService';
+import * as supabaseClient from '../utils/supabaseClient';
 import type { GameState, SaveSlotMeta } from '../types/game';
 
 describe('Cloud Service helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('converts and clamps slot ids cleanly (1..5)', () => {
     expect(slotIdToNumber('slot1')).toBe(1);
     expect(slotIdToNumber('slot5')).toBe(5);
@@ -86,5 +94,129 @@ describe('Cloud Service helpers', () => {
       properties: [{ value: 100000 }],
     } as unknown as GameState;
     expect(computeNetWorth(fakeState)).toBe(195000);
+  });
+
+  it('deduplicates ancestors, strips undoHistory, and caps legacy assets without mutating source state', () => {
+    const state = createNewGame({ surname: 'หลี่', givenName: 'เทียน', gender: 'male' });
+    state.undoHistory = [{ dummy: true } as unknown as NonNullable<GameState['undoHistory']>[number]];
+    state.properties = Array.from({ length: 20 }, (_, i) => ({
+      id: `p_${i}`,
+      name: `จวน ${i}`,
+      type: 'mansion' as const,
+      value: 10000 + i,
+      regionId: 'capital' as const,
+      yearlyYield: 500,
+    }));
+    state.businesses = Array.from({ length: 15 }, (_, i) => ({
+      id: `b_${i}`,
+      name: `ร้าน ${i}`,
+      type: 'inn' as const,
+      level: 1,
+      morale: 80,
+      capital: 5000 + i,
+      regionId: 'capital' as const,
+      managerName: 'ผู้ดูแล',
+      managerHonesty: 80,
+      yearlyProfitBase: 600,
+    }));
+    const dupAnc: GameState['ancestors'][number] = {
+      id: 'anc_1',
+      familyName: 'หลี่',
+      fullName: 'หลี่บรรพชน',
+      generation: 1,
+      gender: 'male',
+      birthYear: 1,
+      deathYear: 71,
+      ageAtDeath: 70,
+      causeOfDeath: 'ชราภาพ',
+      originTitle: 'ชาวบ้าน',
+      epitaphTitle: 'บัณฑิต',
+      epitaphHanzi: '',
+      highestAchievement: 'สอบผ่านระดับอำเภอ',
+      score: 120,
+      finalWealth: 1000,
+      karmaLabel: 'กลาง',
+      eraSummary: 'ยุคสงบสุข',
+      highlights: [],
+      appearance: state.appearance,
+      qiRealm: 1,
+      officeTitle: 'ราษฎร',
+    };
+    state.ancestors = [dupAnc, dupAnc];
+    state.unlockedAchievements = ['ach_1', 'ach_1'];
+
+    const { bundle, safeState, trimmedLogs } = buildCloudSaveBundle(state, 2);
+
+    expect(bundle.ancestors).toEqual([]);
+    expect(bundle.achievements).toEqual([]);
+    expect(safeState.slotId).toBe('slot2');
+    expect(safeState.undoHistory).toEqual([]);
+    expect(safeState.undoSnapshot).toBeNull();
+    expect(safeState.properties.length).toBeLessThanOrEqual(12);
+    expect(safeState.businesses.length).toBeLessThanOrEqual(10);
+    expect(safeState.ancestors.length).toBe(1);
+    expect(safeState.unlockedAchievements).toEqual(['ach_1']);
+    expect(trimmedLogs).toBe(false);
+    // Original state must stay untouched
+    expect(state.properties.length).toBe(20);
+    expect(state.businesses.length).toBe(15);
+    expect(state.undoHistory?.length).toBe(1);
+  });
+
+  it('auto-trims logs when approaching the soft size cap and rejects payloads over 1 MB', async () => {
+    const state = createNewGame({ surname: 'จาง', givenName: 'หยาง', gender: 'male' });
+    // Push 220 large logs (~990 KB UTF-8) to trigger gentle log trimming down to 100/40
+    state.logs = Array.from({ length: 220 }, (_, i) => ({
+      id: `big_${i}`,
+      year: i,
+      age: i,
+      kind: 'event' as const,
+      title: `เหตุการณ์ใหญ่ ${i}`,
+      text: 'A'.repeat(4300),
+      tone: 'neutral' as const,
+    }));
+
+    const res = buildCloudSaveBundle(state, 1);
+    expect(res.trimmedLogs).toBe(true);
+    expect(res.safeState.logs.length).toBeLessThanOrEqual(100);
+    expect(res.bytes).toBeLessThan(CLOUD_SAVE_MAX_BYTES);
+
+    // Oversized non-log data (> 1 MB) must abort before touching Supabase
+    const upsertSpy = vi.fn();
+    vi.spyOn(supabaseClient, 'getSupabase').mockReturnValue({
+      from: () => ({ upsert: upsertSpy }),
+    } as unknown as ReturnType<typeof supabaseClient.getSupabase>);
+
+    const hugeState = createNewGame({ surname: 'หวัง', givenName: 'ใหญ่', gender: 'male' });
+    hugeState.character.fullName = 'X'.repeat(CLOUD_SAVE_MAX_BYTES + 1000);
+    const up = await uploadSaveToSlot('u1', 'slot1', hugeState);
+    expect(up.ok).toBe(false);
+    expect(up.errorCode).toBe('payload_too_large');
+    expect(up.error).toContain('เกินขีดจำกัดคลาวด์');
+    expect(upsertSpy).not.toHaveBeenCalled();
+  });
+
+  it('classifies Postgres chk_game_saves_payload_size and 23514 errors cleanly', async () => {
+    vi.spyOn(supabaseClient, 'getSupabase').mockReturnValue({
+      from: () => ({
+        upsert: () => ({
+          select: () => ({
+            single: async () => ({
+              data: null,
+              error: {
+                code: '23514',
+                message: 'new row for relation "game_saves" violates check constraint "chk_game_saves_payload_size"',
+              },
+            }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof supabaseClient.getSupabase>);
+
+    const state = createNewGame({ surname: 'เฉิน', givenName: 'อี้', gender: 'male' });
+    const res = await uploadSaveToSlot('u1', 'slot1', state);
+    expect(res.ok).toBe(false);
+    expect(res.errorCode).toBe('payload_too_large');
+    expect(res.error).toContain('1 MB');
   });
 });

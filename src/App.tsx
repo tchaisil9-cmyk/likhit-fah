@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AmbientParticles, SealBadge } from './components/common';
 import { TravelTransitionOverlay } from './components/common/TravelTransitionOverlay';
 import { TitleScreen } from './components/screens/TitleScreen';
@@ -12,15 +12,27 @@ import { DeathSummaryModal } from './components/modals/DeathSummaryModal';
 import { BabyNamingModal } from './components/modals/BabyNamingModal';
 import { DrawerMenu, type DrawerSection } from './components/modals/DrawerMenu';
 import { LeaderboardModal } from './components/modals/LeaderboardModal';
-import { AdminDashboardModal } from './components/modals/AdminDashboardModal';
+import { BugReportModal } from './components/modals/BugReportModal';
 import { ChangelogModal } from './components/modals/ChangelogModal';
+import { APP_VERSION } from './data/changelog';
 import {
   ActivityOutcomeModal,
   buildOutcomeData,
   type ActivityOutcomeData,
 } from './components/modals/ActivityOutcomeModal';
-import { DevPanelModal } from './components/modals/DevPanelModal';
 import { BirthSummaryModal } from './components/modals/BirthSummaryModal';
+
+const AdminDashboardModal = lazy(() =>
+  import('./components/modals/AdminDashboardModal').then((m) => ({
+    default: m.AdminDashboardModal,
+  })),
+);
+
+const DevPanelModal = lazy(() =>
+  import('./components/modals/DevPanelModal').then((m) => ({
+    default: m.DevPanelModal,
+  })),
+);
 import { ACHIEVEMENT_MAP, ACHIEVEMENTS } from './data';
 import { ALL_EVENTS } from './data/events';
 import {
@@ -102,6 +114,8 @@ import {
   updateDisplayName,
   submitAncestorToLeaderboard,
   logGameEvent,
+  fetchOpenBugReportCount,
+  recordClientError,
   claimPendingAdminMessages,
   claimSingleAdminMessage,
   subscribeToRealtimeUpdates,
@@ -140,6 +154,8 @@ export const App: React.FC = () => {
   const [drawerSection, setDrawerSection] = useState<DrawerSection>('menu');
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [bugReportOpen, setBugReportOpen] = useState(false);
+  const [openBugCount, setOpenBugCount] = useState(0);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [pendingBabyIds, setPendingBabyIds] = useState<string[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -160,6 +176,8 @@ export const App: React.FC = () => {
   const pendingUploadRef = React.useRef<GameState | null>(null);
   const skipNextCloudUploadRef = React.useRef<boolean>(false);
   const cloudUploadingRef = React.useRef<boolean>(false);
+  const cloudRetryCountRef = React.useRef<number>(0);
+  const lastCloudErrorRef = React.useRef<string | null>(null);
   const [yearlyPromptPending, setYearlyPromptPending] = useState(false);
   const [outcomePopup, setOutcomePopup] = useState<ActivityOutcomeData | null>(null);
   const [birthModalOpen, setBirthModalOpen] = useState(false);
@@ -326,9 +344,12 @@ export const App: React.FC = () => {
     cloudUploadingRef.current = true;
     setCloudSyncStatus('syncing');
     const slotId = clampCloudSlot(targetState.slotId, activeProfile.is_admin);
+    let followUpDelayMs: number | null = null;
     try {
       const res = await uploadSaveToSlot(activeProfile.id, slotId, targetState);
       if (res.ok) {
+        cloudRetryCountRef.current = 0;
+        lastCloudErrorRef.current = null;
         if (res.row) {
           const uploadedRow = res.row;
           setLocalCloudSyncAt(slotId, uploadedRow.updated_at || uploadedRow.client_updated_at);
@@ -348,23 +369,46 @@ export const App: React.FC = () => {
           // ignore storage errors
         }
         setCloudSyncStatus('saved');
+        if (pendingUploadRef.current) followUpDelayMs = 600;
       } else {
-        pendingUploadRef.current = targetState;
         setCloudSyncStatus('error');
+        const msg = res.error ?? 'อัปโหลดเซฟไม่สำเร็จ';
+        const isPermanent =
+          res.errorCode === 'payload_too_large' || res.errorCode === 'constraint';
+        if (isPermanent) {
+          // Stop automatic retry loops for non-transient rejections and inform player once.
+          cloudRetryCountRef.current = 0;
+          if (lastCloudErrorRef.current !== msg) {
+            lastCloudErrorRef.current = msg;
+            pushToast(`${msg} (ยังเล่นและเซฟในเครื่องต่อได้ปกติ)`, 'bad');
+          }
+        } else if (cloudRetryCountRef.current < 2) {
+          cloudRetryCountRef.current += 1;
+          if (!pendingUploadRef.current) pendingUploadRef.current = targetState;
+          followUpDelayMs = cloudRetryCountRef.current === 1 ? 3000 : 6000;
+        } else {
+          if (lastCloudErrorRef.current !== msg) {
+            lastCloudErrorRef.current = msg;
+            pushToast(`${msg} (ระบบจะลองใหม่เมื่อมีการเปลี่ยนแปลงถัดไป)`, 'bad');
+          }
+        }
       }
     } catch {
-      pendingUploadRef.current = targetState;
       setCloudSyncStatus('error');
+      if (cloudRetryCountRef.current < 2) {
+        cloudRetryCountRef.current += 1;
+        if (!pendingUploadRef.current) pendingUploadRef.current = targetState;
+        followUpDelayMs = cloudRetryCountRef.current === 1 ? 3000 : 6000;
+      }
     } finally {
       cloudUploadingRef.current = false;
-      // If another state arrived while uploading, schedule one quick follow-up flush
-      if (pendingUploadRef.current && profileRef.current) {
+      if (followUpDelayMs !== null && pendingUploadRef.current && profileRef.current) {
         cloudUploadTimerRef.current = window.setTimeout(() => {
           void flushCloudUpload();
-        }, 600);
+        }, followUpDelayMs);
       }
     }
-  }, []);
+  }, [pushToast]);
 
   const scheduleCloudUpload = useCallback(
     (stateToUpload: GameState, immediate = false) => {
@@ -394,6 +438,7 @@ export const App: React.FC = () => {
       }
     };
     const onOnline = () => {
+      cloudRetryCountRef.current = 0;
       if (pendingUploadRef.current) {
         void flushCloudUpload();
       }
@@ -470,11 +515,14 @@ export const App: React.FC = () => {
           cloudUploadTimerRef.current = null;
         }
         pendingUploadRef.current = null;
+        cloudRetryCountRef.current = 0;
+        lastCloudErrorRef.current = null;
         setProfile(null);
         setCloudSaves([]);
         setCloudBackups([]);
         setCloudSyncStatus('idle');
         setAdminOpen(false);
+        setOpenBugCount(0);
         if (!ghostModeRef.current) {
           setGameState(null);
           setAutoSaveState(null);
@@ -648,10 +696,26 @@ export const App: React.FC = () => {
     [pushToast, refreshCloudSavesFor],
   );
 
-  // Live Supabase Realtime listener (messages & admin save edits appear in < 1 second!)
+  // Fetch initial open bug report badge count for admins
+  useEffect(() => {
+    if (!profile?.is_admin) {
+      setOpenBugCount(0);
+      return;
+    }
+    let active = true;
+    void fetchOpenBugReportCount().then((cnt) => {
+      if (active) setOpenBugCount(cnt);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile?.id, profile?.is_admin]);
+
+  // Live Supabase Realtime listener (messages, admin save edits, & live bug alerts for admins!)
   useEffect(() => {
     if (!profile?.id) return;
     const userId = profile.id;
+    const isAdminUser = Boolean(profile.is_admin);
     const lastAdminEditSeen = new Map<string, string>();
     const unsubscribe = subscribeToRealtimeUpdates(userId, {
       onAdminMessage: (msg) => {
@@ -691,9 +755,15 @@ export const App: React.FC = () => {
           });
         }
       },
+      onNewBugReport: isAdminUser
+        ? (report) => {
+            setOpenBugCount((prev) => prev + 1);
+            pushToast(`มีรายงานบัคใหม่: ${report.title}`, 'gold');
+          }
+        : undefined,
     });
     return unsubscribe;
-  }, [applyLiveAdminSave, profile?.id, pushToast, refreshCloudSavesFor]);
+  }, [applyLiveAdminSave, profile?.id, profile?.is_admin, pushToast, refreshCloudSavesFor]);
 
   // Flush deferred admin save edit as soon as player exits a minigame
   useEffect(() => {
@@ -704,22 +774,48 @@ export const App: React.FC = () => {
     void applyLiveAdminSave(profile.id, pending.slotId, pending.updatedAt);
   }, [applyLiveAdminSave, deferredAdminSave, gameState?.phase, profile?.id]);
 
-  // Global client error telemetry (rate-limited, signed-in users only)
+  // Global client error ring buffer (always active) + cloud telemetry (signed-in users)
   useEffect(() => {
-    if (!profile?.id) return;
     const onError = (event: ErrorEvent) => {
-      void logGameEvent(profile.id, 'client_error', {
-        message: event.message?.slice(0, 300) ?? 'unknown error',
-        source: event.filename?.slice(0, 120) ?? '',
-        line: event.lineno ?? 0,
-      });
+      const message = event.message?.slice(0, 300) ?? 'unknown error';
+      const source = event.filename?.slice(0, 120) ?? '';
+      const line = event.lineno ?? 0;
+      const stack =
+        event.error instanceof Error && typeof event.error.stack === 'string'
+          ? event.error.stack.slice(0, 500)
+          : undefined;
+      recordClientError({ kind: 'error', message, source, line, stack });
+      const activeUserId = profileRef.current?.id;
+      if (activeUserId) {
+        void logGameEvent(activeUserId, 'client_error', {
+          message,
+          source,
+          line,
+          appVersion: APP_VERSION,
+          phase: gamePhaseRef.current ?? 'idle',
+          viewport: `${window.innerWidth}x${window.innerHeight}`,
+          ...(stack ? { stack } : {}),
+        });
+      }
     };
     const onRejection = (event: PromiseRejectionEvent) => {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
-      void logGameEvent(profile.id, 'client_error', {
-        message: reason.slice(0, 300),
-        kind: 'unhandledrejection',
-      });
+      const stack =
+        event.reason instanceof Error && typeof event.reason.stack === 'string'
+          ? event.reason.stack.slice(0, 500)
+          : undefined;
+      recordClientError({ kind: 'unhandledrejection', message: reason.slice(0, 300), stack });
+      const activeUserId = profileRef.current?.id;
+      if (activeUserId) {
+        void logGameEvent(activeUserId, 'client_error', {
+          message: reason.slice(0, 300),
+          kind: 'unhandledrejection',
+          appVersion: APP_VERSION,
+          phase: gamePhaseRef.current ?? 'idle',
+          viewport: `${window.innerWidth}x${window.innerHeight}`,
+          ...(stack ? { stack } : {}),
+        });
+      }
     };
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
@@ -727,7 +823,7 @@ export const App: React.FC = () => {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
     };
-  }, [profile?.id]);
+  }, []);
 
   // Shift ambient music mood automatically with era mood
   useEffect(() => {
@@ -1614,6 +1710,8 @@ export const App: React.FC = () => {
       cloudUploadTimerRef.current = null;
     }
     pendingUploadRef.current = null;
+    cloudRetryCountRef.current = 0;
+    lastCloudErrorRef.current = null;
     const res = await signOutAccount();
     if (res.ok) {
       setProfile(null);
@@ -1659,6 +1757,8 @@ export const App: React.FC = () => {
         const stamped: GameState = { ...gameState, slotId };
         const res = await uploadSaveToSlot(profile.id, slotId, stamped);
         if (res.ok) {
+          cloudRetryCountRef.current = 0;
+          lastCloudErrorRef.current = null;
           if (profile.is_admin) {
             saveToSlot(slotId, stamped);
             setSaveSlots(listSaveSlots());
@@ -1919,6 +2019,7 @@ export const App: React.FC = () => {
     drawerOpen ||
       leaderboardOpen ||
       adminOpen ||
+      bugReportOpen ||
       changelogOpen ||
       pendingBabyIds.length > 0 ||
       showYearlyModal ||
@@ -1990,6 +2091,7 @@ export const App: React.FC = () => {
           onOpenAccount={() => handleOpenDrawer('cloud')}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onOpenChangelog={() => setChangelogOpen(true)}
+          onOpenBugReport={() => setBugReportOpen(true)}
         />
       )}
 
@@ -2370,6 +2472,8 @@ export const App: React.FC = () => {
           setAdminOpen(true);
         }}
         onOpenChangelog={() => setChangelogOpen(true)}
+        onOpenBugReport={() => setBugReportOpen(true)}
+        openBugCount={openBugCount}
         isAdmin={isAdmin}
         isGhostMode={ghostMode && !profile}
         cloudSyncStatus={cloudSyncStatus}
@@ -2395,14 +2499,37 @@ export const App: React.FC = () => {
         onSubmitAncestor={handleSubmitLeaderboard}
       />
 
-      {/* Admin Dashboard Modal (strictly guarded by is_admin + Postgres RLS) */}
-      <AdminDashboardModal
-        open={adminOpen}
+      {/* Player Bug Report Modal */}
+      <BugReportModal
+        open={bugReportOpen}
         profile={profile}
+        gameState={gameState}
+        screen={screen}
+        theme={settings.theme}
         reducedMotion={settings.reducedMotion}
-        onClose={() => setAdminOpen(false)}
+        isGhostMode={ghostMode && !profile}
+        onClose={() => setBugReportOpen(false)}
         onToast={(msg, tone) => pushToast(msg, tone)}
       />
+
+      {/* Admin Dashboard Modal (lazy chunk — regular players never download admin code) */}
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminDashboardModal
+            open={adminOpen}
+            profile={profile}
+            reducedMotion={settings.reducedMotion}
+            onClose={() => {
+              setAdminOpen(false);
+              if (profile?.is_admin) {
+                void fetchOpenBugReportCount().then(setOpenBugCount);
+              }
+            }}
+            onToast={(msg, tone) => pushToast(msg, tone)}
+            onOpenBugCountChange={setOpenBugCount}
+          />
+        </Suspense>
+      )}
 
       {/* Dev Mode Floating Button & Modal (strictly Admin only) */}
       {screen === 'game' && gameState && effectiveDevMode && !devPanelOpen && (
@@ -2416,26 +2543,28 @@ export const App: React.FC = () => {
           <span>Dev</span>
         </button>
       )}
-      {screen === 'game' && gameState && effectiveDevMode && (
-        <DevPanelModal
-          open={devPanelOpen}
-          state={gameState}
-          reducedMotion={settings.reducedMotion}
-          onClose={() => setDevPanelOpen(false)}
-          onApplyState={handleDevApplyState}
-          onAdvanceYear={handleAdvanceYear}
-          onPreviewOutcome={(data) => setOutcomePopup(data)}
-          onJumpTo={(target) => setNavRequest({ target, nonce: Date.now() })}
-          onDisableDevMode={() => {
-            setDevMode(false);
-            try {
-              localStorage.setItem('tm_dev_mode', '0');
-            } catch {
-              // ignore
-            }
-            pushToast('ปิดโหมดนักพัฒนาแล้ว', 'neutral');
-          }}
-        />
+      {screen === 'game' && gameState && effectiveDevMode && devPanelOpen && (
+        <Suspense fallback={null}>
+          <DevPanelModal
+            open={devPanelOpen}
+            state={gameState}
+            reducedMotion={settings.reducedMotion}
+            onClose={() => setDevPanelOpen(false)}
+            onApplyState={handleDevApplyState}
+            onAdvanceYear={handleAdvanceYear}
+            onPreviewOutcome={(data) => setOutcomePopup(data)}
+            onJumpTo={(target) => setNavRequest({ target, nonce: Date.now() })}
+            onDisableDevMode={() => {
+              setDevMode(false);
+              try {
+                localStorage.setItem('tm_dev_mode', '0');
+              } catch {
+                // ignore
+              }
+              pushToast('ปิดโหมดนักพัฒนาแล้ว', 'neutral');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Travel Transition Overlay (~0.8s) */}

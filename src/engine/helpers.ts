@@ -157,7 +157,7 @@ export function createIllnessInstance(id: ConditionId, source: string): IllnessC
   return {
     id: def.id,
     name: def.name,
-    hanzi: def.hanzi,
+    hanzi: def.hanzi ?? '',
     kind: def.kind,
     severity: def.severity,
     yearsActive: 0,

@@ -8,7 +8,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_sect_grand_tournament',
     category: 'jianghu',
     title: 'งานชุมนุมประลองยุทธ์กลางหุบเขา',
-    hanzi: '論劍',
     narrative:
       'ธงหลากสีจากหกสำนักใหญ่โบกสะบัดเหนือลานศิลา เสียงกลองศึกดังสะท้านก้องหุบเขา ชาวยุทธ์นับร้อยต่างจับตามองเวทีกลางเพื่อดูว่าใครจะก้าวขึ้นมาเป็นจอมยุทธ์แห่งยุคสมัย!',
     weight: 16,
@@ -57,7 +56,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_forbidden_manual_cave',
     category: 'jianghu',
     title: 'คัมภีร์ต้องห้ามกลางถ้ำกระดูก',
-    hanzi: '禁典',
     narrative:
       'หลังม่านน้ำตกซ่อนถ้ำลึกอันเย็นเยียบ โครงกระดูกจอมยุทธ์ในชุดขาดวิ่นนั่งขัดสมาธิพิงผนัง ข้างหน้ามีตำราปกดำเขียนด้วยเลือดแห้งกรัง "วิชามารผลาญปราณ — แกร่งกล้าไร้เทียมทาน แต่แลกด้วยเพลิงแค้นเผาจิต!"',
     weight: 12,
@@ -107,7 +105,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_qi_deviation_crisis',
     category: 'jianghu',
     title: 'ราตรีธาตุไฟเข้าแทรก!',
-    hanzi: '走火',
     narrative:
       'ระหว่างเดินลมปราณยามเที่ยงคืน กระแสปราณกลับย้อนไหลผิดทิศ! ร่างกายครึ่งหนึ่งร้อนดั่งเปลวไฟ อีกครึ่งเย็นเฉียบราวหิมะพันปี โลหิตซึมออกจากมุมปากอย่างหยุดไม่อยู่!',
     dangerWarning: 'อาการธาตุไฟเข้าแทรกรุนแรง! รีบควบคุมลมปราณหรือหาผู้รักษา!',
@@ -165,7 +162,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_sect_discipline_trial',
     category: 'jianghu',
     title: 'หอลงทัณฑ์แห่งสำนัก',
-    hanzi: '門規',
     narrative:
       'ศิษย์ร่วมสำนักผู้หนึ่งละเมิดกฎเหล็ก ลอบปล่อยนักโทษฝ่ายอธรรมหนีไปเพื่อแลกกับสมุนไพรช่วยมารดา เจ้าสำนักสั่งให้เจ้าเป็นผู้ตัดสินชะตากรรมของเขาต่อหน้าศิษย์ทั้งลาน!',
     weight: 15,
@@ -214,7 +210,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_betrayed_sect_hunt',
     category: 'jianghu',
     title: 'เงาล่าสังหารจากสำนักเก่า!',
-    hanzi: '叛徒',
     narrative:
       'ป้ายไม้คำสั่งสีเลือดถูกปักลงบนเสาหน้าโรงเตี๊ยม ศิษย์มือดีจากสำนักที่เจ้าเคยแปรพักตร์เดินออกมาจากเงามืด "คนทรยศต้องชดใช้ด้วยเลือดตามกฎบรรพชน!"',
     dangerWarning: 'นักล่าจากสำนักเก่าตามล่าแล้ว! หากพลาดอาจบาดเจ็บสาหัสหรือสิ้นชีพ!',
@@ -275,7 +270,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_tavern_hero_dilemma',
     category: 'jianghu',
     title: 'โต๊ะสุราพิพาทกลางโรงเตี๊ยม',
-    hanzi: '酒樓',
     narrative:
       'เสียงโต๊ะไม้หักดังโครม! อันธพาลพรรคอธรรมกำลังบีบให้พ่อค้าชราคุกเข่าส่งตัวลูกสาวแลกกับหนี้ที่ถูกปั้นแต่งขึ้น ชาวยุทธ์ทั้งโรงเตี๊ยมต่างก้มหน้าจิบเหล้าไม่กล้าสบตา',
     weight: 16,
@@ -323,7 +317,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_poison_lotus_tea',
     category: 'jianghu',
     title: 'ชาดอกบัวโลหิตจากแม่นางลึกลับ',
-    hanzi: '毒茶',
     narrative:
       'สตรีชุดม่วงนั่งยิ้มงดงามอยู่ตรงข้าม รินน้ำชากลิ่นหอมเย้ายวนให้เจ้า "ได้ยินชื่อเสียงท่านมานาน ดื่มชาถ้วยนี้สักนิด ถือเป็นการรู้จักกันของคนในยุทธภพ"',
     weight: 12,
@@ -393,7 +386,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_old_blade_blacksmith',
     category: 'jianghu',
     title: 'เตาหลอมเหล็กในหุบเขาเงียบ',
-    hanzi: '鑄劍',
     narrative:
       'ช่างตีเหล็กแขนเดียวจ้องมองอาวุธข้างเอวเจ้าก่อนถ่มน้ำลายลงกองไฟ "เหล็กธรรมดาเช่นนี้ ฟาดกระดูกจอมยุทธ์ระดับปรมาจารย์ก็หักเสียแล้ว อยากตีใหม่ให้คู่ควรกับมือเจ้าหรือไม่?"',
     weight: 12,
@@ -441,7 +433,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_night_breakthrough_cliff',
     category: 'jianghu',
     title: 'จันทร์เพ็ญเหนือหน้าผาเมฆา',
-    hanzi: '悟道',
     narrative:
       'ลมเย็นพัดผ่านปลายหน้าผาจนเสื้อคลุมสะบัดพริ้ว จันทร์เพ็ญส่องประกายเงินทั่วทะเลหมอก เจ้าสัมผัสได้ว่าลมปราณในจุดตันเถียนกำลังเดือดพล่านคล้ายกำลังจะทะลวงผ่านคอขวด!',
     weight: 14,
@@ -497,7 +488,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_sect_rival_challenge',
     category: 'jianghu',
     title: 'ศิษย์พี่ท้าประลองชิงตำแหน่ง',
-    hanzi: '挑戰',
     narrative:
       'กลางลานฝึกสำนัก ศิษย์พี่ผู้หยิ่งผยองขว้างปลอกกระบี่ลงตรงหน้าเจ้า "เจ้าขึ้นตำแหน่งเร็วเกินไป วันนี้ข้าขอท้าพิสูจน์ว่าเจ้าเก่งจริงหรือดีแต่ประจบเจ้าสำนัก!"',
     weight: 15,
@@ -555,7 +545,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_orphan_martial_talent',
     category: 'jianghu',
     title: 'เด็กกำพร้าผู้มีกระดูกยุทธ์',
-    hanzi: '收徒',
     narrative:
       'ระหว่างเดินทางผ่านซากวัดเก่า เจ้าเห็นเด็กหนุ่มผอมแห้งกำลังเหวี่ยงกิ่งไม้เลียนแบบท่ากระบี่กลางสายฝน แม้ท้องหิวจนสั่นแต่สายตากลับเปี่ยมไปด้วยไฟมุ่งมั่นอันบริสุทธิ์',
     weight: 12,
@@ -609,7 +598,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_injured_enemy_rain',
     category: 'jianghu',
     title: 'ศัตรูคู่แค้นนอนบาดเจ็บในศาลาร้าง',
-    hanzi: '恩怨',
     narrative:
       'พายุฝนกระหน่ำ ศาลาไม้ที่เจ้าเข้าไปหลบฝนกลับมีคู่แค้นเก่าในยุทธภพนอนพิงเสาด้วยสภาพสาหัส ลมหายใจรวยรินจนแทบต้านทานคมดาบเจ้าไม่ไหว',
     weight: 12,
@@ -656,7 +644,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_ghost_market_herb',
     category: 'jianghu',
     title: 'บัวหิมะพันปีในตลาดผี',
-    hanzi: '鬼市',
     narrative:
       'ใต้โคมไฟสีเขียวสลัวในตลาดมืดยามตีสาม พ่อค้าสวมหน้ากากงิ้ววางกล่องหยกบรรจุบัวหิมะสีเงินยวง "ของแท้จากยอดเขาเหนือ ช่วยฟื้นพลังและล้างพิษได้ทุกชนิด... แต่ผู้ชนะคือคนจ่ายหนัก!"',
     weight: 12,
@@ -704,7 +691,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_righteous_alliance_call',
     category: 'jianghu',
     title: 'สาส์นชุมนุมปราบมารแห่งหกสำนัก',
-    hanzi: '盟令',
     narrative:
       'พิราบสื่อสารนำเทียบเชิญประทับตราหงส์ทองลงมาที่หน้าต่าง ฝ่ายธรรมะกำลังรวบรวมยอดฝีมือบุกทลายค่ายพรรคบัวโลหิตในหุบเขามรณะ',
     weight: 13,
@@ -753,7 +739,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_heart_demon_nightmare',
     category: 'jianghu',
     title: 'เงามารในห้วงสมาธิ',
-    hanzi: '心魔',
     narrative:
       'เมื่อระดับลมปราณสูงขึ้น เสียงกระซิบเยาะเย้ยกลับดังขึ้นจากส่วนลึกในจิตใจ! ภาพความผิดพลาด ความแค้น และใบหน้าคนที่เจ้าเคยทำร้ายลอยวนรอบกายดุจควันไฟ!',
     dangerWarning: 'มารในใจก่อตัว! หากไม่สยบอาจสูญเสียสติและกำลังกาย!',
@@ -812,7 +797,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_escort_agency_job',
     category: 'jianghu',
     title: 'สำนักคุ้มภัยว่าจ้างคุ้มกันหีบแดง',
-    hanzi: '鏢局',
     narrative:
       'นายสำนักคุ้มภัยหน้าเข้มเดินมาคารวะ "งานนี้ต้องพาหีบแดงข้ามช่องเขาพยัคฆ์ภายในสิบวัน หากสำเร็จค่าจ้างงามนัก แต่รับรองได้ว่าโจรป่าคงไม่ยอมปล่อยให้ผ่านง่ายๆ"',
     weight: 14,
@@ -883,7 +867,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_drunken_monk_spar',
     category: 'jianghu',
     title: 'หลวงจีนจีวรขาดท้าชนแก้วและกระบวนท่า',
-    hanzi: '酒僧',
     narrative:
       'หลวงจีนร่างท้วมหน้าแดงก่ำกอดไหสุราไว้แนบอก "อาตมากินเนื้อดื่มเหล้าแต่ใจไร้กิเลส! เจ้ากล้าแลกหมัดกับอาตมาสักสิบกระบวนท่าไหม?"',
     weight: 12,
@@ -932,7 +915,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_sect_treasure_theft',
     category: 'jianghu',
     title: 'ของวิเศษประจำสำนักถูกโจรกรรม',
-    hanzi: '失寶',
     narrative:
       'ยามเช้าเสียงระฆังเตือนภัยดังระรัวทั่วหุบเขา! กระบี่หยกประจำสำนักหายไปจากหอบูชา เจ้าสำนักสงสัยว่าอาจมีหนอนบ่อนไส้ภายในสำนักเอง!',
     weight: 13,
@@ -988,7 +970,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_snow_mountain_hermit',
     category: 'jianghu',
     title: 'กระท่อมเฒ่าสันโดษกลางหิมะ',
-    hanzi: '隱俠',
     narrative:
       'ระหว่างฝ่าพายุหิมะแดนเหนือ เจ้าบังเอิญพบกระท่อมไม้เล็กๆ ที่ไร้รอยเท้าคน เฒ่าผมขาวโพลนนั่งลับไม้เท้าอยู่หน้าเตาผิง หันมายิ้มให้ "คนหลงทางมีมากนัก... แต่คนที่ยังถือศีลในใจมีไม่กี่คน"',
     weight: 10,
@@ -1034,7 +1015,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_vendetta_letter_blood',
     category: 'jianghu',
     title: 'สาส์นท้าประลองด้วยหยดเลือด',
-    hanzi: '血書',
     narrative:
       'ศรดำปักทะลุประตูไม้พร้อมผ้าขาวที่เขียนด้วยเลือด "เจ็ดวันข้างหน้า ณ ลานหินท้ายป่าไผ่ จงมาสะสางหนี้เลือดให้จบสิ้น หรือให้ลูกหลานเจ้าชดใช้แทน!"',
     dangerWarning: 'หนี้แค้นยุทธภพปะทุ! การเมินเฉยอาจส่งต่อความแค้นถึงรุ่นลูก!',
@@ -1083,7 +1063,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_street_performer_master',
     category: 'jianghu',
     title: 'ตลับยาและท่าร่างของคนเชิดสิงโต',
-    hanzi: '武藝',
     narrative:
       'ลานตลาดคึกคักด้วยคณะเชิดสิงโต เสียงกลองเร้าใจทว่าชายชราผู้คุมเสากระโดดกลับมีฝีเท้าเบาดุจนกนางแอ่น แม้แต่น้ำในถ้วยบนหัวก็ไม่มีกระฉอกสักหยด!',
     weight: 12,
@@ -1127,7 +1106,6 @@ export const JIANGHU_EVENTS: EventDefinition[] = [
     id: 'jh_abandoned_shrine_oath',
     category: 'jianghu',
     title: 'คำสาบานพี่น้องร่วมตาย',
-    hanzi: '結義',
     narrative:
       'ใต้ต้นสนใหญ่หลังศาลเจ้าเก่า สหายยุทธภพที่ร่วมฝ่าอันตรายมาด้วยกันรินสุราลงชามดินสองใบและกรีดนิ้วหยดเลือด "ฟ้าดินเป็นพยาน แม้ไม่เกิดวันเดียวกัน แต่ขอมรณะร่วมเคียงกัน!"',
     weight: 12,

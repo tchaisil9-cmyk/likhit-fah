@@ -6,7 +6,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_first_exam',
     title: 'ก้าวแรกสู่ทำเนียบ',
-    hanzi: '金榜',
     category: 'court',
     description: 'สอบผ่านการสอบเคอจวี่เป็นครั้งแรก',
     rarity: 'common',
@@ -15,7 +14,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_zhuangyuan',
     title: 'จอหงวนอันดับหนึ่ง',
-    hanzi: '狀元',
     category: 'court',
     description: 'คว้าอันดับหนึ่งในการสอบเคอจวี่หน้าพระที่นั่ง',
     rarity: 'legendary',
@@ -24,7 +22,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_grand_minister',
     title: 'เหนือหมื่นคน ใต้หนึ่งคน',
-    hanzi: '丞相',
     category: 'court',
     description: 'ก้าวขึ้นสู่ตำแหน่งอัครมหาเสนาบดีหรือมหาแม่ทัพสูงสุด',
     rarity: 'legendary',
@@ -33,7 +30,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_empress',
     title: 'หงส์เหนือบัลลังก์',
-    hanzi: '皇后',
     category: 'court',
     description: 'ตัวละครหญิงขึ้นสู่ตำแหน่งฮองเฮาหรือไทเฮาแห่งวังหลัง',
     rarity: 'legendary',
@@ -42,7 +38,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_mulan_secret',
     title: 'บุปผาในคราบขุนนาง',
-    hanzi: '女官',
     category: 'court',
     description: 'ปลอมตัวเป็นชายสอบเคอจวี่หรือรับราชการได้สำเร็จ',
     rarity: 'rare',
@@ -53,7 +48,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_join_sect',
     title: 'ศิษย์แห่งยุทธภพ',
-    hanzi: '入派',
     category: 'jianghu',
     description: 'ฝากตัวเข้าเป็นศิษย์ของสำนักยุทธ์แห่งใดแห่งหนึ่ง',
     rarity: 'common',
@@ -62,7 +56,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_sect_leader',
     title: 'ประมุขยอดสำนัก',
-    hanzi: '掌門',
     category: 'jianghu',
     description: 'ไต่เต้าขึ้นเป็นเจ้าสำนักยุทธ์ได้อย่างเกรียงไกร',
     rarity: 'legendary',
@@ -71,7 +64,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_qi_master',
     title: 'บรรลุขั้นปรมาจารย์',
-    hanzi: '宗師',
     category: 'jianghu',
     description: 'ฝึกฝนลมปราณจนก้าวถึงขั้นปรมาจารย์ขึ้นไป',
     rarity: 'rare',
@@ -80,7 +72,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_qi_sovereign',
     title: 'ราชันยุทธภพ',
-    hanzi: '武尊',
     category: 'jianghu',
     description: 'บรรลุจุดสูงสุดของวิถีลมปราณมนุษย์ (ขั้น 5)',
     rarity: 'legendary',
@@ -89,7 +80,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_duel_veteran',
     title: 'คมกระบี่สิบศึก',
-    hanzi: '十勝',
     category: 'jianghu',
     description: 'ชนะการประลองยุทธ์สะสมครบ 5 ครั้งขึ้นไป',
     rarity: 'rare',
@@ -100,7 +90,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_first_business',
     title: 'เถ้าแก่เปิดร้าน',
-    hanzi: '開張',
     category: 'commerce',
     description: 'ก่อตั้งกิจการการค้าเป็นแห่งแรกในชีวิต',
     rarity: 'common',
@@ -109,7 +98,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_millionaire_cash',
     title: 'ทองคำเต็มท้องพระคลัง',
-    hanzi: '富豪',
     category: 'commerce',
     description: 'ครอบครองทรัพย์สินเงินสดตั้งแต่ 50 ตำลึงทอง (500,000 อีแปะ) ขึ้นไป',
     rarity: 'rare',
@@ -118,7 +106,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_tycoon_empire',
     title: 'อาณาจักรการค้า',
-    hanzi: '商王',
     category: 'commerce',
     description: 'เป็นเจ้าของกิจการตั้งแต่ 3 แห่งและอสังหาฯ ตั้งแต่ 2 แห่งขึ้นไป',
     rarity: 'rare',
@@ -127,7 +114,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_caravan_road',
     title: 'เจ้าแห่งเส้นทางค้า',
-    hanzi: '商旅',
     category: 'commerce',
     description: 'ต่อรองการค้าคาราวานสำเร็จครบ 3 ครั้งขึ้นไป',
     rarity: 'common',
@@ -136,7 +122,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_catch_cheater',
     title: 'ตาเหยี่ยวแห่งโรงบ่อน',
-    hanzi: '識詐',
     category: 'commerce',
     description: 'จับผิดเจ้ามือโกงในการทอยเต๋าได้สำเร็จ',
     rarity: 'rare',
@@ -147,7 +132,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_married',
     title: 'เกี้ยวมงคลร่วมหอ',
-    hanzi: '良緣',
     category: 'clan',
     description: 'เข้าพิธีวิวาห์สร้างครอบครัวเป็นครั้งแรก',
     rarity: 'common',
@@ -156,7 +140,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_big_family',
     title: 'กิ่งก้านสาขาแผ่ไพศาล',
-    hanzi: '繁昌',
     category: 'clan',
     description: 'มีบุตรธิดาสืบสายโลหิตตั้งแต่ 4 คนขึ้นไป',
     rarity: 'rare',
@@ -165,7 +148,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_filial_paragon',
     title: 'ความกตัญญูสะเทือนฟ้า',
-    hanzi: '至孝',
     category: 'clan',
     description: 'รักษาค่าความกตัญญูถึงระดับ 95 ขึ้นไป',
     rarity: 'common',
@@ -174,7 +156,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_philanthropist',
     title: 'มือแห่งเมตตา',
-    hanzi: '善堂',
     category: 'clan',
     description: 'บริจาคทรัพย์ช่วยเหลือผู้ยากไร้รวมกว่า 50 ตำลึงเงิน',
     rarity: 'rare',
@@ -185,7 +166,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_outlaw',
     title: 'ก้าวสู่โลกใต้ดิน',
-    hanzi: '黑道',
     category: 'underworld',
     description: 'เข้าร่วมเส้นทางโจรป่า สายลับ มือสังหาร หรือพรรคกระยาจก',
     rarity: 'common',
@@ -194,7 +174,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_survive_prison',
     title: 'รอดพ้นกรงขัง',
-    hanzi: '出獄',
     category: 'underworld',
     description: 'เคยต้องโทษจำคุกแต่ยังคงมีชีวิตสืบชะตาต่อไปได้',
     rarity: 'common',
@@ -203,7 +182,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_karma_saint',
     title: 'ธรรมะค้ำจุนโลก',
-    hanzi: '正道',
     category: 'underworld',
     description: 'บรรลุค่าธรรมะ +85 ขึ้นไป',
     rarity: 'rare',
@@ -212,7 +190,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_karma_demon',
     title: 'อธรรมสะท้านแผ่นดิน',
-    hanzi: '邪尊',
     category: 'underworld',
     description: 'ดำดิ่งสู่เส้นทางอธรรมจนค่ากรรมต่ำกว่า -85',
     rarity: 'rare',
@@ -221,7 +198,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_new_dynasty',
     title: 'ลิขิตฟ้าเปลี่ยนบัลลังก์',
-    hanzi: '改朝',
     category: 'underworld',
     description: 'ก่อกบฏสำเร็จและสถาปนาราชวงศ์ใหม่ในชื่อตระกูลของตน!',
     rarity: 'legendary',
@@ -232,7 +208,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_gen_3',
     title: 'สืบสกุลสามชั่วรุ่น',
-    hanzi: '三代',
     category: 'legacy',
     description: 'สืบชะตาตระกูลต่อเนื่องไปถึงรุ่นที่ 3',
     rarity: 'common',
@@ -241,7 +216,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_gen_5',
     title: 'วงศ์ตระกูลหมื่นปี',
-    hanzi: '世家',
     category: 'legacy',
     description: 'สืบชะตาตระกูลต่อเนื่องไปถึงรุ่นที่ 5',
     rarity: 'legendary',
@@ -250,7 +224,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_long_life',
     title: 'อายุยืนเก้าสิบปี',
-    hanzi: '高壽',
     category: 'legacy',
     description: 'มีชีวิตยืนยาวจนถึงอายุ 90 ปีขึ้นไป',
     rarity: 'rare',
@@ -259,7 +232,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ach_grudge_paid',
     title: 'แค้นต้องชำระ',
-    hanzi: '報仇',
     category: 'legacy',
     description: 'ชำระหนี้แค้นเก่าในยุทธภพหรือของวงศ์ตระกูลได้สำเร็จ',
     rarity: 'rare',

@@ -6,3 +6,4 @@ export * from './storage';
 export * from './shareCard';
 export * from './supabaseClient';
 export * from './cloudService';
+export * from './errorBuffer';

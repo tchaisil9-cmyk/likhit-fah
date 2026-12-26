@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Award,
+  Bug,
   Download,
   FolderOpen,
   Keyboard,
@@ -85,6 +86,8 @@ export interface DrawerMenuProps {
   onOpenLeaderboard?: () => void;
   onOpenAdmin?: () => void;
   onOpenChangelog?: () => void;
+  onOpenBugReport?: () => void;
+  openBugCount?: number;
   isAdmin?: boolean;
   isGhostMode?: boolean;
   cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
@@ -136,6 +139,8 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
   onOpenLeaderboard,
   onOpenAdmin,
   onOpenChangelog,
+  onOpenBugReport,
+  openBugCount = 0,
   isAdmin = false,
   isGhostMode = false,
   cloudSyncStatus = 'idle',
@@ -271,6 +276,20 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
                   <span>บันทึกการอัปเดต ({APP_VERSION})</span>
                 </button>
               )}
+              {onOpenBugReport && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-block"
+                  style={{ borderColor: 'var(--danger-border)' }}
+                  onClick={() => {
+                    onClose();
+                    onOpenBugReport();
+                  }}
+                >
+                  <Bug size={16} color="var(--accent-cinnabar)" />
+                  <span>แจ้งบัค / รายงานปัญหา</span>
+                </button>
+              )}
               {onToggleDevMode && (
                 <button
                   type="button"
@@ -387,6 +406,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
             onClearCloudBackups={(maxSlot) => onClearCloudBackups?.(maxSlot)}
             onOpenLeaderboard={() => onOpenLeaderboard?.()}
             onOpenAdmin={() => onOpenAdmin?.()}
+            openBugCount={openBugCount}
             cloudSyncStatus={cloudSyncStatus}
             isGhostMode={isGhostMode}
             simulatePlayer={simulatePlayer}

@@ -253,7 +253,7 @@ export function buildAncestorRecord(state: GameState): AncestorRecord {
     causeOfDeath: state.character.causeOfDeath ?? 'สิ้นอายุขัยตามกาลเวลา',
     originTitle: originName,
     epitaphTitle: epitaph.title,
-    epitaphHanzi: epitaph.hanzi,
+    epitaphHanzi: epitaph.hanzi ?? '',
     highestAchievement: epitaph.description,
     score,
     finalWealth: netWorth,

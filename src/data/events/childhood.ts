@@ -9,7 +9,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_first_steps_courtyard',
     category: 'childhood',
     title: 'ก้าวแรกกลางลานบ้าน',
-    hanzi: '初步',
     narrative:
       'ยามเช้าอันอ่อนโยน กลิ่นดินเปียกน้ำค้างลอยโชยเข้าจมูก เจ้าที่เพิ่งหัดเดินโซเซก้าวออกจากธรณีประตู ไปยืนมองของสามสิ่งบนเสื่อไม้ไผ่ที่บิดามารดาวางไว้เสี่ยงทายอนาคต',
     speakerRelation: 'father',
@@ -72,7 +71,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_old_beggar_bowl',
     category: 'childhood',
     title: 'ขอทานชราหน้าประตู',
-    hanzi: '乞丐',
     narrative:
       'ลมเหมันต์พัดกรีดผิว ขอทานชราผมเผ้ายุ่งเหยิงทรุดตัวอยู่หน้าประตูเรือน ดวงตาขุ่นมัวมองถ้วยหมั่นโถวร้อนๆ ในมือเจ้าพลางเอ่ยเสียงแหบ "คุณหนูคุณชาย... ขอทานแก่ผู้นี้อดอยากมาสามวันแล้ว"',
     weight: 12,
@@ -118,7 +116,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_stolen_peaches',
     category: 'childhood',
     title: 'ขโมยลูกท้อสวนข้างบ้าน',
-    hanzi: '偷桃',
     narrative:
       'บ่ายคล้อยฤดูร้อน ผลท้อสุกสีแดงระเรื่อห้อยย้อยข้ามกำแพงสวนบ้านเศรษฐี เด็กๆ ในตรอกพากันยุยงให้เจ้าปีนกำแพงไปเด็ดมาแบ่งกัน',
     weight: 13,
@@ -172,7 +169,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_first_scroll',
     category: 'childhood',
     title: 'คัมภีร์เก่าในหีบไม้ผุ',
-    hanzi: '古卷',
     narrative:
       'ขณะที่เจ้าซ่อนตัวเล่นซ่อนหาในห้องเก็บของ ปลายเท้ากลับสะดุดหีบไม้ผุพังใบหนึ่ง ข้างในมีม้วนกระดาษเหลืองกรอบจารึกตัวอักษรโบราณพร้อมภาพคนนั่งหายใจสลับเส้นชีพจร',
     weight: 10,
@@ -233,7 +229,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_father_lecture',
     category: 'childhood',
     title: 'ไม้เรียวในห้องหนังสือ',
-    hanzi: '家訓',
     narrative:
       'บิดาวางพู่กันลงบนแท่นหมึกเสียงดังตึง "วันนี้เจ้าท่องบทหลุนอวี่ผิดถึงสามท่อน! กฎตระกูลมีไว้ให้จดจำ ไม่ใช่ให้ปล่อยผ่านลมหายใจ" ไม้เรียวไผ่ในมือสั่นเบาๆ',
     speakerRelation: 'father',
@@ -293,7 +288,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_lantern_festival',
     category: 'childhood',
     title: 'เทศกาลโคมหยวนเซียว',
-    hanzi: '元宵',
     narrative:
       'ทั่วทั้งเมืองสว่างไสวด้วยโคมกระดาษนับพันดวง เสียงกลองและฆ้องดังกระหึ่มข้ามคลอง ร้านทายปริศนาโคมไฟแขวนปิ่นหยกและถุงเงินล่อใจฝูงชน',
     weight: 12,
@@ -349,7 +343,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_summer_fever',
     category: 'childhood',
     title: 'ไข้ป่าฤดูฝน',
-    hanzi: '風寒',
     narrative:
       'ฝนตกพรำไม่หยุดเจ็ดวันติด ลำตัวของเจ้าร้อนผ่าวราวกับถ่านไฟ ริมฝีปากแห้งแตก มารดานั่งเช็ดหน้าผากให้ทั้งคืนด้วยดวงตาแดงก่ำและเสียงสะอื้นแผ่วเบา',
     speakerRelation: 'mother',
@@ -397,7 +390,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_neighborhood_bully',
     category: 'childhood',
     title: 'อันธพาลประจำตรอก',
-    hanzi: '惡霸',
     narrative:
       'เจ้าอ้วนลูกชายโรงเชือดหมูขวางทางกลับบ้านพร้อมสมุนอีกสองคน ยิ้มเยาะพลางเอ่ย "อยากผ่านทางนี้หรือ? ส่งขนมและเงินในถุงมาให้ข้าเสียดีๆ"',
     weight: 13,
@@ -468,7 +460,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_temple_monk_prophecy',
     category: 'childhood',
     title: 'คำทำนายของหลวงจีนตาบอด',
-    hanzi: '禪言',
     narrative:
       'ณ วัดบนเนินเขา กลิ่นธูปหอมกรุ่นลอยคลอเสียงระฆังทองเหลือง หลวงจีนชราผู้ตาบอดทั้งสองข้างหยุดเดินตรงหน้าเจ้า เอ่ยเสียงกังวาน "เด็กน้อย... เงาแห่งชะตากรรมของเจ้านั้นหนักอึ้งยิ่งนัก"',
     weight: 10,
@@ -513,7 +504,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_family_debt_collectors',
     category: 'childhood',
     title: 'เจ้าหนี้หน้าเลือดมาเยือน',
-    hanzi: '討債',
     narrative:
       'เสียงทุบประตูดังสนั่นกลางดึก ชายฉกรรจ์สามคนถือตะบองยืนยิ้มเหี้ยมอยู่หน้าเรือน บิดาก้มหน้าต่ำ มือสั่นระริกขณะที่แม่ร้องไห้กอดเจ้าไว้แน่น',
     weight: 10,
@@ -560,7 +550,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_rainy_day_chess',
     category: 'childhood',
     title: 'กระดานหมากล้อมกับเฒ่าข้างบ้าน',
-    hanzi: '圍棋',
     narrative:
       'สายฝนโปรยปรายบนชายคากระเบื้อง ท่านตาข้างบ้านที่เคยเป็นเสมียนหลวงนั่งจิบชาคนเดียว เขายื่นหมากดำให้เจ้า "มาลองเดินสักกระดานสิหนูน้อย ข้าอยากดูว่าเจ้ามองไกลเพียงใด"',
     weight: 12,
@@ -603,7 +592,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_stray_dog_rain',
     category: 'childhood',
     title: 'สุนัขจรจัดบาดเจ็บกลางฝน',
-    hanzi: '義犬',
     narrative:
       'ใต้สะพานหิน มีลูกสุนัขขนเปียกปอนนอนตัวสั่นเทา ขาหลังมีบาดแผลเหวอะหวะ แต่มันยังเห่าขู่เด็กคนอื่นที่พยายามเอาไม้เขี่ยมัน',
     weight: 11,
@@ -645,7 +633,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_first_snow_poem',
     category: 'childhood',
     title: 'หิมะแรกกับอาจารย์ผู้เข้มงวด',
-    hanzi: '初雪',
     narrative:
       'เกล็ดหิมะขาวโพลนโปรยปรายปกคลุมหลังคาศาลา อาจารย์ผู้เฒ่าสั่งให้ศิษย์ทุกคนแต่งกลอนสดคนละสองวรรค ใครแต่งได้ไม่เข้าท่าจะต้องคัดตำราหนึ่งร้อยจบ',
     weight: 12,
@@ -699,7 +686,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_market_pickpocket',
     category: 'childhood',
     title: 'มือล้วงกระเป๋าในตลาดสด',
-    hanzi: '扒手',
     narrative:
       'ท่ามกลางผู้คนเบียดเสียดหน้าโรงเตี๊ยม เจ้าตาไวเหลือบเห็นเด็กหนุ่มผอมแห้งสอดมือเข้าไปในถุงเงินของขุนนางท้องถิ่นอย่างรวดเร็วราวสายฟ้า',
     weight: 11,
@@ -745,7 +731,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_river_drowning',
     category: 'childhood',
     title: 'กระแสน้ำเชี่ยวใต้สะพานไม้',
-    hanzi: '救溺',
     narrative:
       'ฤดูน้ำหลาก น้ำในคลองเอ่อท้นจนเกือบมิดตอม่อ เสียงกรีดร้องดังขึ้นเมื่อเด็กชายตัวน้อยลื่นตกลงไปในกระแสน้ำวน ผู้ใหญ่รอบข้างต่างยืนตะลึงไม่กล้าลง',
     weight: 10,
@@ -799,7 +784,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_wandering_swordsman_tea',
     category: 'childhood',
     title: 'จอมยุทธ์พเนจรกับถ้วยน้ำชา',
-    hanzi: '劍客',
     narrative:
       'ชายหนุ่มสวมงอบไม้ไผ่สะพายกระบี่พันผ้าดิบแวะมานั่งพักหน้าเรือน สายฝนซัดสาดจนเขาตัวเปียกชุ่ม แววตาคมกริบใต้ปีกหมวกจ้องมองเจ้าที่ถือถ้วยชาเดินผ่านมา',
     weight: 10,
@@ -844,7 +828,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_mother_embroidery',
     category: 'childhood',
     title: 'ตะเกียงน้ำมันยามดึกของมารดา',
-    hanzi: '慈母',
     narrative:
       'เจ้าสะดุ้งตื่นกลางดึก เห็นเงามารดานั่งปักผ้าและซ่อมเสื้อหนาวใต้แสงตะเกียงริบหรี่ ไหล่ของนางสั่นเบาๆ จากอากาศหนาว แต่นิ้วมือยังเคลื่อนไหวไม่หยุดเพื่อให้เจ้ามีเสื้ออุ่นใส่ไปเรียนพรุ่งนี้',
     speakerRelation: 'mother',
@@ -891,7 +874,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_cricket_fighting',
     category: 'childhood',
     title: 'สังเวียนจิ้งหรีดหลังตลาด',
-    hanzi: '鬥蟀',
     narrative:
       'หลังกำแพงวัด มีวงล้อมเด็กๆ และชายหนุ่มกำลังส่งเสียงเชียร์การชนจิ้งหรีดกันอย่างดุเดือด เดิมพันมีตั้งแต่ขนมน้ำตาลไปจนถึงพวงเหรียญอีแปะ',
     weight: 11,
@@ -947,7 +929,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_northern_wind_child',
     category: 'childhood',
     title: 'เสียงเขาสัตว์จากกำแพงเมืองเหนือ',
-    hanzi: '胡笳',
     narrative:
       'ลมหนาวแดนเหนือพัดหอบเสียงเป่าเขาสัตว์โหยหวนจากนอกด่าน ทหารม้าเกราะหนักควบผ่านประตูเมืองเป็นขบวน เด็กๆ ต่างพากันวิ่งตามดูด้วยความตื่นตะลึง',
     weight: 14,
@@ -989,7 +970,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_jiangnan_canal_boats',
     category: 'childhood',
     title: 'เรือผ้าไหมล่องคลองเจียงหนาน',
-    hanzi: '江南',
     narrative:
       'สายหมอกอุ่นลอยเหนือลำคลอง เรือสินค้าขนผ้าไหมและใบชาล่องผ่านสะพานโค้งไม่ขาดสาย กลิ่นขนมอบหอมกรุ่นคละเคล้าเสียงขับร้องเสี่ยวเตี้ยวของหญิงพายเรือ',
     weight: 14,
@@ -1033,7 +1013,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_heirloom_story',
     category: 'childhood',
     title: 'เรื่องเล่าหน้าเตาผิงเรื่องตระกูล',
-    hanzi: '家史',
     narrative:
       'ค่ำคืนฤดูหนาว ลมพัดกระแทกหน้าต่างไม้ดังเอี๊ยดอ๊าด บิดาเปิดกล่องไม้จันทน์เก่าแก่และเล่าถึงความรุ่งโรจน์หรือบาดแผลในอดีตของวงศ์ตระกูลให้เจ้าฟังเป็นครั้งแรก',
     speakerRelation: 'father',
@@ -1082,7 +1061,6 @@ export const CHILDHOOD_EVENTS: EventDefinition[] = [
     id: 'ch_first_sibling_quarrel',
     category: 'childhood',
     title: 'ศึกแย่งชิงขนมกลางลานบ้าน',
-    hanzi: '手足',
     narrative:
       'ขนมเปี๊ยะไส้ถั่วเหลือเพียงชิ้นสุดท้าย พี่น้องของเจ้าจ้องตามันเป็นมันไม่ต่างจากเจ้า เสียงโต้เถียงเริ่มดังขึ้นจนพ่อบ้านต้องเดินมาห้าม',
     speakerRelation: 'sibling',

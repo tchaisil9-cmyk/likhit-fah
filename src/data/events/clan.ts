@@ -8,7 +8,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_arranged_marriage_offer',
     category: 'clan',
     title: 'แม่สื่อหอบเทียบแดงสู่ประตูบ้าน',
-    hanzi: '提親',
     narrative:
       'แม่สื่อยิ้มแย้มเดินเข้ามาพร้อมห่อผ้าแดงและเทียบวันเดือนปีเกิด "คุณหนูคุณชายตระกูลใหญ่ฝั่งตะวันออกหมายปองเจ้า หากเกี่ยวดองกันได้ตระกูลทั้งสองคงเจริญรุ่งเรืองยิ่งนัก!"',
     weight: 16,
@@ -77,7 +76,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_wife_concubine_jealousy',
     category: 'clan',
     title: 'พายุหึงหวงระหว่างภรรยาเอกกับภรรยารอง!',
-    hanzi: '爭風',
     narrative:
       'เสียงถ้วยชาแตกกระจายดังมาจากเรือนหลัง! ภรรยาเอกยืนตัวสั่นด้วยความโกรธขณะที่ภรรยารองแสร้งร้องไห้เช็ดน้ำตา "ท่านพี่! นางหาว่าข้าขโมยปิ่นหยกของท่านแม่!"',
     dangerWarning: 'ความขัดแย้งในเรือนในพุ่งสูง! หากจัดการพลาดอาจเกิดการวางยาหรือใส่ร้าย!',
@@ -140,7 +138,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_inner_court_poison_tea',
     category: 'clan',
     title: 'ถ้วยยาต้มต้องสงสัยในเรือนหลัง!',
-    hanzi: '下毒',
     narrative:
       'กลิ่นเหม็นเขียวจางๆ ลอยออกมาจากชามยาบำรุงที่ถูกส่งเข้ามาจากเรือนข้าง นางกำนัลประจำตัวตัวสั่นเทากระซิบ "นายท่าน... เมื่อครู่ข้าเห็นเงาคนแอบเทผงขาวลงในหม้อต้มเจ้าค่ะ!"',
     dangerWarning: 'มีคนลอบวางยาในวงศ์ตระกูล! ต้องรีบสืบหาความจริงก่อนตกเป็นเหยื่อ!',
@@ -201,7 +198,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_concubine_framing_jade',
     category: 'clan',
     title: 'คดีปิ่นหยกประจำตระกูลหายสาบสูญ',
-    hanzi: '構陷',
     narrative:
       'ปิ่นหยกขาวที่ท่านย่าทิ้งไว้หายไปจากหีบไม้! วันรุ่งขึ้นบ่าวรับใช้กลับพบมันซ่อนอยู่ใต้หมอนในเรือนรอง ภรรยารองคุกเข่าร่ำไห้สาบานว่าตนถูกใส่ร้าย!',
     weight: 16,
@@ -261,7 +257,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_child_education_choice',
     category: 'clan',
     title: 'เส้นทางอนาคตของบุตรสุดที่รัก',
-    hanzi: '教子',
     narrative:
       'บุตรของเจ้าโตพอที่จะเลือกอาจารย์ประจำตัวแล้ว นั่งคุกเข่าตรงหน้าพร้อมแววตาใสซื่อรอฟังคำชี้แนะจากผู้เป็นพ่อแม่ว่าจะให้มุ่งไปในทิศทางใด',
     speakerRelation: 'child',
@@ -313,7 +308,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_will_inheritance_quarrel',
     category: 'clan',
     title: 'พายุพินัยกรรมและการแย่งชิงมรดก!',
-    hanzi: '爭產',
     narrative:
       'ข่าวเรื่องเจ้าเริ่มร่างพินัยกรรมแพร่ไปถึงเรือนหลัง! ทายาทและญาติต่างเริ่มกระซิบกระซาบจับตาว่าใครจะได้สัดส่วนมรดกมากกว่ากัน บรรยากาศโต๊ะอาหารเย็นเต็มไปด้วยรอยยิ้มแฝงมีด!',
     dangerWarning: 'หากแบ่งมรดกไม่ยุติธรรม ทายาทที่ไม่พอใจอาจแตกคอกลายเป็นคู่ปรับข้ามรุ่น!',
@@ -362,7 +356,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_rebellious_child_tavern',
     category: 'clan',
     title: 'บุตรหลานมั่วสุมในบ่อนยามดึก',
-    hanzi: '逆子',
     narrative:
       'พ่อบ้านหน้าตาตื่นวิ่งมารายงาน "นายท่าน! คุณชายคุณหนูแอบหนีออกจากจวนไปเล่นพนันจนเป็นหนี้บ่อนเกือบห้าพันอีแปะแล้วขอรับ!"',
     speakerRelation: 'child',
@@ -413,7 +406,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_parent_birthday_banquet',
     category: 'clan',
     title: 'งานแซยิดบิดามารดา',
-    hanzi: '壽宴',
     narrative:
       'ครบรอบวันเกิดสำคัญของบิดามารดา ญาติมิตรทั่วทั้งตำบลรอคอยดูว่าเจ้าจะจัดงานใหญ่สมความกตัญญูและฐานะของตระกูลเพียงใด',
     weight: 14,
@@ -460,7 +452,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_spouse_anniversary_moon',
     category: 'clan',
     title: 'ชมจันทร์เพ็ญเคียงคู่ครอง',
-    hanzi: '花好',
     narrative:
       'แสงจันทร์สีเงินทาบลงบนสระบัว คู่ครองของเจ้าถือจอกสุราดอกท้อมานั่งเคียงข้าง ถอนหายใจเบาๆ "ผ่านร้อนผ่านหนาวมาด้วยกันนานปีแล้ว ยังจำวันแรกที่พบกันได้หรือไม่?"',
     speakerRelation: 'spouse',
@@ -512,7 +503,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_clan_ancestral_hall_repair',
     category: 'clan',
     title: 'หอบรรพชนทรุดโทรมตามกาลเวลา',
-    hanzi: '祠堂',
     narrative:
       'ฝนฤดูมรสุมซัดหลังคาหอบรรพชนจนรั่วหยดลงหน้าป้ายชื่อปู่ย่าตายาย ผู้เฒ่าในตระกูลรวมตัวกันมาขอให้เจ้าเป็นหัวเรี่ยวหัวแรงบูรณะ',
     weight: 14,
@@ -559,7 +549,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_sibling_business_loan',
     category: 'clan',
     title: 'พี่น้องร่วมสายเลือดมายืมเงินก้อนโต',
-    hanzi: '借銀',
     narrative:
       'พี่น้องของเจ้าเดินเข้ามาด้วยสีหน้าอับอาย ก้มหน้าขอยืมเงินไปพยุงกิจการที่กำลังจะล้มละลาย "ขอเพียงครั้งนี้ครั้งเดียว หากข้าฟื้นตัวได้จะคืนให้ครบทุกอีแปะ!"',
     speakerRelation: 'sibling',
@@ -622,7 +611,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_child_marriage_alliance',
     category: 'clan',
     title: 'เลือกคู่ครองให้ทายาท',
-    hanzi: '聯姻',
     narrative:
       'บุตรของเจ้าเติบโตสง่างามจนมีสองตระกูลส่งเทียบเชิญมาสู่ขอ ฝ่ายหนึ่งคือจวนขุนนางผู้มีอำนาจ อีกฝ่ายคือคนธรรมดาที่บุตรเจ้าแอบมอบหัวใจให้แล้ว',
     speakerRelation: 'child',
@@ -671,7 +659,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_in_laws_interference',
     category: 'clan',
     title: 'ญาติฝ่ายคู่ครองขอก้าวเข้ามาคุมกิจการ',
-    hanzi: '外戚',
     narrative:
       'พี่เขยหรือญาติฝ่ายคู่ครองถือวิสาสะเดินเข้าจวนมาขอเบิกเงินกองกลางและแต่งตั้งคนของตนเองเป็นพ่อบ้านใหญ่ อ้างว่าทำเพื่อช่วยแบ่งเบาภาระ!',
     weight: 14,
@@ -718,7 +705,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_clan_feast_gossip',
     category: 'clan',
     title: 'เสียงซุบซิบนินทากลางงานเลี้ยงญาติ',
-    hanzi: '閒言',
     narrative:
       'ลุงรองผู้ขี้อิจฉาแกล้งหัวเราะเสียงดังกลางงานเลี้ยงตระกูล "ได้ข่าวว่าช่วงนี้เจ้าไม่ค่อยแวะไปไหว้ศาลเจ้า แถมยังมีคนเห็นยุ่งกับเรื่องแปลกๆ ข้างนอกเสียด้วย!"',
     weight: 13,
@@ -773,7 +759,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_grandchild_first_lesson',
     category: 'clan',
     title: 'รอยยิ้มบริสุทธิ์ของหลานตัวน้อย',
-    hanzi: '含飴',
     narrative:
       'เมื่อยามแก่เฒ่ามาเยือน หลานตัวน้อยคลานมานั่งบนตักเจ้า ลูบเส้นผมสีดอกเลาแล้วเอ่ยเสียงใส "ท่านปู่ท่านย่า... เล่าเรื่องยุทธภพและราชสำนักสมัยก่อนให้ฟังหน่อยนะเจ้าคะ!"',
     weight: 16,
@@ -819,7 +804,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_orphan_relative_adoption',
     category: 'clan',
     title: 'ญาติผู้น้อยกำพร้ามาขอพึ่งพิง',
-    hanzi: '收養',
     narrative:
       'ฝนตกหนัก เด็กชายหญิงกำพร้าจากสาขาย่อยของตระกูลยืนกอดห่อผ้าเปียกปอนอยู่หน้าประตู ผู้เฒ่าเล่าว่าพ่อแม่ของเขาเพิ่งเสียชีวิตจากไข้ระบาด',
     weight: 12,
@@ -865,7 +849,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_concubine_secret_letter',
     category: 'clan',
     title: 'จดหมายลับซ่อนในลิ้นชักเรือนรอง!',
-    hanzi: '密信',
     narrative:
       'สาวใช้คนสนิทแอบนำจดหมายที่ตกอยู่ใต้โต๊ะเครื่องแป้งเรือนรองมาให้ ลายมือในนั้นเขียนติดต่อกับขุนนางคู่แข่งหรือคนนอกบ้านอย่างน่าสงสัย!',
     dangerWarning: 'ภัยเงียบภายในจวน! อาจนำไปสู่การรั่วไหลความลับหรือการทรยศ!',
@@ -927,7 +910,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_plague_household_lockdown',
     category: 'clan',
     title: 'ไข้ระบาดบุกจวนกลางฤดูร้อน',
-    hanzi: '疫癘',
     narrative:
       'บ่าวรับใช้สามคนล้มป่วยมีไข้สูงพร้อมผื่นแดง! ชาวบ้านละแวกนั้นพากันปิดประตูหนีด้วยความหวาดกลัว หมอแนะนำให้รีบจัดการกักบริเวณและหายาต้มด่วน!',
     dangerWarning: 'โรคระบาดแพร่กระจายในบ้าน! รีบแก้ไขก่อนทุกคนในตระกูลติดเชื้อ!',
@@ -974,7 +956,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_family_portrait_painter',
     category: 'clan',
     title: 'จิตรกรหลวงรับวาดภาพบรรพชน',
-    hanzi: '家像',
     narrative:
       'ช่างเขียนภาพชื่อดังแวะผ่านเมือง เสนอวาดภาพเหมือนประจำตระกูลด้วยหมึกซวนและสีแร่ธรรมชาติให้แขวนไว้ในห้องโถงสืบไปอีกร้อยปี',
     weight: 11,
@@ -1019,7 +1000,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_child_rival_tension',
     category: 'clan',
     title: 'พี่น้องร่วมอุทรแตกคอแย่งตำแหน่งทายาท!',
-    hanzi: '骨肉',
     narrative:
       'ลานบ้านยามค่ำตึงเครียดจนแทบขาดผึง บุตรสองคนยืนจ้องหน้ากันด้วยแววตาเย็นชาเพราะข่าวลือว่าเจ้ากำลังจะยกฐานะผู้นำตระกูลให้คนใดคนหนึ่ง',
     speakerRelation: 'child',
@@ -1067,7 +1047,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_tomb_sweeping_qingming',
     category: 'clan',
     title: 'เช็งเม้งกลางสายฝนพรำ',
-    hanzi: '清明',
     narrative:
       'ควันธูปลอยคลอสายฝนปรอยเหนือเนินสุสานบรรพชน เจ้าก้มกราบป้ายศิลาด้วยหัวใจที่นิ่งสงบ ทบทวนทั้งบุญคุณและบาปกรรมที่ตระกูลเคยฝากไว้บนแผ่นดินนี้',
     weight: 14,
@@ -1112,7 +1091,6 @@ export const CLAN_EVENTS: EventDefinition[] = [
     id: 'cl_concubine_asks_status',
     category: 'clan',
     title: 'ภรรยารองเอ่ยขอยกฐานะเทียบเท่า',
-    hanzi: '位份',
     narrative:
       'ภรรยารองที่อยู่เคียงข้างมานานคุกเข่าตรงหน้าพร้อมน้ำตาคลอ "ข้ารับใช้ท่านมาหลายปีไม่เคยบกพร่อง... ไม่เคยหวังแทนที่ภรรยาเอก เพียงอยากได้เกียรติยศคุ้มหัวลูกบ้างเท่านั้น"',
     speakerRelation: 'concubine',

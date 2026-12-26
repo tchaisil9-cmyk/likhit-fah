@@ -9,7 +9,7 @@ import type {
 export interface RankDef {
   rank: number; // 9..1 or -1 for supreme
   title: string;
-  hanzi: string;
+  hanzi?: string;
   yearlySalary: Currency;
   requiredMerit: number;
   prestigeBonus: number;
@@ -17,62 +17,62 @@ export interface RankDef {
 
 /** ยศขุนนางฝ่ายบุ๋น (ขั้น 9 → ขั้น 1 → อัครมหาเสนาบดี) */
 export const CIVIL_RANKS: RankDef[] = [
-  { rank: 9, title: 'เสมียนกรมอาลักษณ์ (ขั้น 9)', hanzi: '九品主簿', yearlySalary: 4000, requiredMerit: 0, prestigeBonus: 2 },
-  { rank: 8, title: 'นายอำเภอชั้นผู้น้อย (ขั้น 8)', hanzi: '八品縣丞', yearlySalary: 6500, requiredMerit: 18, prestigeBonus: 4 },
-  { rank: 7, title: 'นายอำเภอเจ็ดขั้น (ขั้น 7)', hanzi: '七品知縣', yearlySalary: 9500, requiredMerit: 40, prestigeBonus: 7 },
-  { rank: 6, title: 'เจ้าเมืองรอง (ขั้น 6)', hanzi: '六品通判', yearlySalary: 14000, requiredMerit: 70, prestigeBonus: 10 },
-  { rank: 5, title: 'เจ้าเมืองเอก (ขั้น 5)', hanzi: '五品知府', yearlySalary: 20000, requiredMerit: 105, prestigeBonus: 14 },
-  { rank: 4, title: 'ข้าหลวงตรวจการมณฑล (ขั้น 4)', hanzi: '四品按察使', yearlySalary: 28000, requiredMerit: 145, prestigeBonus: 18 },
-  { rank: 3, title: 'รองเสนาบดีกรมคลัง (ขั้น 3)', hanzi: '三品侍郎', yearlySalary: 38000, requiredMerit: 195, prestigeBonus: 24 },
-  { rank: 2, title: 'เสนาบดีหกกรม (ขั้น 2)', hanzi: '二品尚書', yearlySalary: 52000, requiredMerit: 255, prestigeBonus: 30 },
-  { rank: 1, title: 'มหาบัณฑิตตำหนักใน (ขั้น 1)', hanzi: '一品大學士', yearlySalary: 72000, requiredMerit: 330, prestigeBonus: 40 },
-  { rank: -1, title: 'อัครมหาเสนาบดี', hanzi: '首輔丞相', yearlySalary: 110000, requiredMerit: 420, prestigeBonus: 55 },
+  { rank: 9, title: 'เสมียนกรมอาลักษณ์ (ขั้น 9)', yearlySalary: 4000, requiredMerit: 0, prestigeBonus: 2 },
+  { rank: 8, title: 'นายอำเภอชั้นผู้น้อย (ขั้น 8)', yearlySalary: 6500, requiredMerit: 18, prestigeBonus: 4 },
+  { rank: 7, title: 'นายอำเภอเจ็ดขั้น (ขั้น 7)', yearlySalary: 9500, requiredMerit: 40, prestigeBonus: 7 },
+  { rank: 6, title: 'เจ้าเมืองรอง (ขั้น 6)', yearlySalary: 14000, requiredMerit: 70, prestigeBonus: 10 },
+  { rank: 5, title: 'เจ้าเมืองเอก (ขั้น 5)', yearlySalary: 20000, requiredMerit: 105, prestigeBonus: 14 },
+  { rank: 4, title: 'ข้าหลวงตรวจการมณฑล (ขั้น 4)', yearlySalary: 28000, requiredMerit: 145, prestigeBonus: 18 },
+  { rank: 3, title: 'รองเสนาบดีกรมคลัง (ขั้น 3)', yearlySalary: 38000, requiredMerit: 195, prestigeBonus: 24 },
+  { rank: 2, title: 'เสนาบดีหกกรม (ขั้น 2)', yearlySalary: 52000, requiredMerit: 255, prestigeBonus: 30 },
+  { rank: 1, title: 'มหาบัณฑิตตำหนักใน (ขั้น 1)', yearlySalary: 72000, requiredMerit: 330, prestigeBonus: 40 },
+  { rank: -1, title: 'อัครมหาเสนาบดี', yearlySalary: 110000, requiredMerit: 420, prestigeBonus: 55 },
 ];
 
 /** ยศขุนนางฝ่ายบู๊ (ขั้น 9 → ขั้น 1 → มหาแม่ทัพปราบแผ่นดิน) */
 export const MILITARY_RANKS: RankDef[] = [
-  { rank: 9, title: 'นายกองลาดตระเวน (ขั้น 9)', hanzi: '九品百戶', yearlySalary: 4500, requiredMerit: 0, prestigeBonus: 2 },
-  { rank: 8, title: 'นายกองม้าเร็ว (ขั้น 8)', hanzi: '八品總旗', yearlySalary: 7000, requiredMerit: 18, prestigeBonus: 4 },
-  { rank: 7, title: 'ร้อยเอกรักษาประตูเมือง (ขั้น 7)', hanzi: '七品守備', yearlySalary: 10500, requiredMerit: 40, prestigeBonus: 7 },
-  { rank: 6, title: 'นายกองพันด่านเหนือ (ขั้น 6)', hanzi: '六品千總', yearlySalary: 15500, requiredMerit: 70, prestigeBonus: 10 },
-  { rank: 5, title: 'รองแม่ทัพกองทัพม้า (ขั้น 5)', hanzi: '五品游擊', yearlySalary: 22000, requiredMerit: 105, prestigeBonus: 14 },
-  { rank: 4, title: 'ขุนพลพิทักษ์ชายแดน (ขั้น 4)', hanzi: '四品參將', yearlySalary: 31000, requiredMerit: 145, prestigeBonus: 18 },
-  { rank: 3, title: 'รองแม่ทัพใหญ่ (ขั้น 3)', hanzi: '三品副將', yearlySalary: 42000, requiredMerit: 195, prestigeBonus: 24 },
-  { rank: 2, title: 'แม่ทัพพิทักษ์แผ่นดิน (ขั้น 2)', hanzi: '二品總兵', yearlySalary: 58000, requiredMerit: 255, prestigeBonus: 30 },
-  { rank: 1, title: 'จอมพลปราบทัพทิศเหนือ (ขั้น 1)', hanzi: '一品提督', yearlySalary: 78000, requiredMerit: 330, prestigeBonus: 40 },
-  { rank: -1, title: 'มหาแม่ทัพกุมอำนาจ / เจิ้นกั๋วกง', hanzi: '鎮國大將軍', yearlySalary: 120000, requiredMerit: 420, prestigeBonus: 55 },
+  { rank: 9, title: 'นายกองลาดตระเวน (ขั้น 9)', yearlySalary: 4500, requiredMerit: 0, prestigeBonus: 2 },
+  { rank: 8, title: 'นายกองม้าเร็ว (ขั้น 8)', yearlySalary: 7000, requiredMerit: 18, prestigeBonus: 4 },
+  { rank: 7, title: 'ร้อยเอกรักษาประตูเมือง (ขั้น 7)', yearlySalary: 10500, requiredMerit: 40, prestigeBonus: 7 },
+  { rank: 6, title: 'นายกองพันด่านเหนือ (ขั้น 6)', yearlySalary: 15500, requiredMerit: 70, prestigeBonus: 10 },
+  { rank: 5, title: 'รองแม่ทัพกองทัพม้า (ขั้น 5)', yearlySalary: 22000, requiredMerit: 105, prestigeBonus: 14 },
+  { rank: 4, title: 'ขุนพลพิทักษ์ชายแดน (ขั้น 4)', yearlySalary: 31000, requiredMerit: 145, prestigeBonus: 18 },
+  { rank: 3, title: 'รองแม่ทัพใหญ่ (ขั้น 3)', yearlySalary: 42000, requiredMerit: 195, prestigeBonus: 24 },
+  { rank: 2, title: 'แม่ทัพพิทักษ์แผ่นดิน (ขั้น 2)', yearlySalary: 58000, requiredMerit: 255, prestigeBonus: 30 },
+  { rank: 1, title: 'จอมพลปราบทัพทิศเหนือ (ขั้น 1)', yearlySalary: 78000, requiredMerit: 330, prestigeBonus: 40 },
+  { rank: -1, title: 'มหาแม่ทัพกุมอำนาจ / เจิ้นกั๋วกง', yearlySalary: 120000, requiredMerit: 420, prestigeBonus: 55 },
 ];
 
 /** ลำดับยศวังหลังสำหรับตัวละครหญิง */
 export const INNER_PALACE_RANKS: {
   rank: number;
   title: string;
-  hanzi: string;
+  hanzi?: string;
   yearlyAllowance: Currency;
   favorReq: number;
 }[] = [
-  { rank: 0, title: 'อยู่นอกเขตวังหลวง', hanzi: '民間', yearlyAllowance: 0, favorReq: 0 },
-  { rank: 1, title: 'นางกำนัลตำหนักใน', hanzi: '宮女', yearlyAllowance: 3000, favorReq: 0 },
-  { rank: 2, title: 'สนมรองชั้นเจี๋ยอวี๋', hanzi: '婕妤', yearlyAllowance: 12000, favorReq: 35 },
-  { rank: 3, title: 'สนมเอกกุ้ยเฟย', hanzi: '貴妃', yearlyAllowance: 28000, favorReq: 65 },
-  { rank: 4, title: 'ฮองเฮา / ไทเฮาแห่งแผ่นดิน', hanzi: '皇后', yearlyAllowance: 55000, favorReq: 88 },
+  { rank: 0, title: 'อยู่นอกเขตวังหลวง', yearlyAllowance: 0, favorReq: 0 },
+  { rank: 1, title: 'นางกำนัลตำหนักใน', yearlyAllowance: 3000, favorReq: 0 },
+  { rank: 2, title: 'สนมรองชั้นเจี๋ยอวี๋', yearlyAllowance: 12000, favorReq: 35 },
+  { rank: 3, title: 'สนมเอกกุ้ยเฟย', yearlyAllowance: 28000, favorReq: 65 },
+  { rank: 4, title: 'ฮองเฮา / ไทเฮาแห่งแผ่นดิน', yearlyAllowance: 55000, favorReq: 88 },
 ];
 
-export const EXAM_RANK_LABELS: Record<ExamRank, { title: string; hanzi: string }> = {
-  none: { title: 'ยังไม่เคยสอบผ่าน', hanzi: '白身' },
-  tongsheng: { title: 'ถงเซิง (บัณฑิตฝึกหัด)', hanzi: '童生' },
-  xiucai: { title: 'ซิ่วไฉ (บัณฑิตชั้นต้น)', hanzi: '秀才' },
-  juren: { title: 'จวี่เหริน (บัณฑิตระดับมณฑล)', hanzi: '舉人' },
-  jinshi: { title: 'จิ้นซื่อ (บัณฑิตหลวง)', hanzi: '進士' },
-  tanhua: { title: 'ทั่นฮวา (อันดับ 3)', hanzi: '探花' },
-  bangyan: { title: 'ป่างเหยี่ยน (อันดับ 2)', hanzi: '榜眼' },
-  zhuangyuan: { title: 'จอหงวน (อันดับ 1)', hanzi: '狀元' },
+export const EXAM_RANK_LABELS: Record<ExamRank, { title: string; hanzi?: string }> = {
+  none: { title: 'ยังไม่เคยสอบผ่าน' },
+  tongsheng: { title: 'ถงเซิง (บัณฑิตฝึกหัด)' },
+  xiucai: { title: 'ซิ่วไฉ (บัณฑิตชั้นต้น)' },
+  juren: { title: 'จวี่เหริน (บัณฑิตระดับมณฑล)' },
+  jinshi: { title: 'จิ้นซื่อ (บัณฑิตหลวง)' },
+  tanhua: { title: 'ทั่นฮวา (อันดับ 3)' },
+  bangyan: { title: 'ป่างเหยี่ยน (อันดับ 2)' },
+  zhuangyuan: { title: 'จอหงวน (อันดับ 1)' },
 };
 
 export interface CourtFactionDef {
   id: CourtFaction;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   agenda: string;
   accentColor: string;
@@ -82,7 +82,6 @@ export const COURT_FACTIONS: Record<CourtFaction, CourtFactionDef> = {
   neutral: {
     id: 'neutral',
     name: 'ขุนนางอิสระ',
-    hanzi: '清流中立',
     description: 'ไม่เข้าข้างผู้ใด ยึดหลักซื่อตรงและเอาตัวรอดด้วยผลงาน ทว่ายามพายุการเมืองพัดแรงมักไร้เกราะคุ้มกัน',
     agenda: 'รักษาสมดุลราชสำนักและหลีกเลี่ยงการถูกดึงเข้าสู่คดีการเมือง',
     accentColor: '#7a756b',
@@ -90,7 +89,6 @@ export const COURT_FACTIONS: Record<CourtFaction, CourtFactionDef> = {
   reformist: {
     id: 'reformist',
     name: 'ฝ่ายปฏิรูป',
-    hanzi: '維新派',
     description: 'บัณฑิตหัวก้าวหน้าผู้มุ่งลดภาษีราษฎร ปราบทุจริต และปฏิรูประบบราชการ แม้ต้องปะทะกับตระกูลใหญ่',
     agenda: 'เพิ่มความมั่นคงแผ่นดินและใจราษฎร แต่สร้างศัตรูในกลุ่มขุนนางเก่า',
     accentColor: '#2d6a64',
@@ -98,7 +96,6 @@ export const COURT_FACTIONS: Record<CourtFaction, CourtFactionDef> = {
   conservative: {
     id: 'conservative',
     name: 'ฝ่ายจารีต',
-    hanzi: '守舊派',
     description: 'ตระกูลขุนนางเก่าผู้เคร่งครัดจารีตขงจื๊อและหวงแหนอำนาจเดิม มีรากฐานมั่นคงทั่วทุกกรมกอง',
     agenda: 'ค้ำจุนระเบียบเก่าและผลประโยชน์ของเหล่าขุนนางสายเลือดบริสุทธิ์',
     accentColor: '#8c6d3f',
@@ -106,7 +103,6 @@ export const COURT_FACTIONS: Record<CourtFaction, CourtFactionDef> = {
   eunuch: {
     id: 'eunuch',
     name: 'กลุ่มขันทีวังใน',
-    hanzi: '閹黨',
     description: 'กุมหูตาและสายลับหน่วยองครักษ์ใกล้ชิดพระเจ้าแผ่นดิน สามารถเลื่อนยศให้คนโปรดหรือทำลายศัตรูได้ในชั่วข้ามคืน',
     agenda: 'สะสมอำนาจเงียบในวังหลวงแลกผลประโยชน์และทรัพย์สิน',
     accentColor: '#6d2f3c',
@@ -114,7 +110,6 @@ export const COURT_FACTIONS: Record<CourtFaction, CourtFactionDef> = {
   prince: {
     id: 'prince',
     name: 'สายองค์รัชทายาท',
-    hanzi: '儲君派',
     description: 'เหล่าแม่ทัพและขุนนางที่เดิมพันอนาคตไว้กับว่าที่จักรพรรดิองค์ใหม่ หากสำเร็จย่อมรุ่งโรจน์เหนือใคร',
     agenda: 'ช่วงชิงฐานอำนาจเตรียมพร้อมรับศึกผลัดแผ่นดิน',
     accentColor: '#3f5785',

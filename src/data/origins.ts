@@ -4,7 +4,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'peasant',
     name: 'ชาวนาผู้ทุกข์ยาก',
-    hanzi: '貧農',
     subtitle: 'รากหญ้าผู้ทรหดใต้ผืนฟ้า',
     description:
       'เจ้าเกิดในกระท่อมดินมุงฟางกลางทุ่งนา มือด้านจากจอบเสียมแต่ใจบริสุทธิ์และกตัญญู แม้ไร้อิทธิพลหนุนหลัง ทว่าเลือดนักสู้ในอกชาวบ้านมักพลิกฟ้าคว่ำแผ่นดินได้เสมอ',
@@ -24,7 +23,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'merchant',
     name: 'บุตรพ่อค้าเร่',
-    hanzi: '商賈',
     subtitle: 'เติบโตท่ามกลางกลิ่นชาและลูกคิด',
     description:
       'บ้านเจ้าคือโรงเก็บผ้าไหมและกองเกวียนสินค้า เสียงดีดลูกคิดปลุกเจ้าตั้งแต่รุ่งสาง แม้บัณฑิตมักดูแคลนว่าเป็นชนชั้นวาณิชย์ ทว่าในใต้หล้านี้ไม่มีสิ่งใดที่เงินตำลึงซื้อทางไม่ได้',
@@ -44,7 +42,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'scholar',
     name: 'ทายาทบัณฑิตตกอับ',
-    hanzi: '寒門',
     subtitle: 'ห้องหนังสือเก่ากับความฝันเคอจวี่',
     description:
       'บรรพบุรุษเจ้าเคยรุ่งเรืองด้วยพู่กันและน้ำหมึก บัดนี้เหลือเพียงตำราขาดๆ กับความหวังสุดท้ายที่เจ้าจะสอบติดจอหงวนเพื่อกู้ชื่อวงศ์ตระกูล',
@@ -65,7 +62,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'official',
     name: 'บุตรขุนนางระดับกลาง',
-    hanzi: '官宦',
     subtitle: 'เงาไม้ใหญ่ในจวนราชการ',
     description:
       'เจ้าเติบโตหลังกำแพงจวนสีครามกลางเมืองหลวง ได้ยินถ้อยคำเชือดเฉือนทางการเมืองตั้งแต่จำความได้ มีเส้นสายและบารมีหนุนหลัง ทว่าทุกสายตาในราชสำนักล้วนจับจ้องรอเหยียบย่ำ',
@@ -86,7 +82,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'orphan',
     name: 'เด็กกำพร้าข้างถนน',
-    hanzi: '孤兒',
     subtitle: 'รอดชีวิตด้วยเขี้ยวเล็บในตรอกมืด',
     description:
       'เจ้าไม่เคยรู้ชื่อบิดามารดา เติบโตมากับเศษหมั่นโถวและคมมีดของตรอกคนยาก ไม่มีพันธะ ไม่มีทรัพย์สิน แต่ไม่มีใครหยุดยั้งฝีเท้าของคนที่ไม่มีอะไรจะเสียได้',
@@ -106,7 +101,6 @@ export const ORIGINS: OriginDef[] = [
   {
     id: 'martial_clan',
     name: 'ศิษย์ตระกูลยุทธ์ตกต่ำ',
-    hanzi: '武裔',
     subtitle: 'คมกระบี่เก่าและหนี้แค้นในสายเลือด',
     description:
       'ครั้งหนึ่งตระกูลเจ้าเคยเกรียงไกรในยุทธภพ ก่อนจะถูกศัตรูสมคบทำลายสำนักจนย่อยยับ บิดามอบกระบี่หักและคำสั่งเสียให้เจ้าจำไว้จนวันตาย — บุญคุณต้องทดแทน แค้นต้องชำระ!',
@@ -140,7 +134,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'dragon_destiny',
     name: 'ลิขิตมังกร',
-    hanzi: '真龍',
     polarity: 'positive',
     description: 'เกิดมามีดวงดาวแห่งจักรพรรดิฉายแสง วาสนาและบารมีเหนือสามัญชน',
     statMods: { charisma: 12, reputation: 12, mind: 8 },
@@ -150,7 +143,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'eidetic_memory',
     name: 'ความจำดุจเทพ',
-    hanzi: '過目',
     polarity: 'positive',
     description: 'อ่านคัมภีร์เพียงรอบเดียวก็จดจำไม่รู้ลืม ข้อสอบเคอจวี่มิอาจต้านทานได้',
     statMods: { intellect: 14, mind: 4 },
@@ -160,7 +152,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'hawk_eye',
     name: 'ตาเหยี่ยว',
-    hanzi: '鷹眼',
     polarity: 'positive',
     description: 'สายตาแหลมคมจับกลโกงในบ่อนเต๋าและพิรุธของศัตรูได้ในพริบตา',
     statMods: { intellect: 8, martial: 6 },
@@ -170,7 +161,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'peerless_beauty',
     name: 'เสน่ห์ล่มเมือง',
-    hanzi: '傾城',
     polarity: 'positive',
     description: 'รูปโฉมดุจหยกสวรรค์ แม้แต่จักรพรรดิและเจ้าสำนักยังต้องเหลียวมอง',
     statMods: { charisma: 18, reputation: 6 },
@@ -180,7 +170,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'natural_meridians',
     name: 'ชีพจรฟ้าประทาน',
-    hanzi: '天脈',
     polarity: 'positive',
     description: 'เส้นชีพจรปลอดโปร่งแต่กำเนิด ดูดซับลมปราณเร็วเป็นทวีคูณ',
     statMods: { martial: 10, health: 10 },
@@ -190,7 +179,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'silver_tongue',
     name: 'ลิ้นทองเจรจา',
-    hanzi: '巧舌',
     polarity: 'positive',
     description: 'วาจาเฉียบคมหว่านล้อมได้ทั้งขุนนางและพ่อค้า ต่อรองราคาไม่มีวันเสียเปรียบ',
     statMods: { charisma: 12, intellect: 6 },
@@ -200,7 +188,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'iron_constitution',
     name: 'กายเหล็กกล้า',
-    hanzi: '鐵骨',
     polarity: 'positive',
     description: 'ร่างกายบึกบึนทนทานพิษและโรคภัย ฟื้นตัวจากบาดแผลได้รวดเร็ว',
     statMods: { health: 16, martial: 6 },
@@ -210,7 +197,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'calm_zen',
     name: 'จิตสงบดุจวารี',
-    hanzi: '澄心',
     polarity: 'positive',
     description: 'ไม่หวั่นไหวต่อสิ่งยั่วยุ ลดความเสี่ยงธาตุไฟเข้าแทรกและมารในใจ',
     statMods: { mind: 15, karma: 8 },
@@ -220,7 +206,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'filial_heart',
     name: 'กตัญญูสะเทือนฟ้า',
-    hanzi: '至孝',
     polarity: 'positive',
     description: 'ชื่อเสียงความกตัญญูเลื่องลือไปทั่วแว่นแคว้น ผู้คนย่อมให้ความนับถือ',
     statMods: { filial: 16, reputation: 10, karma: 6 },
@@ -229,7 +214,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'merchant_instinct',
     name: 'สัญชาตญาณวาณิชย์',
-    hanzi: '商魂',
     polarity: 'positive',
     description: 'อ่านกระแสตลาดและข่าวลือสินค้าได้แม่นยำราวตาเห็น',
     statMods: { intellect: 8, charisma: 6 },
@@ -239,7 +223,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'shadow_step',
     name: 'ฝีเท้าไร้เงา',
-    hanzi: '無影',
     polarity: 'positive',
     description: 'เคลื่อนไหวเงียบเชียบดุจภูตพราย เหมาะแก่สายลับ มือสังหาร และการหลบหลีก',
     statMods: { martial: 10, mind: 4 },
@@ -249,7 +232,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'born_strategist',
     name: 'กุนซือโดยกำเนิด',
-    hanzi: '奇謀',
     polarity: 'positive',
     description: 'มองกระดานการเมืองและศึกสงครามทะลุปรุโปร่งล่วงหน้าหลายก้าว',
     statMods: { intellect: 12, reputation: 6 },
@@ -259,7 +241,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'lucky_star',
     name: 'ดาวนำโชคคุ้มครอง',
-    hanzi: '福星',
     polarity: 'positive',
     description: 'มักแคล้วคลาดจากภัยพิบัติและพบพานวาสนาดีในยามคับขัน',
     statMods: { mind: 10, karma: 6 },
@@ -269,7 +250,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'poison_immune',
     name: 'โลหิตต้านพิษ',
-    hanzi: '百毒',
     polarity: 'positive',
     description: 'ร่างกายต้านทานพิษร้ายและพิษกู่ได้ดีกว่าคนธรรมดา',
     statMods: { health: 10 },
@@ -279,7 +259,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'righteous_aura',
     name: 'รัศมีธรรมจรรยา',
-    hanzi: '浩然',
     polarity: 'positive',
     description: 'วาจาและท่าทีน่าเชื่อถือ ชนะใจราษฎรและสำนักฝ่ายธรรมะได้โดยง่าย',
     statMods: { karma: 16, reputation: 10 },
@@ -290,7 +269,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'blocked_meridians',
     name: 'เส้นชีพจรตีบตัน',
-    hanzi: '閉脈',
     polarity: 'negative',
     description: 'พรสวรรค์ลมปราณอับเฉา ฝึกยุทธ์ช้ากว่าผู้อื่นและเสี่ยงธาตุไฟเข้าแทรก',
     statMods: { martial: -10, health: -6 },
@@ -300,7 +278,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'frail_body',
     name: 'กายเปราะบางแต่กำเนิด',
-    hanzi: '弱質',
     polarity: 'negative',
     description: 'ลมหายใจแผ่วเบา ล้มป่วยง่ายเมื่อฤดูเปลี่ยนผัน',
     statMods: { health: -14, martial: -4 },
@@ -310,7 +287,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'widow_curse',
     name: 'ดวงกินคู่',
-    hanzi: '孤星',
     polarity: 'negative',
     description: 'หมอดูทักว่าชะตาโดดเดี่ยว คู่ครองมักพบเคราะห์กรรมหรือความสัมพันธ์ร้าวฉาน',
     statMods: { mind: -6, charisma: -4 },
@@ -320,7 +296,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'hot_tempered',
     name: 'โทสะดั่งไฟป่า',
-    hanzi: '暴烈',
     polarity: 'negative',
     description: 'อารมณ์ร้อนผ่าว มักสร้างศัตรูในราชสำนักและยุทธภพโดยไม่ตั้งใจ',
     statMods: { mind: -10, martial: 4, reputation: -6 },
@@ -330,7 +305,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'gullible_heart',
     name: 'ใจอ่อนหลงเชื่อคนง่าย',
-    hanzi: '輕信',
     polarity: 'negative',
     description: 'ถูกหลอกลวงและยักยอกทรัพย์ได้ง่ายโดยผู้จัดการหรือขุนนางกังฉิน',
     statMods: { intellect: -8, karma: 6 },
@@ -340,7 +314,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'stammering_tongue',
     name: 'วาจาติดขัด',
-    hanzi: '訥言',
     polarity: 'negative',
     description: 'พูดจาไม่คล่องแคล่ว ทำให้เสียเปรียบในการเจรจาและการโต้คารมในวัง',
     statMods: { charisma: -10, intellect: 2 },
@@ -349,7 +322,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'haunted_mind',
     name: 'ขวัญอ่อนหวาดระแวง',
-    hanzi: '驚魂',
     polarity: 'negative',
     description: 'มักฝันร้ายเห็นเงาเลือด ความเครียดสะสมง่ายกว่าคนทั่วไป',
     statMods: { mind: -12 },
@@ -358,7 +330,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'unfilial_rumor',
     name: 'ลางอัปมงคลวงศ์ตระกูล',
-    hanzi: '逆相',
     polarity: 'negative',
     description: 'ซินแสกล่าวหาว่าเจ้าเป็นดาวข่มโชคบิดามารดา ชื่อเสียงเริ่มต้นไม่สู้ดีนัก',
     statMods: { filial: -12, reputation: -8 },
@@ -369,7 +340,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'born_assassin',
     name: 'มือสังหารโดยกำเนิด',
-    hanzi: '殺星',
     polarity: 'mixed',
     description: 'จิตสังหารเย็นเยือกฝีมือเฉียบขาด ทว่ากลิ่นเลือดติดกายทำให้ผู้คนหวาดผวา',
     statMods: { martial: 14, karma: -14, reputation: -8 },
@@ -379,7 +349,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'reckless_gambler',
     name: 'เลือดนักพนัน',
-    hanzi: '豪賭',
     polarity: 'mixed',
     description: 'กล้าได้กล้าเสียในโรงบ่อนและการค้า แต่บางคราก็เสี่ยงจนหมดเนื้อหมดตัว',
     statMods: { mind: 6, charisma: 6, intellect: -6 },
@@ -389,7 +358,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'bookworm_recluse',
     name: 'หนอนหนังสือเร้นกาย',
-    hanzi: '書癡',
     polarity: 'mixed',
     description: 'จมอยู่ในกองคัมภีร์จนปัญญาล้ำเลิศ ทว่าไม่ประสาโลกและร่างกายอ่อนแอ',
     statMods: { intellect: 14, health: -8, charisma: -6 },
@@ -398,7 +366,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'proud_peacock',
     name: 'ทระนงดั่งนกยูง',
-    hanzi: '孤傲',
     polarity: 'mixed',
     description: 'บารมีและสง่าราศีสูงส่ง แต่ความเย่อหยิ่งทำให้หาสหายแท้ได้ยาก',
     statMods: { charisma: 10, reputation: 8, filial: -8 },
@@ -407,7 +374,6 @@ export const TRAITS: TraitDef[] = [
   {
     id: 'wild_wanderer',
     name: 'ชะตาพเนจรไร้บ้าน',
-    hanzi: '浪子',
     polarity: 'mixed',
     description: 'ท่องเที่ยวไปทั่วหล้าไม่รู้จักเหน็ดเหนื่อย เก่งกาจยามเดินทางแต่ยากจะลงหลักปักฐาน',
     statMods: { health: 6, martial: 6, filial: -10 },

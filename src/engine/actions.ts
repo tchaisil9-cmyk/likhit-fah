@@ -2897,7 +2897,7 @@ export function resignOffice(state: GameState, rng: RngFn = Math.random): Action
 export interface LuxuryItemDef {
   id: string;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   category: 'mount' | 'treasure' | 'estate';
   price: Currency;
   charismaBonus: number;
@@ -2909,7 +2909,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_ferghana_horse',
     name: 'ม้าเหงื่อโลหิตแดนตะวันตก',
-    hanzi: '汗血馬',
     category: 'mount',
     price: 45000,
     charismaBonus: 6,
@@ -2919,7 +2918,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_sandalwood_sedan',
     name: 'เกี้ยวไม้จันทร์หอมแปดคนหาม',
-    hanzi: '檀香轎',
     category: 'mount',
     price: 65000,
     charismaBonus: 9,
@@ -2929,7 +2927,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_jade_guqin',
     name: 'กู่ฉินหยกขาวโบราณ',
-    hanzi: '白玉琴',
     category: 'treasure',
     price: 38000,
     charismaBonus: 7,
@@ -2939,7 +2936,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_ancestral_armor',
     name: 'ชุดเกราะทองคำบรรพชน',
-    hanzi: '金甲胄',
     category: 'treasure',
     price: 88000,
     charismaBonus: 8,
@@ -2949,7 +2945,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_calligraphy_scroll',
     name: 'ม้วนอักษรพู่กันมหาปราชญ์',
-    hanzi: '古墨寶',
     category: 'treasure',
     price: 52000,
     charismaBonus: 5,
@@ -2959,7 +2954,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_private_junk',
     name: 'เรือสำเภาใบไหมส่วนตัว',
-    hanzi: '錦帆船',
     category: 'mount',
     price: 120000,
     charismaBonus: 11,
@@ -2969,7 +2963,6 @@ export const LUXURY_ITEMS: LuxuryItemDef[] = [
   {
     id: 'lux_lotus_island_manor',
     name: 'คฤหาสน์เกาะสระบัวส่วนตัว',
-    hanzi: '蓮島莊',
     category: 'estate',
     price: 185000,
     charismaBonus: 14,
@@ -3392,7 +3385,7 @@ export type CommonerJobId = 'laborer' | 'scribe' | 'peddler';
 export interface CommonerJobDef {
   id: CommonerJobId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   minSilver: number;
   basePayMin: number;
@@ -3407,7 +3400,6 @@ export const COMMONER_JOBS: readonly CommonerJobDef[] = [
   {
     id: 'laborer',
     name: 'แบกหามรับจ้าง',
-    hanzi: '力工',
     description: 'รับจ้างขนของท่าเรือและงานก่อสร้าง ลงทุน 0 อีแปะ ได้แรงกายและเงินเลี้ยงชีพ',
     minSilver: 0,
     basePayMin: 350,
@@ -3420,7 +3412,6 @@ export const COMMONER_JOBS: readonly CommonerJobDef[] = [
   {
     id: 'scribe',
     name: 'คัดลอกหนังสือ',
-    hanzi: '抄書',
     description: 'รับจ้างคัดลอกตำราและเอกสารให้ร้านหนังสือ ลงทุน 0 อีแปะ ลับปัญญา',
     minSilver: 0,
     basePayMin: 300,
@@ -3433,7 +3424,6 @@ export const COMMONER_JOBS: readonly CommonerJobDef[] = [
   {
     id: 'peddler',
     name: 'แผงลอยตลาดนัด',
-    hanzi: '小販',
     description: 'ช่วยเรียกลูกค้าและจัดแผงของเบ็ดเตล็ดในตลาดเช้า ลงทุน 0 อีแปะ เพิ่มวาทศิลป์',
     minSilver: 0,
     basePayMin: 380,

@@ -13,7 +13,13 @@ import {
   savePermanentAncestors,
   stripUndoSnapshot,
 } from './storage';
+import { enforceAssetCaps } from '../engine/actions';
 import { getOAuthRedirectUrl, getSupabase, isSupabaseConfigured } from './supabaseClient';
+
+export const CLOUD_SAVE_MAX_BYTES = 1_048_576; // 1 MB (matches Supabase chk_game_saves_payload_size)
+export const CLOUD_SAVE_SOFT_BYTES = 920_000; // Margin for Postgres jsonb::text formatting overhead
+
+export type CloudUploadErrorCode = 'offline' | 'payload_too_large' | 'constraint' | 'network';
 
 export interface UserProfile {
   id: string;
@@ -74,7 +80,64 @@ export type GameLogEventType =
   | 'cloud_conflict'
   | 'auth_login'
   | 'client_error'
-  | 'leaderboard_submit';
+  | 'leaderboard_submit'
+  | 'bug_report';
+
+export type BugReportCategory =
+  | 'ui_visual'
+  | 'gameplay_logic'
+  | 'save_cloud'
+  | 'romance_clan'
+  | 'minigame'
+  | 'audio_perf'
+  | 'other';
+
+export type BugReportSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export type BugReportStatus = 'open' | 'in_progress' | 'resolved' | 'wontfix';
+
+export interface BugReportRow {
+  id: string;
+  user_id: string | null;
+  reporter_name: string;
+  category: BugReportCategory;
+  severity: BugReportSeverity;
+  title: string;
+  description: string;
+  steps_to_reproduce: string;
+  status: BugReportStatus;
+  admin_note: string;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  app_version: string;
+  diagnostics: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export const BUG_CATEGORY_LABELS: Record<BugReportCategory, string> = {
+  ui_visual: 'หน้าจอ / UI / แสดงผล',
+  gameplay_logic: 'ระบบเกม / เหตุการณ์ / ตัวเลข',
+  save_cloud: 'เซฟ / คลาวด์ / ล็อกอิน',
+  romance_clan: 'ความรัก / แม่สื่อ / ผังตระกูล',
+  minigame: 'มินิเกม',
+  audio_perf: 'เสียง / เพลง / อาการกระตุก',
+  other: 'อื่นๆ / ข้อเสนอแนะ',
+};
+
+export const BUG_SEVERITY_LABELS: Record<BugReportSeverity, string> = {
+  low: 'เล็กน้อย',
+  medium: 'ปานกลาง',
+  high: 'รุนแรง',
+  critical: 'เล่นต่อไม่ได้',
+};
+
+export const BUG_STATUS_LABELS: Record<BugReportStatus, string> = {
+  open: 'รอตรวจสอบ',
+  in_progress: 'กำลังแก้ไข',
+  resolved: 'แก้ไขแล้ว',
+  wontfix: 'ไม่เข้าข่ายบัค',
+};
 
 export interface GameLogRow {
   id: number;
@@ -144,6 +207,8 @@ export interface AdminOverviewStats {
   totalLogs: number;
   errorsLast24h: number;
   totalLeaderboard: number;
+  openBugReports: number;
+  totalBackups: number;
 }
 
 export interface AdminSaveRow extends CloudSaveRow {
@@ -407,25 +472,145 @@ export async function listCloudSaves(userId: string): Promise<CloudSaveRow[]> {
   return data as CloudSaveRow[];
 }
 
+function measureUtf8Bytes(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return unescape(encodeURIComponent(text)).length;
+}
+
+/**
+ * Strip transient undo stacks, enforce asset caps on legacy saves, deduplicate ancestors,
+ * and cap logs/toasts without mutating the active in-memory game state.
+ */
+export function compactCloudSaveState(state: GameState, slot: number, maxLogs = 220): GameState {
+  const capped = enforceAssetCaps(
+    stripUndoSnapshot({
+      ...state,
+      slotId: slotNumberToId(slot),
+      pendingAchievementToasts: [],
+      logs: Array.isArray(state.logs) ? state.logs.slice(-maxLogs) : [],
+    }),
+  ).state;
+
+  const ancMap = new Map<string, AncestorRecord>();
+  for (const r of Array.isArray(capped.ancestors) ? capped.ancestors : []) {
+    if (r && r.id) ancMap.set(r.id, r);
+  }
+  const uniqueAncestors = Array.from(ancMap.values()).slice(-100);
+  const uniqueAchievements = Array.from(
+    new Set((Array.isArray(capped.unlockedAchievements) ? capped.unlockedAchievements : []).filter((x) => typeof x === 'string')),
+  );
+
+  return {
+    ...capped,
+    ancestors: uniqueAncestors,
+    unlockedAchievements: uniqueAchievements,
+  };
+}
+
+/**
+ * Build a deduplicated cloud save bundle (top-level ancestors/achievements stay empty because
+ * they are already preserved in `bundle.state` and synced separately via `user_meta`).
+ * Automatically applies gentler log trimming if payload approaches the 1 MB DB limit.
+ */
+export function buildCloudSaveBundle(
+  state: GameState,
+  slot: number,
+  nowIso = new Date().toISOString(),
+): {
+  bundle: ExportedSaveBundle;
+  safeState: GameState;
+  bytes: number;
+  trimmedLogs: boolean;
+} {
+  let safeState = compactCloudSaveState(state, slot, 220);
+  let trimmedLogs = false;
+
+  const makeBundle = (s: GameState): ExportedSaveBundle => ({
+    app: 'tianming-chronicle',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: nowIso,
+    state: s,
+    achievements: [],
+    ancestors: [],
+  });
+
+  let bundle = makeBundle(safeState);
+  let bytes = measureUtf8Bytes(JSON.stringify(bundle));
+
+  if (bytes > CLOUD_SAVE_SOFT_BYTES && safeState.logs.length > 100) {
+    safeState = compactCloudSaveState(state, slot, 100);
+    bundle = makeBundle(safeState);
+    bytes = measureUtf8Bytes(JSON.stringify(bundle));
+    trimmedLogs = true;
+  }
+
+  if (bytes > CLOUD_SAVE_SOFT_BYTES && safeState.logs.length > 40) {
+    safeState = compactCloudSaveState(state, slot, 40);
+    bundle = makeBundle(safeState);
+    bytes = measureUtf8Bytes(JSON.stringify(bundle));
+    trimmedLogs = true;
+  }
+
+  return { bundle, safeState, bytes, trimmedLogs };
+}
+
+function classifyUploadError(error: { code?: string; message?: string } | null | undefined): {
+  errorCode: CloudUploadErrorCode;
+  message: string;
+} {
+  const code = error?.code ?? '';
+  const rawMsg = error?.message ?? '';
+  const lower = rawMsg.toLowerCase();
+  if (lower.includes('chk_game_saves_payload_size') || lower.includes('payload too large')) {
+    return {
+      errorCode: 'payload_too_large',
+      message: 'ไฟล์เซฟใหญ่เกินขีดจำกัดคลาวด์ (1 MB)',
+    };
+  }
+  if (code === '23514' || code === '42501') {
+    return {
+      errorCode: 'constraint',
+      message: `เซฟไม่ผ่านเงื่อนไขเซิร์ฟเวอร์: ${rawMsg || code}`,
+    };
+  }
+  return {
+    errorCode: 'network',
+    message: rawMsg || 'อัปโหลดเซฟไม่สำเร็จ',
+  };
+}
+
 export async function uploadSaveToSlot(
   userId: string,
   slotId: string,
   state: GameState,
-): Promise<{ ok: boolean; row?: CloudSaveRow; error?: string }> {
+): Promise<{
+  ok: boolean;
+  row?: CloudSaveRow;
+  error?: string;
+  errorCode?: CloudUploadErrorCode;
+  sizeBytes?: number;
+  trimmedLogs?: boolean;
+}> {
   const supabase = getSupabase();
-  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  if (!supabase) {
+    return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์', errorCode: 'offline' };
+  }
 
   const slot = slotIdToNumber(slotId);
-  const safeState = stripUndoSnapshot({ ...state, slotId: slotNumberToId(slot), logs: state.logs.slice(-220) });
   const nowIso = new Date().toISOString();
-  const bundle: ExportedSaveBundle = {
-    app: 'tianming-chronicle',
-    schemaVersion: SCHEMA_VERSION,
-    exportedAt: nowIso,
-    state: safeState,
-    achievements: Array.from(new Set([...loadAchievements(), ...(safeState.unlockedAchievements ?? [])])),
-    ancestors: loadPermanentAncestors(),
-  };
+  const { bundle, safeState, bytes, trimmedLogs } = buildCloudSaveBundle(state, slot, nowIso);
+
+  if (bytes > CLOUD_SAVE_MAX_BYTES) {
+    const sizeKb = Math.ceil(bytes / 1024);
+    return {
+      ok: false,
+      errorCode: 'payload_too_large',
+      sizeBytes: bytes,
+      error: `ไฟล์เซฟใหญ่เกินขีดจำกัดคลาวด์ (${sizeKb} KB / 1,024 KB)`,
+    };
+  }
 
   const { data, error } = await supabase
     .from('game_saves')
@@ -444,7 +629,13 @@ export async function uploadSaveToSlot(
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? 'อัปโหลดเซฟไม่สำเร็จ' };
+    const classified = classifyUploadError(error);
+    return {
+      ok: false,
+      error: classified.message,
+      errorCode: classified.errorCode,
+      sizeBytes: bytes,
+    };
   }
 
   void logGameEvent(userId, 'save_sync', {
@@ -452,9 +643,10 @@ export async function uploadSaveToSlot(
     fullName: safeState.character.fullName,
     age: safeState.character.age,
     generation: safeState.generation,
+    sizeKb: Math.round((bytes / 1024) * 10) / 10,
   });
 
-  return { ok: true, row: data as CloudSaveRow };
+  return { ok: true, row: data as CloudSaveRow, sizeBytes: bytes, trimmedLogs };
 }
 
 export async function downloadSaveFromSlot(
@@ -806,7 +998,7 @@ export async function fetchAdminOverview(): Promise<{
   if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
   const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-  const [playersRes, savesRes, logsRes, errLogsRes, lbRes] = await Promise.all([
+  const [playersRes, savesRes, logsRes, errLogsRes, lbRes, bugsRes, backupsRes] = await Promise.all([
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
     supabase.from('game_saves').select('id', { count: 'exact', head: true }),
     supabase.from('game_logs').select('id', { count: 'exact', head: true }),
@@ -816,6 +1008,11 @@ export async function fetchAdminOverview(): Promise<{
       .eq('event_type', 'client_error')
       .gte('created_at', sinceIso),
     supabase.from('leaderboard_entries').select('id', { count: 'exact', head: true }),
+    supabase
+      .from('bug_reports')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['open', 'in_progress']),
+    supabase.from('game_save_backups').select('id', { count: 'exact', head: true }),
   ]);
 
   const firstErr =
@@ -832,6 +1029,8 @@ export async function fetchAdminOverview(): Promise<{
       totalLogs: logsRes.count ?? 0,
       errorsLast24h: errLogsRes.count ?? 0,
       totalLeaderboard: lbRes.count ?? 0,
+      openBugReports: bugsRes.error ? 0 : (bugsRes.count ?? 0),
+      totalBackups: backupsRes.error ? 0 : (backupsRes.count ?? 0),
     },
   };
 }
@@ -895,6 +1094,7 @@ export async function deleteAdminSave(saveId: string): Promise<{ ok: boolean; er
 export async function fetchAdminLogs(
   eventType?: GameLogEventType | 'all',
   limit = 80,
+  userId?: string | null,
 ): Promise<{ ok: boolean; logs: GameLogRow[]; error?: string }> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, logs: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
@@ -904,6 +1104,9 @@ export async function fetchAdminLogs(
     .order('created_at', { ascending: false });
   if (eventType && eventType !== 'all') {
     query = query.eq('event_type', eventType);
+  }
+  if (userId) {
+    query = query.eq('user_id', userId);
   }
   const { data, error } = await query.limit(limit);
   if (error || !data) return { ok: false, logs: [], error: error?.message };
@@ -1188,12 +1391,13 @@ export function subscribeToRealtimeUpdates(
   handlers: {
     onAdminMessage: (msg: AdminMessageRow) => void;
     onAdminSaveEdit: (slot: number, updatedAt: string, adminEditedAt: string) => void;
+    onNewBugReport?: (report: BugReportRow) => void;
   },
 ): () => void {
   const supabase = getSupabase();
   if (!supabase || !userId) return () => undefined;
 
-  const channel = supabase
+  let channel = supabase
     .channel(`tm-live-${userId}`)
     .on(
       'postgres_changes',
@@ -1225,12 +1429,217 @@ export function subscribeToRealtimeUpdates(
           nextRow.admin_edited_at,
         );
       },
-    )
-    .subscribe();
+    );
+
+  if (handlers.onNewBugReport) {
+    const bugCb = handlers.onNewBugReport;
+    channel = channel.on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'bug_reports' },
+      (payload) => {
+        const row = payload.new as BugReportRow | undefined;
+        if (!row || !row.id) return;
+        bugCb(row);
+      },
+    );
+  }
+
+  channel.subscribe();
 
   return () => {
     void supabase.removeChannel(channel);
   };
+}
+
+// ---------------------------------------------------------------------------
+// Player Bug Reports & Admin v3 Triage APIs
+// ---------------------------------------------------------------------------
+export async function submitBugReport(
+  userId: string,
+  reporterName: string,
+  input: {
+    category: BugReportCategory;
+    severity: BugReportSeverity;
+    title: string;
+    description: string;
+    stepsToReproduce?: string;
+    appVersion: string;
+    diagnostics?: Record<string, unknown>;
+  },
+): Promise<{ ok: boolean; report?: BugReportRow; error?: string }> {
+  const title = input.title.trim().slice(0, 120);
+  const description = input.description.trim().slice(0, 2000);
+  const steps = (input.stepsToReproduce ?? '').trim().slice(0, 1000);
+  if (title.length < 2) {
+    return { ok: false, error: 'กรุณากรอกหัวข้อปัญหาอย่างน้อย 2 ตัวอักษร' };
+  }
+  if (description.length < 5) {
+    return { ok: false, error: 'กรุณาอธิบายรายละเอียดอย่างน้อย 5 ตัวอักษร' };
+  }
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+
+  const safeDiagnostics = input.diagnostics ?? {};
+  let diagToStore: Record<string, unknown> = safeDiagnostics;
+  try {
+    if (JSON.stringify(safeDiagnostics).length > 15000) {
+      diagToStore = { truncated: true, appVersion: input.appVersion };
+    }
+  } catch {
+    diagToStore = { appVersion: input.appVersion };
+  }
+
+  const { data, error } = await supabase
+    .from('bug_reports')
+    .insert({
+      user_id: userId,
+      reporter_name: (reporterName.trim() || 'ผู้เล่น').slice(0, 60),
+      category: input.category,
+      severity: input.severity,
+      title,
+      description,
+      steps_to_reproduce: steps,
+      status: 'open',
+      admin_note: '',
+      app_version: input.appVersion.slice(0, 24),
+      diagnostics: diagToStore,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? 'ส่งรายงานบัคไม่สำเร็จ' };
+  }
+
+  const created = data as BugReportRow;
+  void logGameEvent(userId, 'bug_report', {
+    reportId: created.id,
+    category: created.category,
+    severity: created.severity,
+    title: created.title.slice(0, 80),
+    appVersion: created.app_version,
+  });
+
+  return { ok: true, report: created };
+}
+
+export async function listOwnBugReports(
+  userId: string,
+  limit = 15,
+): Promise<{ ok: boolean; reports: BugReportRow[]; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, reports: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { data, error } = await supabase
+    .from('bug_reports')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error || !data) return { ok: false, reports: [], error: error?.message };
+  return { ok: true, reports: data as BugReportRow[] };
+}
+
+export async function fetchAdminBugReports(
+  statusFilter: BugReportStatus | 'all' = 'all',
+  limit = 80,
+): Promise<{ ok: boolean; reports: BugReportRow[]; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, reports: [], error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  let query = supabase
+    .from('bug_reports')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (statusFilter !== 'all') {
+    query = query.eq('status', statusFilter);
+  }
+  const { data, error } = await query.limit(limit);
+  if (error || !data) return { ok: false, reports: [], error: error?.message };
+  return { ok: true, reports: data as BugReportRow[] };
+}
+
+export async function fetchOpenBugReportCount(): Promise<number> {
+  const supabase = getSupabase();
+  if (!supabase) return 0;
+  const { count, error } = await supabase
+    .from('bug_reports')
+    .select('id', { count: 'exact', head: true })
+    .in('status', ['open', 'in_progress']);
+  if (error) return 0;
+  return count ?? 0;
+}
+
+export async function updateAdminBugReport(
+  adminId: string,
+  adminName: string,
+  report: BugReportRow,
+  patch: { status: BugReportStatus; adminNote: string },
+): Promise<{ ok: boolean; report?: BugReportRow; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const isClosing = patch.status === 'resolved' || patch.status === 'wontfix';
+  const cleanedNote = patch.adminNote.trim().slice(0, 1000);
+  const { data, error } = await supabase
+    .from('bug_reports')
+    .update({
+      status: patch.status,
+      admin_note: cleanedNote,
+      resolved_by: isClosing ? adminId : null,
+      resolved_at: isClosing ? new Date().toISOString() : null,
+    })
+    .eq('id', report.id)
+    .select('*')
+    .single();
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? 'อัปเดตสถานะบัคไม่สำเร็จ' };
+  }
+  await logAdminAudit(adminId, adminName, 'update_bug_report', report.user_id, {
+    reportId: report.id,
+    title: report.title.slice(0, 80),
+    fromStatus: report.status,
+    toStatus: patch.status,
+    hasNote: cleanedNote.length > 0,
+  });
+  return { ok: true, report: data as BugReportRow };
+}
+
+export async function deleteAdminBugReport(
+  adminId: string,
+  adminName: string,
+  report: BugReportRow,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'ยังไม่เชื่อมต่อระบบออนไลน์' };
+  const { error } = await supabase.from('bug_reports').delete().eq('id', report.id);
+  if (error) return { ok: false, error: error.message };
+  await logAdminAudit(adminId, adminName, 'delete_bug_report', report.user_id, {
+    reportId: report.id,
+    title: report.title.slice(0, 80),
+  });
+  return { ok: true };
+}
+
+export function formatBugReportMarkdown(report: BugReportRow, reporterLabel?: string): string {
+  const lines = [
+    `## รายงานบัค: ${report.title}`,
+    `- รหัส: ${report.id}`,
+    `- สถานะ: ${BUG_STATUS_LABELS[report.status] ?? report.status} | ความรุนแรง: ${BUG_SEVERITY_LABELS[report.severity] ?? report.severity}`,
+    `- หมวดหมู่: ${BUG_CATEGORY_LABELS[report.category] ?? report.category} | เวอร์ชัน: ${report.app_version}`,
+    `- ผู้แจ้ง: ${reporterLabel || report.reporter_name}${report.user_id ? ` (${report.user_id})` : ''}`,
+    `- เวลาแจ้ง: ${report.created_at}`,
+    '',
+    '### รายละเอียด',
+    report.description,
+  ];
+  if (report.steps_to_reproduce) {
+    lines.push('', '### ขั้นตอนที่ทำให้เกิดบัค', report.steps_to_reproduce);
+  }
+  if (report.admin_note) {
+    lines.push('', '### หมายเหตุผู้ดูแล', report.admin_note);
+  }
+  if (report.diagnostics && Object.keys(report.diagnostics).length > 0) {
+    lines.push('', '### ข้อมูลวินิจฉัย (Diagnostics)', '```json', JSON.stringify(report.diagnostics, null, 2), '```');
+  }
+  return lines.join('\n');
 }
 
 export async function fetchAdminAnalytics(): Promise<{

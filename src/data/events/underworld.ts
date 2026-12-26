@@ -8,7 +8,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_bandit_camp_recruit',
     category: 'underworld',
     title: 'ค่ายโจรป่ากลางหุบเขาเมฆดำ',
-    hanzi: '綠林',
     narrative:
       'กองไฟลุกโชนกลางค่ายโจร ชายฉกรรจ์นับร้อยชูจอกสุราร้องเฮ "ราชสำนักกดขี่ราษฎร! มาร่วมสาบานกับพวกเรา ปล้นคนชั่วมาแบ่งคนจน ชีวิตจะมันสะใจกว่าการเป็นทาสขุนนางเยอะ!"',
     weight: 16,
@@ -60,7 +59,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_beggar_guild_secrets',
     category: 'underworld',
     title: 'ข่าวลับจากพรรคกระยาจกใต้สะพาน',
-    hanzi: '丐幫',
     narrative:
       'ขอทานเฒ่าถือไม้ไผ่สีเขียวกระซิบข้างหูเจ้า "ทั่วแผ่นดินมีสายตาของพวกเราอยู่ทุกตรอก... อยากซื้อข่าวลับเรื่องขุนนางทุจริต หรือเรื่องขุมทรัพย์ที่ซ่อนอยู่หรือไม่?"',
     weight: 15,
@@ -108,7 +106,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_shadow_assassin_contract',
     category: 'underworld',
     title: 'สาส์นดำว่าจ้างสังหารยามวิกาล',
-    hanzi: '暗殺',
     narrative:
       'กล่องไม้สีดำถูกสอดเข้ามาใต้ประตู ข้างในมีตั๋วเงินก้อนมหึมากับป้ายชื่อขุนนางกังฉินผู้ขูดรีดราษฎรจนตายไปนับสิบ "ปลิดชีพมันในคืนเดือนดับ... ทองคำทั้งหมดจะเป็นของเจ้า!"',
     dangerWarning: 'ภารกิจสังหารเสี่ยงสูง! อาจเพิ่มค่าหัวหรือถูกจับขังคุก!',
@@ -172,7 +169,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_spy_palace_cipher',
     category: 'underworld',
     title: 'สืบข่าวลับหลังกำแพงวังหลวง',
-    hanzi: '密探',
     narrative:
       'สายข่าวในคราบคนขนฟืนส่งกระดาษเข้ารหัสลับออกมาจากประตูหลังวัง ข้างในซ่อนตารางเคลื่อนทัพและรายชื่อขุนนางที่กำลังแตกคอกัน!',
     weight: 14,
@@ -234,7 +230,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_prison_survival_riot',
     category: 'underworld',
     title: 'นรกในคุกหลวงยามรัตติกาล',
-    hanzi: '大牢',
     narrative:
       'กลิ่นอับชื้นและเสียงโซ่ตรวนดังก้องไปทั่วคุกมืด! นักโทษขาใหญ่เดินเข้ามาแย่งชามข้าวของเจ้า ส่วนผู้คุมยืนหัวเราะเยาะอยู่หลังลูกกรงเหล็ก',
     dangerWarning: 'อยู่ในคุกหลวง! รักษาสุขภาพและหาทางรอดพ้นก่อนสิ้นใจในที่คุมขัง!',
@@ -283,7 +278,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_prison_escape_tunnel',
     category: 'underworld',
     title: 'อุโมงค์ลับใต้พื้นหินห้องขัง',
-    hanzi: '越獄',
     narrative:
       'นักโทษเฒ่ากระซิบบอกเจ้าใต้แสงจันทร์ลอดช่องลม "ใต้ก้อนหินมุมตะวันตกมีอุโมงค์ระบายน้ำเก่าไปออกนอกกำแพงเมือง... คืนนี้ผู้คุมเมาหลับ เจ้ากล้าหนีไหม?"',
     weight: 18,
@@ -343,7 +337,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_bounty_hunters_inn',
     category: 'underworld',
     title: 'มือปราบค่าหัวล้อมโรงเตี๊ยม!',
-    hanzi: '通緝',
     narrative:
       'เจ้าเห็นใบหน้าตัวเองวาดแปะอยู่ข้างป้ายประกาศจับ! เพียงอึดใจเสียงเกือกม้าและดาบกระทบฝักก็ดังล้อมหน้าหลังโรงเตี๊ยมไว้หมดแล้ว!',
     dangerWarning: 'ค่าหัวสูงเกินไป! มือปราบทางการกำลังบุกจับกุม!',
@@ -406,7 +399,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_rebel_whisper_meeting',
     category: 'underworld',
     title: 'เสียงกระซิบก่อการใต้เงาฟ้าครึ้ม',
-    hanzi: '密謀',
     narrative:
       'แผ่นดินเริ่มสั่นคลอน เหล่าผู้ทุกข์ยากและนักสู้ไร้สังกัดมารวมตัวในโรงเตี๊ยมร้าง ชายตาเดียวทุบโต๊ะ "เมื่อโอรสสวรรค์ไม่เห็นหัวราษฎร ฟ้าดินย่อมรอคอยผู้ถือดาบคนใหม่!"',
     weight: 16,
@@ -458,7 +450,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_rebel_raid_armory',
     category: 'underworld',
     title: 'ปล้นคลังแสงหลวงกลางคืนไร้จันทร์',
-    hanzi: '劫庫',
     narrative:
       'กองกำลังของเจ้าต้องการอาวุธเหล็กและธนูอย่างเร่งด่วน! คลังแสงชานเมืองมียามเฝ้าไม่แน่นหนาในคืนฝนตก นี่คือโอกาสทองในการติดเขี้ยวเล็บให้กองทัพ!',
     weight: 16,
@@ -522,7 +513,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_rebel_win_hearts',
     category: 'underworld',
     title: 'ธงธรรมประกาศก้องหน้าหมู่บ้าน',
-    hanzi: '民心',
     narrative:
       'กองกำลังของเจ้าเดินทัพผ่านอำเภอที่อดอยาก ชาวบ้านต่างมองมาด้วยสายตาหวาดกลัวไม่แน่ใจว่าเจ้าคือผู้ปลดแอกหรือโจรป่าอีกกลุ่มหนึ่ง',
     weight: 16,
@@ -575,7 +565,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_rebel_siege_capital',
     category: 'underworld',
     title: 'ประชิดกำแพงเมืองหลวง ชิงอาณัติฟ้า!',
-    hanzi: '逐鹿',
     narrative:
       'กองทัพธงรบของเจ้าล้อมรอบประตูใหญ่เมืองหลวงจนมืดฟ้ามัวดิน! บนหอคอยมองเห็นธงราชวงศ์เก่าสั่นไหวท่ามกลางสายลม เสียงกลองศึกดังสะท้านฟ้าถึงเวลาตัดสินชะตาแผ่นดินแล้ว!',
     dangerWarning: 'มหาศึกชิงราชบัลลังก์! ก้าวพลาดอาจสิ้นชีพหรือพ่ายทั้งกองทัพ!',
@@ -641,7 +630,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_blackmail_corrupt_official',
     category: 'underworld',
     title: 'ขุดพบหลักฐานลับขุนนางกังฉิน',
-    hanzi: '把柄',
     narrative:
       'เจ้าบังเอิญได้สมุดรายชื่อและใบเสร็จสินบนของขุนนางท้องถิ่นผู้มั่งคั่งมาอยู่ในมือ สามารถใช้มันรีดเงินก้อนโตหรือส่งให้ราชสำนักก็ได้',
     weight: 14,
@@ -688,7 +676,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_hidden_cave_gold',
     category: 'underworld',
     title: 'ขุมทรัพย์กบฏเก่าใต้ซากเจดีย์',
-    hanzi: '寶藏',
     narrative:
       'แผนที่หนังแกะเก่าๆ นำทางเจ้ามาถึงซากเจดีย์ร้างกลางป่า ขุดลงไปเพียงสามศอก ปลายจอบก็กระทบเข้ากับหีบเหล็กสนิมเขรอะที่ปิดผนึกไว้แน่น!',
     weight: 12,
@@ -737,7 +724,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_informant_betrayal',
     category: 'underworld',
     title: 'หนอนบ่อนไส้ในค่ายใต้ดิน!',
-    hanzi: '內鬼',
     narrative:
       'คืนนี้ข่าวแผนการเคลื่อนย้ายเสบียงรั่วไหลถึงหูมือปราบอย่างน่าประหลาด! สายตาของลูกสมุนทั้งหมดจับจ้องมาที่เจ้า รอคำสั่งว่าใครคือหนอนบ่อนไส้!',
     weight: 14,
@@ -796,7 +782,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_assassin_guild_test',
     category: 'underworld',
     title: 'บททดสอบเข้าหอเงาโลหิต',
-    hanzi: '血閣',
     narrative:
       'ชายสวมหน้ากากทองเหลืองโยนมีดสั้นมาตรงหน้าเจ้า "อยากเป็นนักฆ่าไร้เงา ต้องตัดความลังเลให้ขาดและทดสอบฝีมือกับผู้คุ้มกฎของเราสักกระบวนท่า!"',
     weight: 14,
@@ -855,7 +840,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_amnesty_imperial_offer',
     category: 'underworld',
     title: 'ราชโองการอภัยโทษและเกลี้ยกล่อม',
-    hanzi: '招安',
     narrative:
       'ขันทีผู้ส่งสารชูป้ายทองเข้ามาเจรจาถึงชายป่า "ฝ่าบาททรงเห็นว่าท่านมีฝีมือ... หากยอมวางอาวุธและนำกำลังพลไปปราบโจรอื่น พระองค์จะล้างค่าหัวและมอบตำแหน่งขุนนางให้!"',
     weight: 14,
@@ -909,7 +893,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_underworld_gambling_turf',
     category: 'underworld',
     title: 'ศึกแย่งชิงโรงบ่อนใหญ่ท้ายเมือง',
-    hanzi: '爭地盤',
     narrative:
       'แก๊งอันธพาลถิ่นข้างเคียงส่งคนมาทุบโต๊ะโรงบ่อนที่เป็นแหล่งรายได้สำคัญของเจ้า ขู่จะยึดครองทั้งหมดหากไม่จ่ายส่วยครึ่งหนึ่ง!',
     weight: 14,
@@ -958,7 +941,6 @@ export const UNDERWORLD_EVENTS: EventDefinition[] = [
     id: 'uw_midnight_courier_trap',
     category: 'underworld',
     title: 'หีบไม้ปริศนาหน้าประตูยามตีสอง',
-    hanzi: '黑貨',
     narrative:
       'คนส่งของลึกลับทิ้งหีบไม้ติดผนึกแดงไว้และรีบควบม้าหนีหายไป ในกระดาษเขียนเพียง "ฝากดูแลสามวัน แล้วจะมีคนมารับพร้อมค่าจ้างงาม... ห้ามเปิดดูเด็ดขาด!"',
     weight: 12,

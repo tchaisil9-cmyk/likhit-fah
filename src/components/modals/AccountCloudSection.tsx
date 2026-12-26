@@ -49,6 +49,7 @@ export interface AccountCloudSectionProps {
   onClearCloudBackups?: (maxSlot: number) => void;
   onOpenLeaderboard: () => void;
   onOpenAdmin: () => void;
+  openBugCount?: number;
   cloudSyncStatus?: 'idle' | 'syncing' | 'saved' | 'error';
   isGhostMode?: boolean;
   simulatePlayer?: boolean;
@@ -104,6 +105,7 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
   onClearCloudBackups,
   onOpenLeaderboard,
   onOpenAdmin,
+  openBugCount = 0,
   cloudSyncStatus = 'idle',
   isGhostMode = false,
   simulatePlayer = false,
@@ -428,6 +430,23 @@ export const AccountCloudSection: React.FC<AccountCloudSectionProps> = ({
           >
             <Shield size={15} />
             <span>หลังบ้าน Admin</span>
+            {openBugCount > 0 && (
+              <span
+                className="tm-badge tm-badge-cinnabar"
+                style={{
+                  marginLeft: 4,
+                  padding: '0.04rem 0.38rem',
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  background: '#fff3f0',
+                  color: '#b42318',
+                  borderColor: '#f5b5aa',
+                }}
+                title={`มีรายงานบัครอตรวจ ${openBugCount} รายการ`}
+              >
+                {openBugCount}
+              </span>
+            )}
           </button>
         )}
       </div>

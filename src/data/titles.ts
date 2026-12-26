@@ -5,7 +5,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_founding_emperor',
     title: 'ปฐมกษัตริย์ผู้พลิกฟ้า',
-    hanzi: '開國帝',
     description: 'ชูธงกบฏล้มล้างราชวงศ์เก่า สถาปนาบัลลังก์มังกรด้วยชื่อวงศ์ตระกูลแห่งตน',
     priority: 100,
     scoreBonus: 5000,
@@ -14,7 +13,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_empress_dowager',
     title: 'มารดาแห่งแผ่นดิน',
-    hanzi: '國母',
     description: 'ไต่เต้าจากเรือนในสู่บัลลังก์หงส์ กุมชะตาราชสำนักไว้ในฝ่ามือ',
     priority: 95,
     scoreBonus: 3600,
@@ -23,7 +21,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_martial_sovereign',
     title: 'ราชันยุทธภพไร้เทียมทาน',
-    hanzi: '武尊',
     description: 'บรรลุขั้นสูงสุดแห่งลมปราณ หนึ่งกระบี่สะท้านทั่วใต้หล้า',
     priority: 92,
     scoreBonus: 3500,
@@ -32,7 +29,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_grand_chancellor',
     title: 'อัครมหาเสนาบดีเสาหลักแผ่นดิน',
-    hanzi: '名相',
     description: 'ยืนหยัดเหนือขุนนางทั้งปวง บารมีกึกก้องในประวัติศาสตร์ราชสำนัก',
     priority: 90,
     scoreBonus: 3400,
@@ -41,7 +37,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_supreme_general',
     title: 'มหาแม่ทัพพิชิตสี่ทิศ',
-    hanzi: '戰神',
     description: 'กุมอำนาจทหารสูงสุด ปกป้องด่านแดนจนศัตรูไม่กล้าก้าวเท้าเข้ามา',
     priority: 90,
     scoreBonus: 3400,
@@ -50,7 +45,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_hidden_mulan',
     title: 'วีรสตรีพลางกายสะท้านวังหลวง',
-    hanzi: '木蘭',
     description: 'สตรีผู้ปลอมตัวเป็นชายสอบเคอจวี่และรับราชการสร้างตำนานเหนือกาลเวลา',
     priority: 88,
     scoreBonus: 3000,
@@ -59,7 +53,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_zhuangyuan',
     title: 'จอหงวนอันดับหนึ่งแห่งยุค',
-    hanzi: '狀元郎',
     description: 'พู่กันตวัดสะเทือนท้องพระโรง คว้าอันดับสูงสุดในการสอบเคอจวี่',
     priority: 84,
     scoreBonus: 2400,
@@ -68,7 +61,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_sect_leader',
     title: 'เจ้าสำนักผู้เกรียงไกร',
-    hanzi: '掌門',
     description: 'ครองบัลลังก์ประมุขสำนักยุทธ์ ถ่ายทอดเคล็ดวิชาแก่ศิษย์นับร้อย',
     priority: 82,
     scoreBonus: 2400,
@@ -77,7 +69,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_richest_tycoon',
     title: 'มหาคหบดีร่ำรวยแข่งแผ่นดิน',
-    hanzi: '巨賈',
     description: 'กองคาราวานและทรัพย์สินมหาศาลจนแม้แต่ท้องพระคลังยังต้องหันมามอง',
     priority: 80,
     scoreBonus: 2500,
@@ -86,7 +77,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_martial_grandmaster',
     title: 'ปรมาจารย์ผู้สะท้านยุทธภพ',
-    hanzi: '宗師',
     description: 'ฝีมือล้ำลึกจนชื่อเสียงขจรไกลทั่วหุบเขาและโรงเตี๊ยม',
     priority: 78,
     scoreBonus: 2200,
@@ -95,7 +85,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_demon_lord',
     title: 'จอมมารสะเทือนฟ้า',
-    hanzi: '魔頭',
     description: 'ชื่อเสียงอธรรมและกลิ่นเลือดทำให้ทั้งฝ่ายธรรมะและทางการหวาดผวา',
     priority: 76,
     scoreBonus: 2200,
@@ -104,7 +93,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_saint_of_virtue',
     title: 'ปราชญ์ผู้เปี่ยมธรรมจรรยา',
-    hanzi: '大儒',
     description: 'ยึดมั่นความเมตตาและยุติธรรมจนผู้คนกราบไหว้ประดุจเทพเจ้าเดินดิน',
     priority: 74,
     scoreBonus: 2000,
@@ -113,7 +101,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_high_official',
     title: 'เสนาบดีผู้ทรงอิทธิพล',
-    hanzi: '重臣',
     description: 'ครองตำแหน่งขุนนางขั้นสูง ดูแลกิจการใหญ่ของราชสำนักมาหลายรัชศก',
     priority: 72,
     scoreBonus: 1800,
@@ -122,7 +109,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_corrupt_fox',
     title: 'จิ้งจอกกังฉินกินเมือง',
-    hanzi: '貪官',
     description: 'สะสมทรัพย์ใต้โต๊ะนับไม่ถ้วนจนประวัติศาสตร์จารึกไว้เป็นอุทาหรณ์',
     priority: 70,
     scoreBonus: 1400,
@@ -131,7 +117,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_avenger',
     title: 'จอมยุทธ์ผู้ชำระหนี้แค้น',
-    hanzi: '雪恨',
     description: 'อดทนรอนับสิบปีเพื่อล้างแค้นให้วงศ์ตระกูลได้สำเร็จในที่สุด',
     priority: 69,
     scoreBonus: 1700,
@@ -140,7 +125,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_rebel_martyr',
     title: 'วีรชนผู้ท้าทายสวรรค์',
-    hanzi: '義士',
     description: 'กล้าลุกฮือชูธงต่อต้านราชสำนักเสื่อมถอย แม้ชะตายังไม่เอื้ออำนวย',
     priority: 68,
     scoreBonus: 1600,
@@ -149,7 +133,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_shadow_blade',
     title: 'คมมีดไร้เงายามราตรี',
-    hanzi: '暗刃',
     description: 'ใช้ชีวิตอยู่ในเงามืด สังหารและจารกรรมโดยไม่มีผู้ใดจับได้ไล่ทัน',
     priority: 66,
     scoreBonus: 1500,
@@ -158,7 +141,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_merchant_prince',
     title: 'วาณิชย์เอกแห่งเจียงหนาน',
-    hanzi: '商王',
     description: 'สร้างเครือข่ายกิจการและอสังหาริมทรัพย์มั่นคงเป็นมรดกแก่ลูกหลาน',
     priority: 64,
     scoreBonus: 1500,
@@ -167,7 +149,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_centenarian',
     title: 'ผู้เฒ่าอายุยืนร้อยปี',
-    hanzi: '期頤',
     description: 'ผ่านร้อนผ่านหนาวนับศตวรรษ เห็นราชวงศ์รุ่งเรืองและเสื่อมสลายด้วยตาตน',
     priority: 62,
     scoreBonus: 1400,
@@ -176,7 +157,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_great_patriarch',
     title: 'ประมุขตระกูลลูกหลานเต็มจวน',
-    hanzi: '福翁',
     description: 'มีทายาทมากมายสืบสกุล รักษาเกียรติภูมิวงศ์ตระกูลให้รุ่งโรจน์',
     priority: 60,
     scoreBonus: 1300,
@@ -185,7 +165,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_duel_champion',
     title: 'กระบี่ไร้พ่ายลานประลอง',
-    hanzi: '常勝',
     description: 'คว้าชัยชนะในการประลองยุทธ์ซ้ำแล้วซ้ำเล่าจนคู่ต่อสู้หวาดหวั่น',
     priority: 58,
     scoreBonus: 1300,
@@ -194,7 +173,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_noble_concubine',
     title: 'สนมงามผู้กุมใจมังกร',
-    hanzi: '貴妃',
     description: 'ใช้ปัญญาและความงามอยู่รอดท่ามกลางคมมีดไร้เสียงในวังหลัง',
     priority: 56,
     scoreBonus: 1200,
@@ -203,7 +181,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_exiled_poet',
     title: 'กวีเนรเทศผู้ไม่ยอมก้มหัว',
-    hanzi: '謫仙',
     description: 'ถูกขับไล่สู่แดนไกลแต่ยังคงยึดมั่นศักดิ์ศรีและปัญญาไม่สั่นคลอน',
     priority: 54,
     scoreBonus: 1100,
@@ -212,7 +189,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_gambler_king',
     title: 'เซียนเต๋าตาเหยี่ยว',
-    hanzi: '賭聖',
     description: 'จับกลโกงเจ้ามือโรงบ่อนได้คาหนังคาเขาจนวงการพนันครั่นคร้าม',
     priority: 52,
     scoreBonus: 1000,
@@ -221,7 +197,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_caravan_master',
     title: 'นายกองคาราวานหมื่นลี้',
-    hanzi: '行商',
     description: 'นำสินค้าข้ามเทือกเขาและด่านทะเลทรายสร้างตำนานการค้าทั่วแผ่นดิน',
     priority: 50,
     scoreBonus: 1000,
@@ -230,7 +205,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_beggar_hero',
     title: 'จอมยุทธ์กระสอบเก่า',
-    hanzi: '義丐',
     description: 'แม้กายสวมเสื้อขาดแต่น้ำใจกว้างใหญ่ไพศาลดุจขุนเขา',
     priority: 48,
     scoreBonus: 950,
@@ -239,7 +213,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_philanthropist',
     title: 'มหาเศรษฐีใจบุญ',
-    hanzi: '善人',
     description: 'บริจาคเงินทองช่วยเหลือคนยากไร้อย่างไม่หวงแหนตลอดชั่วชีวิต',
     priority: 46,
     scoreBonus: 900,
@@ -248,7 +221,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_loyal_official',
     title: 'ขุนนางผู้ภักดี',
-    hanzi: '忠臣',
     description: 'รับใช้บ้านเมืองด้วยความซื่อสัตย์สุจริตแม้ตำแหน่งจะไม่สูงเทียมฟ้า',
     priority: 44,
     scoreBonus: 850,
@@ -257,7 +229,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_jinshi_scholar',
     title: 'บัณฑิตจิ้นซื่อผู้ทรงความรู้',
-    hanzi: '進士',
     description: 'ผ่านด่านเคอจวี่ระดับสูง สร้างความภาคภูมิใจแก่บรรพบุรุษ',
     priority: 42,
     scoreBonus: 800,
@@ -266,7 +237,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_bandit_chief',
     title: 'ขุนโจรแห่งขุนเขา',
-    hanzi: '山王',
     description: 'ครองอำนาจเหนือเส้นทางหลวงจนแม้แต่ขบวนคาราวานยังต้องจ่ายส่วย',
     priority: 40,
     scoreBonus: 800,
@@ -275,7 +245,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_wandering_blade',
     title: 'จอมยุทธ์พเนจรไร้พันธะ',
-    hanzi: '浪俠',
     description: 'ท่องเที่ยวทั่วใต้หล้าด้วยกระบี่คู่ใจกับจอกสุรา',
     priority: 36,
     scoreBonus: 650,
@@ -284,7 +253,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_prison_survivor',
     title: 'นักโทษผู้ฝ่ากรงขัง',
-    hanzi: '囚徒',
     description: 'ใช้เวลาหลายปีหลังลูกกรงเหล็กก่อนจะพบความสงบในบั้นปลาย',
     priority: 34,
     scoreBonus: 500,
@@ -293,7 +261,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_filial_son',
     title: 'บุตรกตัญญูแห่งตำบล',
-    hanzi: '孝子',
     description: 'ดูแลบิดามารดาและวงศ์ตระกูลอย่างไม่บกพร่องตลอดชีวิต',
     priority: 30,
     scoreBonus: 500,
@@ -302,7 +269,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_tragic_youth',
     title: 'ดอกเหมยร่วงก่อนฤดู',
-    hanzi: '早逝',
     description: 'ชะตาฟ้าช่างอาภัพ ต้องลาโลกไปก่อนวัยอันควร',
     priority: 25,
     scoreBonus: 300,
@@ -311,7 +277,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_peaceful_elder',
     title: 'ผู้เฒ่าผู้จากไปอย่างสงบ',
-    hanzi: '安壽',
     description: 'ใช้ชีวิตเรียบง่ายและจากลาโลกนี้ไปอย่างไร้ความหวาดกลัว',
     priority: 20,
     scoreBonus: 400,
@@ -320,7 +285,6 @@ export const EPITAPH_TITLES: EpitaphTitleDef[] = [
   {
     id: 'title_ordinary_soul',
     title: 'สามัญชนใต้เงาลิขิตฟ้า',
-    hanzi: '凡塵',
     description: 'หนึ่งชีวิตเล็กๆ ท่ามกลางคลื่นลมประวัติศาสตร์ มิได้เลื่องชื่อทว่าได้ลิ้มรสทุกสุขทุกข์',
     priority: 1,
     scoreBonus: 100,
@@ -334,7 +298,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'abacus_jade',
     name: 'ลูกคิดไม้ชิงชันประดับหยก',
-    hanzi: '玉算盤',
     category: 'jade',
     rarity: 'common',
     description: 'ของขวัญประจำบ้านพ่อค้า เสียงเม็ดลูกคิดกังวานช่วยให้สมองแจ่มใสยามคำนวณบัญชี',
@@ -345,7 +308,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'inkstone_scholar',
     name: 'จานฝนหมึกศิลาเก่า',
-    hanzi: '古端硯',
     category: 'scroll',
     rarity: 'common',
     description: 'มรดกตกทอดของบัณฑิตตกอับ ผ่านการฝนหมึกสอบเคอจวี่มานับสามรุ่น',
@@ -356,7 +318,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'broken_iron_sword',
     name: 'กระบี่เหล็กหักแห่งตระกูลยุทธ์',
-    hanzi: '斷鐵劍',
     category: 'weapon',
     rarity: 'common',
     description: 'คมกระบี่เก่าที่เต็มไปด้วยรอยบิ่นจากศึกวันที่สำนักล่มสลาย เตือนใจให้ชำระหนี้แค้น',
@@ -367,7 +328,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'wooden_ancestral_tablet',
     name: 'ป้ายบรรพชนไม้หอม',
-    hanzi: '香木牌',
     category: 'title_deed',
     rarity: 'common',
     description: 'สลักชื่อบรรพบุรุษด้วยลายมืออันบรรจง ช่วยคุ้มครองขวัญกำลังใจลูกหลาน',
@@ -380,7 +340,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'jade_pendant_official',
     name: 'จี้หยกเขียวตราขุนนาง',
-    hanzi: '青玉珮',
     category: 'jade',
     rarity: 'fine',
     description: 'หยกเนื้อดีที่เคยห้อยข้างเอวขุนนางเมืองหลวง เสริมสง่าราศีและบารมีแก่ผู้สวมใส่',
@@ -391,7 +350,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'silver_acupuncture_kit',
     name: 'กล่องเข็มเงินหมอเทวดา',
-    hanzi: '銀針匣',
     category: 'manual',
     rarity: 'fine',
     description: 'เข็มเงินบริสุทธิ์ร้อยแปดเล่มพร้อมตำราฝังเข็มเบื้องต้น ช่วยบำรุงพลานามัย',
@@ -402,7 +360,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'annotated_analects',
     name: 'คัมภีร์หลุนอวี่ฉบับจดหมายเหตุ',
-    hanzi: '注疏論語',
     category: 'manual',
     rarity: 'fine',
     description: 'มีคำอธิบายลายมือจอหงวนยุคก่อนเขียนกำกับไว้ตามขอบกระดาษทุกหน้า',
@@ -413,7 +370,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'cold_iron_dagger',
     name: 'มีดสั้นเหล็กเย็น',
-    hanzi: '寒鐵匕',
     category: 'weapon',
     rarity: 'fine',
     description: 'ซ่อนในแขนเสื้อได้แนบเนียน คมกริบดุจเกล็ดน้ำแข็ง',
@@ -424,7 +380,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'jiangnan_estate_deed',
     name: 'โฉนดโบราณริมคลองเจียงหนาน',
-    hanzi: '古田契',
     category: 'title_deed',
     rarity: 'fine',
     description: 'เอกสารสิทธิ์ที่ดินมงคล เสริมความมั่งคั่งและฐานะของวงศ์ตระกูล',
@@ -437,7 +392,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'qingyun_jade_sword',
     name: 'กระบี่หยกเมฆคราม',
-    hanzi: '青雲寶劍',
     category: 'weapon',
     rarity: 'rare',
     description: 'ตีขึ้นจากเหล็กอุกกาบาตผสมหยกสีฟ้า ส่งเสียงครวญเบาๆ ยามเจ้าของเปี่ยมลมปราณ',
@@ -448,7 +402,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'sun_tzu_silk_scroll',
     name: 'ม้วนผ้าไหมพิชัยสงครามฉบับลับ',
-    hanzi: '帛書兵法',
     category: 'scroll',
     rarity: 'rare',
     description: 'บันทึกกลศึกที่สาบสูญตั้งแต่สมัยฮั่น เพิ่มสติปัญญาและอำนาจในการวางแผนใหญ่',
@@ -459,7 +412,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'phoenix_hairpin',
     name: 'ปิ่นหงส์ทองฝังทับทิม',
-    hanzi: '金鳳釵',
     category: 'jade',
     rarity: 'rare',
     description: 'ของขวัญพระราชทานในตำหนักใน เปล่งประกายงามสะกดทุกสายตา',
@@ -470,7 +422,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'meridian_elixir_manual',
     name: 'ตำราเปิดชีพจรแปดทิศ',
-    hanzi: '八脈圖譜',
     category: 'manual',
     rarity: 'rare',
     description: 'แผนภาพเส้นลมปราณมนุษย์อันประณีต ช่วยลดอันตรายจากธาตุไฟเข้าแทรก',
@@ -481,7 +432,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'ghost_mask_silver',
     name: 'หน้ากากเงินหุบเขาไผ่',
-    hanzi: '銀鬼面',
     category: 'weapon',
     rarity: 'rare',
     description: 'อาภรณ์ลับของยอดนักสังหาร แฝงไว้ด้วยไอเย็นชวนขนลุก',
@@ -494,7 +444,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'dragon_seal_relic',
     name: 'ตราหยกมังกรคู่แห่งปฐมกษัตริย์',
-    hanzi: '雙龍玉璽',
     category: 'jade',
     rarity: 'imperial',
     description: 'สมบัติล้ำค่าในตำนานที่กล่าวกันว่าผู้ครอบครองย่อมมีวาสนาท้าทายชะตาฟ้า',
@@ -505,7 +454,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'golden_edict_scroll',
     name: 'พระราชโองการอภัยโทษแผ่นทอง',
-    hanzi: '免死金牌',
     category: 'title_deed',
     rarity: 'imperial',
     description: 'โองการพระราชทานจากองค์จักรพรรดิ สัญลักษณ์แห่งความภักดีและบารมีสูงสุดของวงศ์ตระกูล',
@@ -516,7 +464,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'heaven_split_blade',
     name: 'ดาบสะบั้นฟ้าเทียนมิ่ง',
-    hanzi: '天命寶刀',
     category: 'weapon',
     rarity: 'imperial',
     description: 'ศาสตราเอกในรอบร้อยปี ใบดาบเรียบใสราวกระจก ฟันเหล็กขาดประดุจหยวกกล้วย',
@@ -527,7 +474,6 @@ export const HEIRLOOMS: Heirloom[] = [
   {
     id: 'imperial_chronicle_volume',
     name: 'คัมภีร์บันทึกชะตาหลวง',
-    hanzi: '太史秘錄',
     category: 'manual',
     rarity: 'imperial',
     description: 'รวมความลับการปกครอง ปรัชญา และประวัติศาสตร์ลับตลอดห้าร้อยปี',

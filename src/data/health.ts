@@ -4,7 +4,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   qi_deviation: {
     id: 'qi_deviation',
     name: 'ธาตุไฟเข้าแทรก',
-    hanzi: '走火入魔',
     kind: 'qi',
     description:
       'ลมปราณไหลย้อนกลับกลางตันเถียน ดวงตาแดงก่ำ โลหิตพลุ่งพล่านราวเปลวเพลิง หากมิเร่งคลายชีพจรอาจกลายเป็นคนบ้าคลั่งหรือสิ้นลมกลางการฝึก',
@@ -21,7 +20,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   gu_poison: {
     id: 'gu_poison',
     name: 'พิษกู่แดนใต้',
-    hanzi: '蠱毒',
     kind: 'poison',
     description:
       'พิษแมลงอาคมแห่งป่ายูนนานแฝงตัวในกระแสเลือด ทุกคืนเดือนดับจะเจ็บปวดราวถูกเข็มนับพันทิ่มแทงในทรวงอก',
@@ -38,7 +36,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   plague: {
     id: 'plague',
     name: 'โรคระบาดห่าลงเมือง',
-    hanzi: '瘟疫',
     kind: 'illness',
     description:
       'ไข้พิษร้ายที่คร่าชีวิตผู้คนทั่วหัวระแหงยามทุพภิกขภัย ไอเป็นเลือดและหนาวสั่นตลอดคืน',
@@ -55,7 +52,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   chronic_wound: {
     id: 'chronic_wound',
     name: 'แผลเรื้อรังจากการประลอง',
-    hanzi: '舊傷',
     kind: 'wound',
     description:
       'รอยแผลลึกจากคมกระบี่และพลังฝ่ามือยามเก่า เมื่อฝนตกหรือลมหนาวพัดผ่านจะปวดร้าวถึงกระดูก',
@@ -72,7 +68,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   frost_fever: {
     id: 'frost_fever',
     name: 'ไข้หนาวแดนเหนือ',
-    hanzi: '寒熱病',
     kind: 'illness',
     description:
       'ไอเย็นจากพายุหิมะพรมแดนเหนือซึมลึกเข้าปอด ร่างกายหนาวสะท้านสลับไข้ขึ้นสูงไม่สร่างซา',
@@ -89,7 +84,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   palace_cold_poison: {
     id: 'palace_cold_poison',
     name: 'พิษเย็นวังหลัง',
-    hanzi: '宮寒毒',
     kind: 'poison',
     description:
       'พิษไร้สีไร้กลิ่นที่มักแอบหยอดในน้ำชาเรือนใน ทำให้ใบหน้าซีดขาว ร่างกายซูบผอมลงอย่างช้าๆ โดยแทบไม่มีผู้ใดจับได้',
@@ -106,7 +100,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   dysentery: {
     id: 'dysentery',
     name: 'บิดระบาดท้องร่วง',
-    hanzi: '痢疾',
     kind: 'illness',
     description:
       'โรคระบาดจากน้ำดื่มสกปรกในค่ายทหารหรือเมืองแออัด ทำให้เรี่ยวแรงเหือดหายอย่างรวดเร็ว',
@@ -123,7 +116,6 @@ export const ILLNESSES: Record<ConditionId, IllnessDef> = {
   heart_demon: {
     id: 'heart_demon',
     name: 'มารในใจ',
-    hanzi: '心魔',
     kind: 'qi',
     description:
       'ภาพความแค้นและเลือดผู้บริสุทธิ์ตามหลอกหลอนทุกหลับตา จิตใจว้าวุ่นจนไม่อาจรวมสมาธิได้ทั้งยามเรียนและฝึกยุทธ์',

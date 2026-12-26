@@ -1,4 +1,4 @@
-const CACHE_NAME = 'likhit-fah-v16';
+const CACHE_NAME = 'likhit-fah-v17';
 const PRECACHE_URLS = [
   './',
   './index.html',

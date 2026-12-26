@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Award,
+  Bug,
   Download,
   FolderOpen,
   Ghost,
@@ -58,6 +59,7 @@ export interface TitleScreenProps {
   onOpenAccount?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenChangelog?: () => void;
+  onOpenBugReport?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -95,6 +97,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenAccount,
   onOpenLeaderboard,
   onOpenChangelog,
+  onOpenBugReport,
 }) => {
   const filledSlots = saveSlots.filter((s) => !s.empty).length;
 
@@ -388,6 +391,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 หากพบบั๊กหรือข้อเสนอแนะโปรดแจ้งผู้ดูแลระบบ — เกมจำลองชะตาตั้งแต่ 0 ปีจนแก่เฒ่า
                 ทุกบุญคุณความแค้นอาจสืบทอดถึงรุ่นลูกหลาน
               </div>
+              {onOpenBugReport && (
+                <button
+                  type="button"
+                  className="tm-btn tm-btn-sm tm-btn-block"
+                  style={{ marginTop: '0.55rem', borderColor: 'var(--border-gold)' }}
+                  onClick={onOpenBugReport}
+                >
+                  <Bug size={14} color="var(--accent-cinnabar)" />
+                  <span>แจ้งบัค / รายงานปัญหา</span>
+                </button>
+              )}
             </div>
 
             <div className="tm-hero-footer">

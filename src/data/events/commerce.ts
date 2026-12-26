@@ -8,7 +8,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_caravan_road_checkpoint',
     category: 'commerce',
     title: 'ด่านเก็บภาษีโหดกลางทางหลวง',
-    hanzi: '關卡',
     narrative:
       'กองคาราวานของเจ้ามาถึงด่านไม้ไผ่ริมสะพานหิน นายด่านตาขวางกระแทกง้าวลงพื้น "ภาษีผ่านด่านปีนี้ขึ้นสองเท่า! ไม่จ่ายก็จอดเกวียนตากฝนอยู่ที่นี่แหละ!"',
     weight: 16,
@@ -66,7 +65,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_caravan_bandit_pass',
     category: 'travel',
     title: 'เงาโจรดักปล้นคาราวานกลางหุบเขา',
-    hanzi: '劫鏢',
     narrative:
       'ล้อเกวียนบดหินดังเอี๊ยดอ๊าด เสียงธนูไม้ไผ่พุ่งปักคันรถดังฉึก! ชายฉกรรจ์นับสิบปิดหัวท้ายช่องเขา "ทิ้งผ้าไหมและเงินครึ่งหนึ่งไว้ แล้วไสหัวไป!"',
     dangerWarning: 'ขบวนค้าขายถูกโจรป่าปิดล้อม! อาจสูญเสียเงินทุนหรือบาดเจ็บ!',
@@ -127,7 +125,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_caravan_wandering_master',
     category: 'travel',
     title: 'ยอดฝีมือพเนจรขอโดยสารเกวียน',
-    hanzi: '偶遇',
     narrative:
       'ริมทางหลวงฝุ่นตลบ จอมยุทธ์หญิงหรือนักพรตเฒ่าชุดขาดยืนพิงต้นไม้ด้วยสีหน้าซีดเผือด ขอกระโดดขึ้นท้ายเกวียนสินค้าเจ้าเพื่อหลบฝนและพักเหนื่อยจนถึงเมืองหน้า',
     weight: 14,
@@ -172,7 +169,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_manager_embezzlement',
     category: 'commerce',
     title: 'บัญชีรั่วไหลในกิจการใหญ่!',
-    hanzi: '虧空',
     narrative:
       'คืนหนึ่งเจ้ากางสมุดบัญชีขึ้นตรวจใต้แสงตะเกียง ตัวเลขรายจ่ายค่าซ่อมแซมและค่าขนส่งกลับสูงกว่าความจริงถึงสามส่วน! ผู้จัดการกิจการก้มหน้าต่ำ เหงื่อไหลซึมขมับไม่หยุด',
     dangerWarning: 'ผู้จัดการยักยอกทรัพย์! หากปล่อยไว้กำไรกิจการจะรั่วไหลต่อเนื่อง!',
@@ -218,7 +214,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_famine_grain_speculation',
     category: 'commerce',
     title: 'ราคากระสอบข้าวพุ่งทะยานยามกลียุค',
-    hanzi: '囤糧',
     narrative:
       'ปีนี้ความแห้งแล้งกัดกินทั่วทุ่ง ข้าวสารราคาแพงขึ้นสามเท่า พ่อค้าใหญ่ในสมาคมชวนเจ้าลงขันกักตุนข้าวสารไว้รอราคาพุ่งสูงกว่าเดิมอีกเท่าตัว!',
     weight: 16,
@@ -270,7 +265,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_sic_bo_cheating_dealer',
     category: 'commerce',
     title: 'โต๊ะทอยเต๋าและเงาเจ้ามือเจ้าเล่ห์',
-    hanzi: '骰寶',
     narrative:
       'บ่อนหรูใจกลางเมืองสว่างด้วยโคมทอง เศรษฐีและขุนนางส่งเสียงเชียร์สนั่นหวั่นไหว เจ้ามือรอยยิ้มเหี้ยมเขย่าถ้วยเต๋าด้วยท่วงท่าประหลาดคล้ายแฝงลูกเล่นลับ!',
     weight: 15,
@@ -328,7 +322,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_silk_haggle_guild',
     category: 'commerce',
     title: 'ประมูลผ้าไหมทอทองเจียงหนาน',
-    hanzi: '絲綢',
     narrative:
       'เรือผ้าไหมชุดสุดท้ายของฤดูมาเทียบท่า ลวดลายหงส์ทองละเอียดลออนัก พ่อค้าหลายรายกำลังแข่งขันกดราคากันดุเดือด หากได้ล็อตนี้ไปขายที่เมืองหลวงคงทำกำไรงาม!',
     weight: 16,
@@ -374,7 +367,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_porcelain_kiln_break',
     category: 'commerce',
     title: 'เตาเผาเครื่องเคลือบระเบิดกลางดึก',
-    hanzi: '瓷窯',
     narrative:
       'เปลวไฟสว่างวาบที่โกดังเครื่องเคลือบ! เตาเผาความร้อนสูงแตกร้าวทำให้ถ้วยชามล็อตใหญ่เสี่ยงเสียหายหมด ช่างปั้นกำลังยืนร้องไห้สิ้นหวังอยู่หน้าประตู',
     weight: 14,
@@ -431,7 +423,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_imperial_tax_audit',
     category: 'commerce',
     title: 'ขุนนางคลังลงตรวจภาษีประจำปี',
-    hanzi: '稅吏',
     narrative:
       'เสมียนภาษีพร้อมทหารถือสมุดเล่มหนามาเยือนถึงหน้าร้าน ดวงตาหรี่มองข้าวของหรูหราในโกดังพลางเอ่ยเสียงเนิบ "ปีนี้ยอดขายท่านดีเหลือเกิน... จะส่งภาษีให้ตรงตามตัวเลขจริงหรือไม่?"',
     weight: 15,
@@ -490,7 +481,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_tea_monopoly_deal',
     category: 'commerce',
     title: 'สัญญาผูกขาดใบชาแดนใต้',
-    hanzi: '茶引',
     narrative:
       'เจ้าของไร่ชาบนเขาสูงชวนเจ้าลงทุนร่วมเปิดเส้นทางส่งใบชาตรงถึงวังหลวง แต่ต้องวางเงินมัดจำก้อนใหญ่และรอฤดูเก็บเกี่ยวปีหน้า',
     weight: 14,
@@ -549,7 +539,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_salt_smuggling_offer',
     category: 'commerce',
     title: 'เรือเกลือเถื่อนเทียบท่าน้ำยามวิกาล',
-    hanzi: '私鹽',
     narrative:
       'ค้าเกลือเป็นของผูกขาดราชสำนัก ทว่าพ่อค้าเรือดำกระซิบชวนเจ้าขนเกลือเถื่อนเข้าเมืองหนึ่งลำเรือ "กำไรมากกว่าขายผ้าไหมสามเท่า ขอเพียงเจ้ากล้าพายข้ามคลองคืนนี้!"',
     weight: 13,
@@ -598,7 +587,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_pawnshop_mystery_jade',
     category: 'commerce',
     title: 'หยกโบราณตกต่ำในโรงรับจำนำ',
-    hanzi: '當鋪',
     narrative:
       'ชายหนุ่มซอมซ่อเดินหน้าเครียดเข้ามาวางจี้หยกลายเมฆาโบราณลงบนเคาน์เตอร์ "แม่ข้าป่วยหนัก ขอจำนำเพียงห้าพันอีแปะ... แต่มันคือสมบัติประจำตระกูลข้า"',
     weight: 14,
@@ -645,7 +633,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_ironware_border_demand',
     category: 'commerce',
     title: 'กองทัพเร่งรับซื้อเครื่องเหล็กด่วน',
-    hanzi: '鐵器',
     narrative:
       'ควันไฟชายแดนทำให้ราคาเหล็กและอาวุธพุ่งสูงเป็นประวัติการณ์ พ่อค้าเหล็กทั่วแคว้นต่างเร่งลำเลียงสินค้าขึ้นเหนือเพื่อคว้าสัญญาก้อนใหญ่จากกองทัพ',
     weight: 14,
@@ -697,7 +684,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_foreign_ship_spice',
     category: 'commerce',
     title: 'กองเรือสินค้าต่างแดนเทียบท่าฝูเจี้ยน',
-    hanzi: '洋船',
     narrative:
       'เรือใบยักษ์จากโพ้นทะเลบรรทุกแก้วคริสตัล พริกไทย และเครื่องเทศหอมแปลกตามาเต็มลำ หากจับจังหวะซื้อมาปล่อยที่เมืองหลวงได้อาจร่ำรวยขึ้นในพริบตา!',
     weight: 14,
@@ -758,7 +744,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_rival_merchant_sabotage',
     category: 'commerce',
     title: 'คู่แข่งทางการค้าปล่อยข่าวลือใส่ร้าย',
-    hanzi: '商戰',
     narrative:
       'ตื่นเช้ามาลูกค้าหน้าร้านกลับหดหายไปจนผิดหูผิดตา! สาวใช้รีบวิ่งมารายงานว่าร้านคู่แข่งฝั่งตรงข้ามจ้างนักเล่านิทานปล่อยข่าวว่าสินค้าของเจ้าเป็นของปลอมไร้คุณภาพ!',
     weight: 14,
@@ -817,7 +802,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_warehouse_flood_night',
     category: 'commerce',
     title: 'พายุฝนซัดหลังคาโกดังสินค้า',
-    hanzi: '水患',
     narrative:
       'สายฟ้าฟาดเปรี้ยงกลางดึก! น้ำฝนไหลทะลักเข้าโกดังเก็บใบชาและผ้าไหม คนงานวิ่งวุ่นขนหีบหนีน้ำอย่างโกลาหล เสียงไม้ลั่นครืนใกล้พังลงมา!',
     weight: 13,
@@ -874,7 +858,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_estate_auction_mansion',
     category: 'commerce',
     title: 'ประมูลคฤหาสน์เก่าของขุนนางตกอับ',
-    hanzi: '拍賣',
     narrative:
       'ตระกูลขุนนางเก่าถูกปลดและต้องขายคฤหาสน์สวนหินกลางเมืองด้วยราคาต่ำกว่าราคาตลาดมาก เหล่าเศรษฐีต่างกระซิบกระซาบว่ามันมีฮวงจุ้ยดีเลิศแต่ก็อาจซ่อนปัญหาลับไว้',
     weight: 12,
@@ -920,7 +903,6 @@ export const COMMERCE_EVENTS: EventDefinition[] = [
     id: 'cm_guild_master_election',
     category: 'commerce',
     title: 'ชิงเก้าอี้ผู้นำสมาคมการค้า',
-    hanzi: '商會',
     narrative:
       'ผู้นำสมาคมการค้าคนเก่าล่วงลับ เหล่าเถ้าแก่ใหญ่ทั้งเมืองมาชุมนุมเพื่อเลือกผู้นำคนใหม่ ชื่อเสียงและความเฉียบแหลมของเจ้าถูกหยิบยกขึ้นบนโต๊ะประชุม!',
     weight: 12,

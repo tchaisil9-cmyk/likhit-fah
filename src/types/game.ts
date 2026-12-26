@@ -26,7 +26,7 @@ export type RegionId =
 export interface RegionDef {
   id: RegionId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   shortTitle: string;
   description: string;
   travelCost: Currency;
@@ -53,7 +53,7 @@ export type CureMethod = 'physician' | 'herbal' | 'qi_detox';
 export interface IllnessDef {
   id: ConditionId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   kind: 'illness' | 'poison' | 'qi' | 'wound';
   description: string;
   severity: 1 | 2 | 3;
@@ -70,7 +70,7 @@ export interface IllnessDef {
 export interface IllnessCondition {
   id: ConditionId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   kind: 'illness' | 'poison' | 'qi' | 'wound';
   severity: 1 | 2 | 3;
   yearsActive: number;
@@ -92,7 +92,7 @@ export type OriginId =
 export interface OriginDef {
   id: OriginId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   subtitle: string;
   description: string;
   startingRegion: RegionId;
@@ -109,7 +109,7 @@ export type TraitId = string;
 export interface TraitDef {
   id: TraitId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   polarity: 'positive' | 'negative' | 'mixed';
   description: string;
   statMods: Partial<CoreStats>;
@@ -399,7 +399,7 @@ export type SectAlignment = 'righteous' | 'unorthodox' | 'wandering';
 export interface SectDef {
   id: SectId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   alignment: SectAlignment;
   regionId: RegionId;
   philosophy: string;
@@ -422,7 +422,7 @@ export type ManualTier = 'low' | 'mid' | 'high' | 'forbidden';
 export interface ManualDef {
   id: string;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   tier: ManualTier;
   sectId: SectId | null;
   element: 'metal' | 'wood' | 'water' | 'fire' | 'earth' | 'yin' | 'yang';
@@ -443,7 +443,7 @@ export type QiRealm = 0 | 1 | 2 | 3 | 4 | 5;
 export interface QiRealmDef {
   realm: QiRealm;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   minMartial: number;
   healthBonus: number;
@@ -456,7 +456,7 @@ export interface DuelOpponentTemplate {
   id: string;
   name: string;
   title: string;
-  hanzi: string;
+  hanzi?: string;
   alignment: SectAlignment;
   sectId: SectId | null;
   martial: number;
@@ -489,7 +489,7 @@ export type BusinessType = 'inn' | 'apothecary' | 'caravan' | 'kiln' | 'pawnshop
 export interface BusinessDef {
   type: BusinessType;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   baseCost: Currency;
   baseProfit: Currency;
@@ -515,7 +515,7 @@ export type PropertyType = 'farmland' | 'courtyard' | 'mansion' | 'villa' | 'war
 export interface PropertyDef {
   type: PropertyType;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   baseValue: Currency;
   yearlyYield: Currency;
@@ -537,7 +537,7 @@ export type GoodsId = 'silk' | 'tea' | 'herbs' | 'salt' | 'porcelain' | 'ironwar
 export interface GoodsDef {
   id: GoodsId;
   name: string;
-  hanzi: string;
+  hanzi?: string;
   basePrice: Currency; // per unit
   description: string;
   volatility: number; // 0.1 - 0.5
@@ -662,7 +662,7 @@ export type AchievementCategory = 'court' | 'jianghu' | 'commerce' | 'clan' | 'u
 export interface AchievementDef {
   id: string;
   title: string;
-  hanzi: string; // 1-2 seal chars
+  hanzi?: string; // 1-2 seal chars
   category: AchievementCategory;
   description: string;
   rarity: 'common' | 'rare' | 'legendary';
@@ -672,7 +672,7 @@ export interface AchievementDef {
 export interface EpitaphTitleDef {
   id: string;
   title: string;
-  hanzi: string;
+  hanzi?: string;
   description: string;
   priority: number;
   scoreBonus: number;

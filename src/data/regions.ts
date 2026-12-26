@@ -4,7 +4,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   capital: {
     id: 'capital',
     name: 'เมืองหลวงต้าจิ้ง',
-    hanzi: '帝京',
     shortTitle: 'เมืองหลวง',
     description:
       'ศูนย์กลางอำนาจแห่งใต้หล้า กำแพงวังแดงชาดสูงตระหง่าน บัณฑิตทั่วแผ่นดินหลั่งไหลมาสอบเคอจวี่ ขุนนางชิงไหวชิงพริบกันในท้องพระโรงและจวนหลัง',
@@ -26,7 +25,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   jiangnan: {
     id: 'jiangnan',
     name: 'เมืองท่าเจียงหนาน',
-    hanzi: '江南',
     shortTitle: 'เจียงหนาน',
     description:
       'ดินแดนสายน้ำและสะพานโค้ง เรือสินค้าจอดเรียงรายแน่นคลองใหญ่ แหล่งรวมพ่อค้าวาณิชย์ ผ้าไหมงาม และหอสุราอันเลื่องชื่อ ทว่าเบื้องหลังรอยยิ้มเต็มไปด้วยเล่ห์กลการค้า',
@@ -48,7 +46,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   northern_frontier: {
     id: 'northern_frontier',
     name: 'ด่านพรมแดนเหนือ',
-    hanzi: '北塞',
     shortTitle: 'พรมแดนเหนือ',
     description:
       'ทุ่งหิมะและกำแพงหินโบราณตัดขาดจากศัตรูแดนนอก เสียงม้าศึกและพายุทรายไม่เคยเงียบสงบ เหล็กกล้าและเกลือมีค่ายิ่งกว่าทองคำ ผู้รอดชีวิตที่นี่ล้วนแข็งแกร่งดังหินผา',
@@ -70,7 +67,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   yunnan_exile: {
     id: 'yunnan_exile',
     name: 'แดนป่ายูนนาน',
-    hanzi: '雲南',
     shortTitle: 'แดนเนรเทศ',
     description:
       'หุบเขาหมอกพิษและป่าดงดิบชายขอบแผ่นดิน ที่ซึ่งขุนนางผู้ต้องโทษมักถูกเนรเทศมาจบชีวิต ทว่าลึกเข้าไปในป่ามีสมุนไพรหายาก ชนเผ่าลึกลับ และตำรับพิษกู่อันน่าสะพรึงกลัว',
@@ -92,7 +88,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   jianghu_valley: {
     id: 'jianghu_valley',
     name: 'หุบเขายุทธภพ',
-    hanzi: '江湖谷',
     shortTitle: 'หุบเขายุทธภพ',
     description:
       'เทือกเขาสลับซับซ้อนที่อำนาจราชสำนักเอื้อมไม่ถึง เป็นชุมทางโรงเตี๊ยมจอมยุทธ์ ลานประลอง และประตูสู่สำนักใหญ่ บุญคุณความแค้นที่นี่ตัดสินกันด้วยคมกระบี่และลมปราณ',
@@ -114,7 +109,6 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   fujian_coast: {
     id: 'fujian_coast',
     name: 'ชายฝั่งฝูเจี้ยน',
-    hanzi: '閩海',
     shortTitle: 'ชายฝั่งฝูเจี้ยน',
     description:
       'เมืองท่าลมเค็มริมทะเลบูรพา เกลือสมุทร เครื่องเคลือบส่งออก และเรือนสำเภาต่างแดนหมุนเวียนไม่ขาดสาย แฝงไว้ด้วยโจรสลัดสายลับและขุมทรัพย์ลับใต้คลื่นทะเล',

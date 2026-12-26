@@ -1,5 +1,5 @@
-import React from 'react';
-import { Sparkles, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, Sparkles, X } from 'lucide-react';
 import { SealBadge } from '../common';
 import {
   APP_VERSION,
@@ -26,12 +26,23 @@ const SIZE_META: Record<ChangelogSize, { label: string; badgeClass: string }> = 
   large: { label: 'อัปเดตใหญ่', badgeClass: 'tm-badge-cinnabar' },
 };
 
+const MAX_VISIBLE_RELEASES = 10;
+
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({
   open,
   reducedMotion,
   onClose,
 }) => {
+  const [showOlder, setShowOlder] = useState(false);
+
   if (!open) return null;
+
+  const hasOlder = CHANGELOG_RELEASES.length > MAX_VISIBLE_RELEASES;
+  const visibleReleases =
+    hasOlder && !showOlder
+      ? CHANGELOG_RELEASES.slice(0, MAX_VISIBLE_RELEASES)
+      : CHANGELOG_RELEASES;
+  const hiddenCount = Math.max(0, CHANGELOG_RELEASES.length - MAX_VISIBLE_RELEASES);
 
   return (
     <div
@@ -57,7 +68,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({
             <div>
               <h2 style={{ margin: 0, fontSize: '1.08rem' }}>บันทึกการอัปเดต</h2>
               <div className="tm-muted" style={{ fontSize: '0.78rem' }}>
-                เวอร์ชันปัจจุบัน {APP_VERSION}
+                เวอร์ชันปัจจุบัน {APP_VERSION} · บันทึก {CHANGELOG_RELEASES.length} เวอร์ชัน
               </div>
             </div>
           </div>
@@ -75,7 +86,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({
             paddingRight: '0.15rem',
           }}
         >
-          {CHANGELOG_RELEASES.map((rel, idx) => (
+          {visibleReleases.map((rel, idx) => (
             <section
               key={rel.version}
               className={`tm-card ${idx === 0 ? 'tm-card-gold' : ''}`}
@@ -142,6 +153,22 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({
               </ul>
             </section>
           ))}
+
+          {hasOlder && (
+            <button
+              type="button"
+              className="tm-btn tm-btn-sm tm-btn-block"
+              onClick={() => setShowOlder((v) => !v)}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            >
+              {showOlder ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              <span>
+                {showOlder
+                  ? `ซ่อนประวัติเก่า (แสดงล่าสุด ${MAX_VISIBLE_RELEASES} เวอร์ชัน)`
+                  : `ดูประวัติเก่ากว่านี้ (${hiddenCount} เวอร์ชัน)`}
+              </span>
+            </button>
+          )}
         </div>
 
         <button type="button" className="tm-btn tm-btn-primary tm-btn-block" onClick={onClose}>

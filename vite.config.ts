@@ -29,6 +29,12 @@ export default defineConfig({
           if (id.includes('/src/engine/')) {
             return 'game-engine';
           }
+          if (id.includes('/src/components/modals/AdminDashboardModal')) {
+            return 'admin-ui';
+          }
+          if (id.includes('/src/components/modals/DevPanelModal')) {
+            return 'dev-ui';
+          }
           if (id.includes('/src/components/modals/')) {
             return 'modals-ui';
           }

@@ -12,7 +12,6 @@ export const SECTS: Record<SectId, SectDef> = {
   qingyun_sword: {
     id: 'qingyun_sword',
     name: 'สำนักกระบี่เมฆคราม',
-    hanzi: '青雲劍派',
     alignment: 'righteous',
     regionId: 'jianghu_valley',
     philosophy:
@@ -32,7 +31,6 @@ export const SECTS: Record<SectId, SectDef> = {
   taihe_temple: {
     id: 'taihe_temple',
     name: 'อารามไท่เหอ',
-    hanzi: '太和寺',
     alignment: 'righteous',
     regionId: 'northern_frontier',
     philosophy:
@@ -52,7 +50,6 @@ export const SECTS: Record<SectId, SectDef> = {
   canglang_palace: {
     id: 'canglang_palace',
     name: 'ตำหนักคลื่นคราม',
-    hanzi: '滄浪宮',
     alignment: 'wandering',
     regionId: 'fujian_coast',
     philosophy:
@@ -72,7 +69,6 @@ export const SECTS: Record<SectId, SectDef> = {
   blood_lotus: {
     id: 'blood_lotus',
     name: 'ลัทธิบัวโลหิต',
-    hanzi: '血蓮教',
     alignment: 'unorthodox',
     regionId: 'yunnan_exile',
     philosophy:
@@ -92,7 +88,6 @@ export const SECTS: Record<SectId, SectDef> = {
   ghost_bamboo: {
     id: 'ghost_bamboo',
     name: 'หุบเขาไผ่เงา',
-    hanzi: '鬼竹谷',
     alignment: 'unorthodox',
     regionId: 'yunnan_exile',
     philosophy:
@@ -112,7 +107,6 @@ export const SECTS: Record<SectId, SectDef> = {
   wandering_gourd: {
     id: 'wandering_gourd',
     name: 'พรรคน้ำเต้าพเนจร',
-    hanzi: '遊葫幫',
     alignment: 'wandering',
     regionId: 'jiangnan',
     philosophy:
@@ -139,7 +133,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'basic_breath_art',
     name: 'เคล็ดลมปราณพื้นฐาน',
-    hanzi: '吐納功',
     tier: 'low',
     sectId: null,
     element: 'earth',
@@ -156,7 +149,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'qingyun_three_forms',
     name: 'สามกระบวนกระบี่เมฆคราม',
-    hanzi: '青雲三式',
     tier: 'low',
     sectId: 'qingyun_sword',
     element: 'metal',
@@ -174,7 +166,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'iron_bell_body',
     name: 'วิชาระฆังเหล็กคุ้มกาย',
-    hanzi: '鐵鐘罩',
     tier: 'low',
     sectId: 'taihe_temple',
     element: 'earth',
@@ -192,7 +183,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'tide_stepping_art',
     name: 'ท่าร่างเหยียบระลอกคลื่น',
-    hanzi: '踏浪步',
     tier: 'low',
     sectId: 'canglang_palace',
     element: 'water',
@@ -211,7 +201,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'azure_wind_sword',
     name: 'เพลงกระบี่วายุสีคราม',
-    hanzi: '蒼風劍',
     tier: 'mid',
     sectId: 'qingyun_sword',
     element: 'metal',
@@ -229,7 +218,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'taihe_mountain_palm',
     name: 'ฝ่ามือขุนเขาไท่เหอ',
-    hanzi: '太和掌',
     tier: 'mid',
     sectId: 'taihe_temple',
     element: 'earth',
@@ -247,7 +235,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'blue_wave_daggers',
     name: 'มีดสั้นคลื่นครามสะท้อนจันทร์',
-    hanzi: '映月雙匕',
     tier: 'mid',
     sectId: 'canglang_palace',
     element: 'water',
@@ -264,7 +251,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'drunken_gourd_staff',
     name: 'เพลงพลองน้ำเต้าเมา',
-    hanzi: '醉葫棍',
     tier: 'mid',
     sectId: 'wandering_gourd',
     element: 'wood',
@@ -281,7 +267,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'whispering_needle',
     name: 'วิชาเข็มกระซิบเงา',
-    hanzi: '影囁針',
     tier: 'mid',
     sectId: 'ghost_bamboo',
     element: 'yin',
@@ -301,7 +286,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'heavenly_cloud_heart',
     name: 'คัมภีร์หัวใจเมฆาสวรรค์',
-    hanzi: '凌雲心法',
     tier: 'high',
     sectId: 'qingyun_sword',
     element: 'yang',
@@ -319,7 +303,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'vajra_lotus_sutra',
     name: 'พระสูตรวัชรปทุม',
-    hanzi: '金剛蓮經',
     tier: 'high',
     sectId: 'taihe_temple',
     element: 'yang',
@@ -337,7 +320,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'deep_ocean_breathing',
     name: 'ปราณสมุทรไร้ก้นบึ้ง',
-    hanzi: '滄海真氣',
     tier: 'high',
     sectId: 'canglang_palace',
     element: 'water',
@@ -354,7 +336,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'crimson_petal_claw',
     name: 'กรงเล็บกลีบบัวโลหิต',
-    hanzi: '血蓮爪',
     tier: 'high',
     sectId: 'blood_lotus',
     element: 'fire',
@@ -374,7 +355,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'hundred_venom_scroll',
     name: 'คัมภีร์ร้อยพิษกลืนกระดูก',
-    hanzi: '百毒蝕骨',
     tier: 'forbidden',
     sectId: 'blood_lotus',
     element: 'yin',
@@ -392,7 +372,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'blood_lotus_forbidden',
     name: 'วิชาต้องห้ามบัวโลหิตผลาญชีพ',
-    hanzi: '燃血蓮訣',
     tier: 'forbidden',
     sectId: 'blood_lotus',
     element: 'fire',
@@ -410,7 +389,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'nether_breath_manual',
     name: 'คัมภีร์ลมหายใจยมโลก',
-    hanzi: '幽冥息',
     tier: 'forbidden',
     sectId: 'ghost_bamboo',
     element: 'yin',
@@ -428,7 +406,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'beggars_iron_palm',
     name: 'ฝ่ามือเหล็กหลอมใจ',
-    hanzi: '鑄心鐵掌',
     tier: 'mid',
     sectId: 'wandering_gourd',
     element: 'fire',
@@ -445,7 +422,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'sky_roaming_steps',
     name: 'วิชาก้าวเหินนภา',
-    hanzi: '遊空步',
     tier: 'high',
     sectId: 'wandering_gourd',
     element: 'wood',
@@ -462,7 +438,6 @@ export const MANUALS: ManualDef[] = [
   {
     id: 'bamboo_shadow_step',
     name: 'เงาไผ่ไร้ลักษณ์',
-    hanzi: '竹影遁',
     tier: 'mid',
     sectId: 'ghost_bamboo',
     element: 'yin',
@@ -492,7 +467,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 0,
     name: 'ไร้พลังปราณ',
-    hanzi: '凡體',
     description: 'ร่างกายมนุษย์สามัญ อาศัยแรงกายและความทรหดเป็นหลัก',
     minMartial: 0,
     healthBonus: 0,
@@ -503,7 +477,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 1,
     name: 'ขั้นฝึกกายา',
-    hanzi: '鍊體',
     description: 'กล้ามเนื้อกระชับ หายใจลึกยาว พละกำลังเหนือชาวบ้านทั่วไปหลายเท่า',
     minMartial: 18,
     healthBonus: 5,
@@ -514,7 +487,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 2,
     name: 'ขั้นก่อปราณ',
-    hanzi: '聚氣',
     description: 'สามารถรวมกระแสความอบอุ่นกลางตันเถียน ส่งพลังสู่ปลายกระบี่และฝ่ามือได้',
     minMartial: 36,
     healthBonus: 10,
@@ -525,7 +497,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 3,
     name: 'ขั้นก่อกำเนิด',
-    hanzi: '凝元',
     description: 'ปราณบริสุทธิ์หมุนเวียนทั่วชีพจรไม่ขาดสาย ต้านทานพิษอ่อนและแรงกระแทกได้อย่างอัศจรรย์',
     minMartial: 56,
     healthBonus: 15,
@@ -536,7 +507,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 4,
     name: 'ขั้นปรมาจารย์',
-    hanzi: '宗師',
     description: 'หนึ่งกระบี่สะเทือนโรงเตี๊ยม หนึ่งคำพูดสั่งยุติวิวาททั้งเมืองได้ เป็นยอดฝีมือในรอบหลายสิบปี',
     minMartial: 74,
     healthBonus: 20,
@@ -547,7 +517,6 @@ export const QI_REALMS: QiRealmDef[] = [
   {
     realm: 5,
     name: 'ขั้นราชันยุทธภพ',
-    hanzi: '武尊',
     description: 'จุดสูงสุดแห่งวิถียุทธ์มนุษย์ ชื่อถูกจารึกเคียงคู่ปฐมปรมาจารย์ แม้ราชสำนักยังต้องเกรงใจ',
     minMartial: 90,
     healthBonus: 25,
@@ -571,7 +540,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_alley_brawler',
     name: 'หวงซาน',
     title: 'นักเลงตรอกมืด',
-    hanzi: '市井惡徒',
     alignment: 'unorthodox',
     sectId: null,
     martial: 16,
@@ -586,7 +554,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_bandit_scout',
     name: 'หลิวเป่า',
     title: 'ลูกสมุนโจรภูเขา',
-    hanzi: '山賊哨',
     alignment: 'unorthodox',
     sectId: null,
     martial: 24,
@@ -601,7 +568,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_qingyun_disciple',
     name: 'เซียวเหวินจี๋',
     title: 'ศิษย์ในสำนักกระบี่เมฆคราม',
-    hanzi: '青雲弟子',
     alignment: 'righteous',
     sectId: 'qingyun_sword',
     martial: 36,
@@ -616,7 +582,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_gourd_brawler',
     name: 'เจาอู่หลิน',
     title: 'นักสู้ขี้เมาพรรคน้ำเต้า',
-    hanzi: '醉棍俠',
     alignment: 'wandering',
     sectId: 'wandering_gourd',
     martial: 32,
@@ -631,7 +596,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_escort_captain',
     name: 'จ้าวเจิ้นกัว',
     title: 'หัวหน้าสำนักคุ้มภัยพยัคฆ์',
-    hanzi: '虎威鏢頭',
     alignment: 'righteous',
     sectId: null,
     martial: 44,
@@ -646,7 +610,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_bamboo_assassin',
     name: 'เงาที่เจ็ด',
     title: 'มือสังหารหุบเขาไผ่เงา',
-    hanzi: '鬼竹刺客',
     alignment: 'unorthodox',
     sectId: 'ghost_bamboo',
     martial: 54,
@@ -661,7 +624,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_canglang_blade',
     name: 'หลินชางไห่',
     title: 'ขุนคลื่นแห่งตำหนักคลื่นคราม',
-    hanzi: '滄浪刀客',
     alignment: 'wandering',
     sectId: 'canglang_palace',
     martial: 58,
@@ -676,7 +638,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_taihe_monk',
     name: 'หลวงจีนจิ่งคง',
     title: 'ผู้พิทักษ์พระธรรมอารามไท่เหอ',
-    hanzi: '護法高僧',
     alignment: 'righteous',
     sectId: 'taihe_temple',
     martial: 64,
@@ -691,7 +652,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_blood_priest',
     name: 'มู่หรงชือเซวี่ย',
     title: 'มือขวาบัวโลหิต',
-    hanzi: '赤血使者',
     alignment: 'unorthodox',
     sectId: 'blood_lotus',
     martial: 70,
@@ -706,7 +666,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_sect_enforcer',
     name: 'โอวหยางต้วน',
     title: 'ผู้คุมกฎล่าศิษย์ทรยศ',
-    hanzi: '執法長老',
     alignment: 'righteous',
     sectId: 'qingyun_sword',
     martial: 76,
@@ -721,7 +680,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_frontier_champion',
     name: 'ฮั่นเป่ยชวน',
     title: 'ยอดแม่ทัพทวนเหล็กแดนเหนือ',
-    hanzi: '鐵槍悍將',
     alignment: 'wandering',
     sectId: null,
     martial: 78,
@@ -736,7 +694,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_blood_master',
     name: 'เฒ่าโลหิตเสิ่นอู๋ซวง',
     title: 'ประมุขลัทธิบัวโลหิต',
-    hanzi: '血蓮教主',
     alignment: 'unorthodox',
     sectId: 'blood_lotus',
     martial: 88,
@@ -751,7 +708,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_sword_saint',
     name: 'ซือหม่าชิงอวิ๋น',
     title: 'เจ้าสำนักกระบี่เมฆคราม',
-    hanzi: '青雲掌門',
     alignment: 'righteous',
     sectId: 'qingyun_sword',
     martial: 92,
@@ -766,7 +722,6 @@ export const DUEL_OPPONENTS: DuelOpponentTemplate[] = [
     id: 'opp_shadow_lord',
     name: 'อู๋อิ่งจวิน',
     title: 'เจ้าหุบเขาไผ่เงา',
-    hanzi: '鬼竹谷主',
     alignment: 'unorthodox',
     sectId: 'ghost_bamboo',
     martial: 86,

@@ -12,7 +12,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_broken_jade_debt',
     chainStage: 1,
     title: 'หยกเมฆาที่เปื้อนน้ำตา',
-    hanzi: '玉緣',
     narrative:
       'บัณฑิตหนุ่มยากจนยืนกอดจี้หยกเมฆาแตกร้าวอยู่หน้าร้านยา เขาขาดเงินเพียงเล็กน้อยเพื่อซื้อยารักษามารดาที่ใกล้สิ้นลม สายตาสิ้นหวังกวาดมองผู้คนที่เดินผ่านไปมาอย่างเร่งรีบ',
     weight: 12,
@@ -52,7 +51,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_broken_jade_debt',
     chainStage: 2,
     title: 'เงาผู้ตอบแทนบุญคุณหยกเมฆา',
-    hanzi: '報恩',
     narrative:
       'ขบวนเกี้ยวราชสำนักหยุดลงหน้าประตูจวน! ชายวัยกลางคนในชุดขุนนางชั้นสูงก้าวลงมาพร้อมจี้หยกเมฆาครึ่งชิ้นและยิ้มอ่อนโยน "ข้าตามหาตระกูลผู้เคยช่วยชีวิตมารดาเมื่อนานมาแล้วจนพบในที่สุด!"',
     weight: 20,
@@ -97,7 +95,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_blood_lotus_feud',
     chainStage: 1,
     title: 'กลีบบัวโลหิตหน้าประตูเรือน',
-    hanzi: '血蓮',
     narrative:
       'ยามรุ่งสาง เจ้าพบกลีบบัวสีเลือดสดวางเรียงเป็นวงหน้าธรณีประตู พร้อมกระดาษสีดำเขียนว่า "ผู้ขวางทางพรรคบัวโลหิต ต้องคืนด้วยดวงวิญญาณ!"',
     weight: 13,
@@ -153,7 +150,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_blood_lotus_feud',
     chainStage: 2,
     title: 'ราตรีตัดสินกับประมุขบัวโลหิต',
-    hanzi: '滅魔',
     narrative:
       'คบเพลิงแดงสว่างวาบกลางหุบเขามรณะ ประมุขพรรคบัวโลหิตก้าวออกมาจากม่านหมอกพร้อมแรงกดดันอันน่าสะพรึงกลัว "หนี้เลือดระหว่างตระกูลเจ้ากับพรรคข้า... คืนนี้จบสิ้นกันที่นี่!"',
     dangerWarning: 'ศึกตัดสินระดับยอดฝีมือ! พ่ายแพ้อาจบาดเจ็บสาหัส!',
@@ -200,7 +196,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_swordsman_promise',
     chainStage: 1,
     title: 'เหรียญหยกจากจอมยุทธ์ในสายฝน',
-    hanzi: '劍諾',
     narrative:
       'จอมยุทธ์พเนจรยื่นเหรียญหยกเย็นเฉียบให้ "สิบปีหรือชั่วรุ่นลูกหลานก็ได้ หากวันใดตระกูลเจ้ายังถือสัจจะ จงนำเหรียญนี้ไปหาข้าที่ศาลาเมฆเขียว!"',
     weight: 12,
@@ -238,7 +233,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_swordsman_promise',
     chainStage: 2,
     title: 'พบพานอีกครั้ง ณ ศาลาเมฆเขียว',
-    hanzi: '青雲',
     narrative:
       'เหนือสันเขาสีคราม ยอดฝีมือผมดอกเลานั่งลับกระบี่หยกอยู่หน้าศาลาร้าง เมื่อเห็นเหรียญหยกประจำตระกูลเจ้า แววตาคมกริบก็เปล่งประกายอบอุ่น "ในที่สุดทายาทแห่งสัจจะก็มาถึง!"',
     weight: 18,
@@ -282,7 +276,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_imperial_secret_ledger',
     chainStage: 1,
     title: 'เศษกระดาษเปื้อนหมึกจากคลังหลวง',
-    hanzi: '密帳',
     narrative:
       'เจ้าพบแผ่นบัญชีครึ่งหน้าหล่นจากรถม้าขุนนางใหญ่ ตัวเลขภาษีที่หายไปมีมูลค่ามหาศาลจนสามารถพลิกเก้าอี้ทั้งราชสำนักได้!',
     weight: 12,
@@ -320,7 +313,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_imperial_secret_ledger',
     chainStage: 2,
     title: 'เปิดโปงมหากาพย์ทุจริตหน้าพระพักตร์',
-    hanzi: '金旨',
     narrative:
       'ในที่สุดหลักฐานอีกครึ่งก็ตกมาอยู่ในมือตระกูลเจ้า! เมื่อประกบเข้าด้วยกัน รายชื่อผู้สมรู้ร่วมคิดก็ชัดแจ้งราวกลางวันแสกๆ!',
     weight: 18,
@@ -364,7 +356,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_beggar_golden_token',
     chainStage: 1,
     title: 'ขอทานตาบอดกับไม้ไผ่สีคราม',
-    hanzi: '竹杖',
     narrative:
       'ขอทานชราถูกคนรับใช้จวนใหญ่ซ้อมจนสลบข้างถนน ทุกคนเดินหนีด้วยความรังเกียจเพราะกลัวจะไปขัดใจคนมีอำนาจ',
     weight: 12,
@@ -403,7 +394,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_beggar_golden_token',
     chainStage: 2,
     title: 'ชุมนุมขอทานใหญ่ตอบแทนน้ำใจ',
-    hanzi: '鐵掌',
     narrative:
       'ค่ำคืนหนึ่งขอทานนับสิบมาคุกเข่าอย่างสงบหน้าประตูจวน หัวหน้าพรรคกระยาจกยิ้มกว้างถือไหสุรา "คำสาบานในวันนั้น พี่น้องพรรคกระยาจกไม่เคยลืม!"',
     weight: 18,
@@ -447,7 +437,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_forbidden_sutra_echo',
     chainStage: 1,
     title: 'ห่วงคำสาปของอักษรเลือด',
-    hanzi: '邪書',
     narrative:
       'เจ้าฝันร้ายติดต่อกันเจ็ดคืนเห็นเงาจอมมารยื่นคัมภีร์โบราณสีหม่นให้ "พลังอันยิ่งใหญ่ต้องแลกด้วยสิ่งใด เจ้ากล้าพอหรือไม่?"',
     weight: 11,
@@ -484,7 +473,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_forbidden_sutra_echo',
     chainStage: 2,
     title: 'ลานธรรมะและคมดาบมาร',
-    hanzi: '伏魔',
     narrative:
       'ณ เจดีย์ร้างกลางยอดเขา เสียงสวดวัชรสูตรปะทะกับเสียงหัวเราะมารก้องกังวานในจิต! เจ้าต้องตัดสินใจครั้งสุดท้ายว่าจะเดินสายสว่างหรือเงามืด!',
     weight: 18,
@@ -528,7 +516,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_disinherited_heir_war',
     chainStage: 1,
     title: 'เสียงสาบานจากพี่น้องที่ถูกลืม',
-    hanzi: '分家',
     narrative:
       'หลังการอ่านพินัยกรรมในรุ่นก่อน ญาติผู้ถูกตัดส่วนแบ่งหอบเสื้อผ้าออกจากประตูบ้านในคืนฝนตก ทิ้งคำสาบานว่าจะกลับมาทวงทุกอย่างคืน!',
     weight: 14,
@@ -567,7 +554,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_disinherited_heir_war',
     chainStage: 2,
     title: 'ศึกสายเลือดหน้าหอบรรพชน',
-    hanzi: '骨肉戰',
     narrative:
       'ญาติผู้แตกคอในอดีตกลับมาพร้อมพรรคพวกและฝีมือดุดันระดับแม่ทัพชายแดน! "วันนี้มาตัดสินกันให้ชัด ว่าใครคู่ควรกับแซ่ของตระกูลนี้!"',
     weight: 18,
@@ -611,7 +597,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_disguised_general_legend',
     chainStage: 1,
     title: 'สตรีในชุดขุนนางผู้สร้างผลงานเลื่องลือ',
-    hanzi: '木蘭',
     narrative:
       'ผลงานอันโดดเด่นของเจ้าในราชสำนักสั่นสะเทือนทั่วเมืองหลวง กระทั่งโอรสสวรรค์ทรงเริ่มสงสัยในท่าทีละเอียดอ่อนอันแตกต่างจากขุนนางทั่วไป!',
     weight: 18,
@@ -649,7 +634,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_disguised_general_legend',
     chainStage: 2,
     title: 'ถอดกวานเผยโฉมต่อหน้าโอรสสวรรค์!',
-    hanzi: '鳳冠',
     narrative:
       'ในที่สุดความจริงก็ถูกนำขึ้นทูลหน้าพระพักตร์! ขุนนางอนุรักษ์นิยมต่างตะโกนให้ลงโทษประหาร ทว่าโอรสสวรรค์กลับทอดพระเนตรผลงานของเจ้าแล้วเงียบไปนาน...',
     weight: 22,
@@ -693,7 +677,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_caravan_ghost_route',
     chainStage: 1,
     title: 'แผนที่ทางน้ำสายเก่าเจียงหนาน',
-    hanzi: '絲路',
     narrative:
       'กัปตันเรือชราที่ใกล้เกษียณเสนอขายแผนที่เส้นทางน้ำลัดผ่านหมอกซึ่งหลบเลี่ยงทั้งพายุและด่านภาษีโหดได้หมดสิ้น!',
     weight: 13,
@@ -730,7 +713,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_caravan_ghost_route',
     chainStage: 2,
     title: 'ผลิดอกออกผลแห่งอาณาจักรการค้า',
-    hanzi: '富甲',
     narrative:
       'เส้นทางลับสายไหมที่บุกเบิกไว้เริ่มสร้างกำไรมหาศาล! นายท่าเมืองเจียงหนานนำโฉนดที่ดินผืนทองริมคลองมามอบให้ตระกูลเจ้าเพื่อผูกมิตรระยะยาว!',
     weight: 18,
@@ -761,7 +743,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_physician_lineage',
     chainStage: 1,
     title: 'หมอยาจรจัดริมสะพานหิน',
-    hanzi: '仁醫',
     narrative:
       'หมอชราผู้ยากไร้กำลังหมดลมกลางทางเพราะไม่มีเงินซื้อสมุนไพรรักษาตัวเอง แม้ทั้งชีวิตเขาจะเคยช่วยชีวิตชาวบ้านมามากมายก็ตาม',
     weight: 12,
@@ -795,7 +776,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_physician_lineage',
     chainStage: 2,
     title: 'มรดกชุดเข็มเงินล้างพิษ',
-    hanzi: '銀針',
     narrative:
       'ศิษย์ของหมอชราเดินทางมาถึงหน้าจวน พร้อมกล่องไม้แกะสลักบรรจุเข็มเงินและตำราล้างชีพจรตามคำสั่งเสียของอาจารย์!',
     weight: 18,
@@ -827,7 +807,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_prison_sworn_brother',
     chainStage: 1,
     title: 'เงาสหายในหอขังมืด',
-    hanzi: '獄友',
     narrative:
       'ชายหนุ่มแววตาเฉียบคมที่ถูกขังอยู่ข้างๆ ถูกจับมาอย่างไม่เป็นธรรม เขาขอแบ่งน้ำดื่มเพียงครึ่งขันเพื่อประทังชีวิตในคืนหนาวเหน็บ',
     weight: 12,
@@ -861,7 +840,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_prison_sworn_brother',
     chainStage: 2,
     title: 'มีดสั้นเหล็กเย็นกลางคืนเงียบ',
-    hanzi: '報義',
     narrative:
       'เงาร่างหนึ่งร่อนลงบนระเบียงเรือนเจ้าและคุกเข่าลงอย่างนอบน้อม สหายเก่าจากคุกหลวงนำมีดสั้นเหล็กเย็นและกำลังพลมามอบให้ตามคำสัญญา!',
     weight: 18,
@@ -891,7 +869,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_scholar_sun_tzu',
     chainStage: 1,
     title: 'ม้วนผ้าไหมที่ขาดไปครึ่งหนึ่ง',
-    hanzi: '兵法',
     narrative:
       'ในร้านหนังสือเก่าแก่ เจ้าสะดุดตาเข้ากับม้วนผ้าไหมจารึกพิชัยสงครามที่ขาดหายไปครึ่งเล่ม พ่อค้าบอกว่าอีกครึ่งหนึ่งตกอยู่กับแม่ทัพเฒ่าแดนเหนือ!',
     weight: 11,
@@ -925,7 +902,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_scholar_sun_tzu',
     chainStage: 2,
     title: 'พิชัยสงครามซุนวูครบฉบับ!',
-    hanzi: '全卷',
     narrative:
       'หลังผ่านกาลเวลาและโชคชะตา ในที่สุดเจ้าก็ได้ม้วนผ้าไหมอีกครึ่งหนึ่งจากคฤหาสน์แม่ทัพเฒ่า เมื่อประกบกันมันเปล่งรัศมีแห่งปัญญาอันยิ่งใหญ่!',
     weight: 18,
@@ -956,7 +932,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_rebel_dragon_seal',
     chainStage: 1,
     title: 'ข่าวลือตราประทับมังกรสาบสูญ',
-    hanzi: '龍璽',
     narrative:
       'นักเล่านิทานตาบอดขับขานเพลงโบราณว่าตราประทับมังกรของราชวงศ์แรกยังคงซ่อนอยู่ใต้เงาสุสานหลวง รอผู้มีอาณัติฟ้ามาค้นพบ!',
     weight: 10,
@@ -990,7 +965,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_rebel_dragon_seal',
     chainStage: 2,
     title: 'ค้นพบตราหยกมังกรแห่งอาณัติฟ้า!',
-    hanzi: '傳國璽',
     narrative:
       'หลังขุดทะลุผนังหินลับใต้ซากศาลเจ้าโบราณ แสงทองอ่อนๆ สะท้อนขึ้นจากหยกขาวแกะสลักรูปมังกรห้าเล็บ! แผ่นดินกำลังสั่นสะเทือนรับการปรากฏตัวของมัน!',
     weight: 18,
@@ -1022,7 +996,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_inner_palace_vengeance',
     chainStage: 1,
     title: 'เงาสตรีในชุดขาวข้างบ่อบัววังหลวง',
-    hanzi: '雪冤',
     narrative:
       'หญิงชราที่เคยรับใช้ในวังหลังกระซิบเล่าคดีฆาตกรรมปิดปากเมื่อหลายปีก่อนและยื่นเข็มปิ่นเปื้อนรอยไหม้ให้เจ้าเป็นหลักฐาน!',
     weight: 12,
@@ -1055,7 +1028,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_inner_palace_vengeance',
     chainStage: 2,
     title: 'ชำระคดีเก่ากลางหิมะแรก',
-    hanzi: '洗冤',
     narrative:
       'หลักฐานเชื่อมโยงตรงไปยังตระกูลขันทีและขุนนางเก่าแก่! ในคืนหิมะโปรยปราย เจ้าถือไพ่ตายตัดสินชะตาคนชั่วในกำมือแล้ว!',
     weight: 18,
@@ -1086,7 +1058,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_ghost_bamboo_contract',
     chainStage: 1,
     title: 'เสียงขลุ่ยไผ่ในคืนเดือนมืด',
-    hanzi: '鬼竹',
     narrative:
       'เสียงขลุ่ยเย็นยะเยือกดังลอดป่าไผ่หลังเรือน ใบไผ่สีดำปลิวมาปักอยู่กลางโต๊ะทำงานพร้อมอักษร "สำนักไผ่ผีจับตามองเจ้าอยู่..."',
     weight: 12,
@@ -1122,7 +1093,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_ghost_bamboo_contract',
     chainStage: 2,
     title: 'ดวลเงากลางดงไผ่ผี!',
-    hanzi: '竹影',
     narrative:
       'มือสังหารอันดับหนึ่งแห่งสำนักไผ่ผีพุ่งลงมาจากยอดไผ่ไร้สุ้มเสียง! ประกายมีดสั้นสีเงินสะท้อนแสงจันทร์ราวหยดน้ำค้างสังหาร!',
     weight: 18,
@@ -1168,7 +1138,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_ancestral_heaven_blade',
     chainStage: 1,
     title: 'รอยแตกบนศิลายอดเขาและคำอธิษฐานรุ่นก่อน',
-    hanzi: '斷天',
     narrative:
       'เจ้าค้นพบแผนที่ศิลาจารึกที่ระบุถึงกระบี่โบราณซึ่งถูกผนึกไว้บนยอดเขาสูง มันไม่อาจถูกดึงออกได้ภายในชั่วอายุคนเดียว ต้องอาศัยบารมีและแรงศรัทธาสะสมข้ามรุ่น!',
     weight: 12,
@@ -1202,7 +1171,6 @@ export const CHAIN_EVENTS: EventDefinition[] = [
     chainId: 'chain_ancestral_heaven_blade',
     chainStage: 2,
     title: 'ปลดผนึกกระบี่ผ่าฟ้าเพื่อเกียรติบรรพชน!',
-    hanzi: '傳劍',
     narrative:
       'ในที่สุดทายาทรุ่นต่อมาก็ก้าวขึ้นถึงยอดเขาตามแผนที่บรรพบุรุษ! รัศมีสีเงินจางๆ พุ่งขึ้นสู่ฟ้าเมื่อเจ้าวางมือลงบนด้ามกระบี่ผ่าฟ้า!',
     weight: 22,

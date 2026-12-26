@@ -14,13 +14,30 @@ export interface ChangelogRelease {
   highlights: ChangelogItem[];
 }
 
-export const APP_VERSION = 'v1.8';
+export const APP_VERSION = 'v1.9';
 
 /**
  * Release notes shown in-game to players (newest first).
  * Pure Thai only, Western/Arabic digits (0-9) only.
+ * Guidelines: small 2-4 bullets, medium 4-6 bullets, large 6-9 bullets.
+ * ChangelogModal shows the latest 10 releases by default (older releases collapse).
+ * When exceeding ~15-20 releases, archive older entries to docs/CHANGELOG_ARCHIVE.md.
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: 'v1.9',
+    size: 'large',
+    date: '27 ธ.ค. 2026',
+    title: 'ระบบแจ้งบัคผู้เล่น หลังบ้าน Admin v3 เต็มระบบ บีบเซฟคลาวด์ และรีดขนาดไฟล์ให้โหลดไวขึ้น',
+    highlights: [
+      { kind: 'new', text: 'เพิ่มระบบแจ้งบัค/รายงานปัญหา (เข้าได้จากหน้าปกเกมและเมนูหลัก) เลือกหมวดหมู่ 7 แบบ ความรุนแรง 4 ระดับ แนบข้อมูลวินิจฉัยอัตโนมัติ ดูประวัติและคำตอบจากผู้ดูแลได้ พร้อมปุ่มคัดลอกวินิจฉัยสำหรับโหมดผี/ออฟไลน์' },
+      { kind: 'new', text: 'อัปเกรดแผงหลังบ้าน Admin v3 เป็น 7 แท็บ: เพิ่มแท็บแจ้งบัคพร้อมแจ้งเตือนเรียลไทม์, ค้นหา/กรองผู้เล่น, ดู Logs รายคนพร้อมสรุปภาษาไทยและส่งออก JSON, กรอง Audit และป้ายแดงแสดงบัครอตรวจ' },
+      { kind: 'improve', text: 'ขยายเพดานเซฟคลาวด์บน Supabase เป็น 1 MB, ตัด ancestors/achievements ซ้ำซ้อน, บังคับเพดานทรัพย์สินเดิมก่อนอัปโหลด และย่อบันทึกอัตโนมัติเมื่อใกล้เต็มเพดาน' },
+      { kind: 'improve', text: 'ล้างข้อมูล hanzi เก่าที่ไม่ได้แสดงแล้วออก 480 จุด และบีบไฟล์ไอคอน PWA (icon-512/192/apple-touch-icon) ลดขนาดลงกว่า 83% (~778 KB)' },
+      { kind: 'improve', text: 'แยกโค้ดหน้าแอดมินและโหมดนักพัฒนา (React.lazy) ให้ผู้เล่นปกติไม่ต้องดาวน์โหลดโค้ดส่วนนั้น และพับประวัติอัปเดตให้แสดง 10 เวอร์ชันล่าสุดเป็นค่าเริ่มต้น' },
+      { kind: 'fix', text: 'หยุดลูปอัปโหลดเซฟซ้ำทุก 600ms เมื่อเจอข้อผิดพลาดถาวร (เช่น ไฟล์เซฟเกินเพดาน) พร้อมแสดงข้อความภาษาไทยชัดเจนและหน่วงเวลาลองใหม่สูงสุด 2 ครั้งเมื่อเน็ตหลุด' },
+    ],
+  },
   {
     version: 'v1.8',
     size: 'small',
